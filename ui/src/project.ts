@@ -2,7 +2,8 @@
 // addressable and bookmarkable, and multiple windows on different projects
 // need no coordination. no router library: read the segment at load; the
 // selector navigates. names are slug-shaped by the config grammar, so the
-// segment is taken verbatim — no decoding rule exists anywhere.
+// project segment is taken verbatim, with no decoding rule. a v2 item
+// segment is encoded; see route.ts.
 export function projectFromPath(pathname: string): string | null {
   const m = pathname.match(/^\/p\/([^/]+)/);
   return m ? m[1] : null;

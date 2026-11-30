@@ -52,7 +52,7 @@ Ranger reads inline Markdown links throughout `index.md`, including in supportin
 
 An absent, empty or comment-only file represents an empty list. Ranger reads bracketed lists as well. If a view fails to read, the other view and item details remain available.
 
-Inbox appears in both views, sorted by `created` with undated items last. The other lanes show only members of that view. Horizon and Pending use the list order. Building and Evaluating use `since`, newest first with undated items last. Dates tie by directory name. The first occurrence of each slug sets its position. Returning an item to Inbox leaves its lines in the view files so a later triage can reuse their positions.
+The roadmap lists its lanes in lifecycle order: Inbox, Horizon, Pending, Building, Evaluating. The queue lists them most active first: Inbox, Building, Pending, Evaluating, Horizon. Inbox appears in both views, sorted by `created` with undated items last. The other lanes show only members of that view. Horizon and Pending use the list order. Building and Evaluating put the items that need you first, then sort by `since`, newest first with undated items last. An item needs you when it or one of its stages has a `needs` line, or one of its stages is `built` without `accepted`. Dates tie by directory name. The first occurrence of each slug sets its position. Returning an item to Inbox leaves its lines in the view files so a later triage can reuse their positions.
 
 ## Designs, plans and stages
 

@@ -201,7 +201,8 @@ textarea {
   cursor: help;
 }
 
-.flag-filename-mismatch {
+.flag-filename-mismatch,
+.flag-slug-mismatch {
   background: #f8eed6;
   border-color: #d3b26a;
 }
@@ -657,4 +658,277 @@ textarea {
   font-size: 0.85rem;
   padding-top: 0.2rem;
   padding-bottom: 0.2rem;
+}
+
+/* v2: the five read-only surfaces. labels and chrome are bold lowercase,
+   as the board's lane headers are. */
+.surface-nav {
+  display: flex;
+  gap: 1rem;
+  align-items: baseline;
+}
+
+.surface-link {
+  color: var(--dim);
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  padding: 0.1rem 0;
+}
+
+.surface-link:hover {
+  color: var(--text);
+}
+
+.surface-link .count {
+  font-weight: 400;
+}
+
+.surface-current {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+.v2-body {
+  flex: 1;
+  overflow: auto;
+  padding: 0 1rem 1rem;
+}
+
+a.v2-card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* waiting on the operator: the accent's quiet tint, beside the flags */
+.mark-needs {
+  font-size: 0.7rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 3px;
+  background: #dbe6fd;
+  border: 1px solid #93b1ef;
+  color: #1d4ed8;
+  cursor: help;
+}
+
+/* the item page's first block: everything the item waits on, in full */
+.needs-block {
+  padding: 0.6rem 0.8rem;
+  background: #eef3fe;
+  border: 1px solid #93b1ef;
+  border-radius: 6px;
+}
+
+.needs-block h3 {
+  margin: 0 0 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #1d4ed8;
+}
+
+.needs-block ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.needs-block li + li {
+  margin-top: 0.2rem;
+}
+
+.needs-block a {
+  color: var(--accent);
+}
+
+/* what git reports, in the dirty accent: the words beside the edge */
+.git-mark {
+  font-family: "Source Code Pro Variable", monospace;
+  font-size: 0.65rem;
+  color: var(--dirty);
+  align-self: center;
+}
+
+.view-status {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  margin: 0 1rem 0.5rem;
+  font-size: 0.8rem;
+  color: var(--dim);
+}
+
+.v2-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--card);
+  border: 1px solid var(--card-edge);
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+
+.v2-table th {
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--dim);
+  padding: 0.45rem 0.7rem;
+  border-bottom: 1px solid var(--card-edge);
+}
+
+.v2-table td {
+  padding: 0.45rem 0.7rem;
+  border-bottom: 1px solid var(--card-edge);
+  vertical-align: top;
+}
+
+.v2-table td .card-flags {
+  margin-top: 0.25rem;
+}
+
+.v2-table .table-lane th {
+  background: var(--lane);
+  font-size: 0.85rem;
+  color: var(--dim);
+}
+
+.v2-table .table-lane .count {
+  font-weight: 400;
+}
+
+.v2-table .row-dirty td:first-child {
+  box-shadow: inset 3px 0 0 var(--dirty);
+}
+
+.item-link {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.item-link:hover {
+  text-decoration: underline;
+}
+
+.missing-target {
+  color: var(--dirty);
+}
+
+.relation-line,
+.link-row {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+
+.relation-label {
+  color: var(--dim);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.need-line + .need-line {
+  margin-top: 0.2rem;
+}
+
+.item-page {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding-top: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.item-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.item-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.item-head .card-flags {
+  margin-top: 0;
+}
+
+.v2-section {
+  border-top: 1px solid var(--card-edge);
+  padding-top: 0.8rem;
+}
+
+.v2-section h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--dim);
+}
+
+.link-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.stage {
+  margin-top: 1rem;
+  padding: 0.6rem 0.8rem;
+  background: var(--card);
+  border: 1px solid var(--card-edge);
+  border-radius: 6px;
+}
+
+.stage h4 {
+  margin: 0 0 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.stage-title {
+  font-weight: 500;
+}
+
+.stage-facts {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  font-size: 0.8rem;
+  margin-bottom: 0.4rem;
+}
+
+.stage-needs {
+  font-size: 0.85rem;
+  margin-bottom: 0.4rem;
+}
+
+.file-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-family: "Source Code Pro Variable", monospace;
+  font-size: 0.75rem;
+}
+
+.file-list a {
+  color: var(--accent);
+}
+
+/* design, plan and stage text render at one size: the prompt's two tiers
+   belong to index.md alone */
+.item-body.file-text > * {
+  font-size: 0.95em;
+}
+
+.item-body.file-text > h2,
+.item-body.file-text > h2 ~ h3 {
+  color: inherit;
 }

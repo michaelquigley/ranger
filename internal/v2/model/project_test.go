@@ -21,6 +21,13 @@ func TestViewOrder(t *testing.T) {
 		"building-undated": {State: Building},
 		"evaluating-new":   {State: Evaluating, Since: "2026-11-07"},
 		"evaluating-old":   {State: Evaluating, Since: "2026-11-01"},
+		// needing you outranks being newer, whether the need is the item's
+		// own line, a stage's line, or a stage built and not accepted.
+		"building-asks":    {State: Building, Since: "2026-11-01", Needs: []string{"look at this"}},
+		"building-stage":   {State: Building, Stages: map[string]Stage{"s": {Needs: []string{"audition"}}}},
+		"evaluating-built": {State: Evaluating, Since: "2026-10-01", Stages: map[string]Stage{"s": {Status: Built}}},
+		"evaluating-done": {State: Evaluating, Since: "2026-10-02",
+			Stages: map[string]Stage{"s": {Status: Built, Accepted: "2026-10-03"}}},
 	}
 	membership := func(names ...string) Membership {
 		view := Membership{Readable: true}
@@ -31,28 +38,34 @@ func TestViewOrder(t *testing.T) {
 	}
 	project := ComputeProject(items, nil,
 		membership("pending-b", "pending-a", "pending-b", "horizon-b", "horizon-a", "inbox-later",
-			"building-z", "building-undated", "building-old", "building-a", "evaluating-old", "evaluating-new"),
-		membership("horizon-a", "horizon-b", "pending-a", "pending-b", "building-z", "building-a", "evaluating-old"),
+			"building-z", "building-undated", "building-old", "building-a", "evaluating-old", "evaluating-new",
+			"building-asks", "building-stage", "evaluating-built", "evaluating-done"),
+		membership("horizon-a", "horizon-b", "pending-a", "pending-b", "building-z", "building-a", "evaluating-old",
+			"building-asks", "evaluating-built"),
 	)
 	inbox := []string{"inbox-a", "inbox-z", "inbox-later", "undated"}
 	for _, tt := range []struct {
-		name  ViewName
-		lanes []Lane
-		want  [][]string
+		name   ViewName
+		lanes  []Lane
+		states []State
+		want   [][]string
 	}{
-		{Roadmap, project.Roadmap, [][]string{inbox, {"horizon-b", "horizon-a"}, {"pending-b", "pending-a"},
-			{"building-a", "building-z", "building-old", "building-undated"}, {"evaluating-new", "evaluating-old"}}},
-		{Queue, project.Queue, [][]string{inbox, {"horizon-a", "horizon-b"}, {"pending-a", "pending-b"},
-			{"building-a", "building-z"}, {"evaluating-old"}}},
+		{Roadmap, project.Roadmap, []State{Inbox, Horizon, Pending, Building, Evaluating}, [][]string{
+			inbox, {"horizon-b", "horizon-a"}, {"pending-b", "pending-a"},
+			{"building-asks", "building-stage", "building-a", "building-z", "building-old", "building-undated"},
+			{"evaluating-built", "evaluating-new", "evaluating-old", "evaluating-done"}}},
+		// the queue is read top down, so it lists its lanes most active first.
+		{Queue, project.Queue, []State{Inbox, Building, Pending, Evaluating, Horizon}, [][]string{
+			inbox, {"building-asks", "building-a", "building-z"}, {"pending-a", "pending-b"},
+			{"evaluating-built", "evaluating-old"}, {"horizon-a", "horizon-b"}}},
 	} {
 		t.Run(string(tt.name), func(t *testing.T) {
-			wantStates := []State{Inbox, Horizon, Pending, Building, Evaluating}
-			if len(tt.lanes) != len(wantStates) {
+			if len(tt.lanes) != len(tt.states) {
 				t.Fatalf("lanes = %v", tt.lanes)
 			}
 			for i, lane := range tt.lanes {
-				if lane.State != wantStates[i] || !slices.Equal(lane.Items, tt.want[i]) {
-					t.Errorf("lane %d = %v, want %s %v", i, lane, wantStates[i], tt.want[i])
+				if lane.State != tt.states[i] || !slices.Equal(lane.Items, tt.want[i]) {
+					t.Errorf("lane %d = %v, want %s %v", i, lane, tt.states[i], tt.want[i])
 				}
 			}
 		})

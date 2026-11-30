@@ -1,6 +1,6 @@
 # Ranger v2 work order
 
-status: reviewed and ready to build. Mercurius session `s_Fm1UH1qg9BAU` reviewed both documents over six rounds and returned `ready_to_build` on 2026-11-24. Stage 1 is accepted, committed as `69229b0` on 2026-11-25. Stage 2 is next and has not started.
+status: reviewed and ready to build. Mercurius session `s_Fm1UH1qg9BAU` reviewed both documents over six rounds and returned `ready_to_build` on 2026-11-24. Stage 1 is accepted, committed as `69229b0`, and stage 2 as `8909dbb`, both on 2026-11-25. Stage 3 is next and has not started.
 
 Paired with the [spec](ranger-v2.md). Its "The first design" section is the authority on behavior. This document holds the mechanism: where the code goes, in what order, and what each stage has to prove.
 
@@ -44,7 +44,7 @@ What exists, and what v2 builds beside.
 
 **The model.** Pure functions over the loaded project.
 
-- **Views.** Lanes run Inbox, Horizon, Pending, Building, Evaluating. Inbox holds every `inbox` item in both views, whether or not a view file lists it, by `created` then slug. Horizon and Pending hold the view's members in list order. Building and Evaluating hold the view's members by `since`, newest first, undated last, then slug. The first occurrence of a slug in a view file wins.
+- **Views.** The roadmap's lanes run Inbox, Horizon, Pending, Building, Evaluating. The queue's run Inbox, Building, Pending, Evaluating, Horizon. The model returns each view's lanes in that view's order, so the CLI and the UI agree. Inbox holds every `inbox` item in both views, whether or not a view file lists it, by `created` then slug. Horizon and Pending hold the view's members in list order. Building and Evaluating hold the view's members with those that need you first, then by `since`, newest first, undated last, then slug. An item needs you when it or one of its stages has a `needs` line, or one of its stages is `built` without `accepted`. The first occurrence of a slug in a view file wins.
 - **Links.** Each item's links out, typed and from the body, and its links in.
 - **Where an item is in Building, and its verdict.** Progress follows the ordered `stages` list, not the files found. A listed stage that is missing or does not parse holds its position as not started and not accepted. Every verdict carries its broker's name. With a `plan.md`, apply these in order and stop at the first that holds:
     1. **Complete.** The plan lists at least one stage and every listed stage carries a valid `accepted`. The row reads all stages accepted, with no verdict.
@@ -102,10 +102,11 @@ Acceptance:
 ## stage 3: show the reads
 
 - `App` reads the index, then renders `ProjectBoard`, unchanged, for a v1 project and the v2 shell for a v2 project. `ProjectSelector` moves to its own module so both use it.
-- The v2 shell carries the five surfaces of the spec's table, read-only. The surface is in the URL with no router library: `/p/{name}` is the roadmap, then `/p/{name}/queue`, `/needs`, `/flags` and `/i/{slug}`.
-- The item page renders the prompt and its supporting sections as v1's modal does, then the fields, links out and in, the plan with stage facts, the design, plan and stage text fetched from `/future/`, the file list, and the flags. Relative URLs in each rendered file resolve from that file's own directory: `index.md`, `design.md` and `plan.md` against `/future/{project}/{slug}/`, and a stage file against `/future/{project}/{slug}/stages/`. The containment check is `makeRoadmapUrl`'s, confined to the project.
+- The v2 shell carries the five surfaces of the spec's table, read-only. The surface is in the URL with no router library: `/p/{name}` is the roadmap, then `/p/{name}/queue`, `/p/{name}/needs`, `/p/{name}/flags` and `/p/{name}/i/{slug}`.
+- The item page opens with what needs you: one block under the title listing every request on the item and its stages and every stage awaiting acceptance, worded as the Needs you surface words them, with each stage's line leading to that stage. Nothing is available only in a hover. This came from the second hands-on pass. The page then renders the prompt and its supporting sections as v1's modal does, then the fields, links out and in, the plan with stage facts, the design, plan and stage text fetched from `/future/`, the file list, and the flags. Relative URLs in each rendered file resolve from that file's own directory: `index.md`, `design.md` and `plan.md` against `/future/{project}/{slug}/`, and a stage file against `/future/{project}/{slug}/stages/`. The containment check is `makeRoadmapUrl`'s, confined to the project.
 - The live poll is v1's: two seconds, visibility-gated, identity-preserving. An open item page re-reads its detail and the design, plan and stage text it shows on every tick, because those files change while `index.md` does not. It fetches that text with the browser cache bypassed (`cache: "no-store"`), since the asset route sends no cache directive.
 - Marks for needs-you, flagged and git.
+- The queue table follows the model's lane order and leaves out a lane with no rows. This came from the first hands-on pass: with one lane order for both views, the queue put work in flight below work not yet started.
 
 Placement here is a starting position. Expect a hands-on loop.
 
@@ -114,6 +115,8 @@ Acceptance:
 - Vitest covers the new pure helpers.
 - A smoke run shows both fixtures on every surface. It then edits only the body of a stage file that predates the run, so a cached copy would show, and sees the open item page update. A stage's link to `../plan.md` opens the plan.
 - One daemon serves a v1 project and a v2 project side by side, the v1 board unchanged.
+- In the queue, Building sits above Pending, and within Building an item that needs you sits above one that does not. `ranger queue` prints the same order as the page.
+- An item that needs you says what it needs at the top of its page, in full, without a hover.
 
 ## stage 4: gestures below the UI
 

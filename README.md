@@ -12,6 +12,8 @@ The roadmap is files in the working tree because that's where both kinds of coll
 
 ## The convention
 
+This section and the next describe v1. v2 is on trial: item directories under `docs/future/` and two flat view files, read in a read-only UI. Its convention is in [docs/current/v2-convention.md](docs/current/v2-convention.md).
+
 A roadmap is a directory: `docs/future/roadmap/`, one markdown file per item. An item is YAML frontmatter over a free markdown body:
 
 ```markdown
@@ -54,9 +56,9 @@ Capture is the root command. `ranger retry semantics v2` opens your editor (`RAN
 
 `ranger daemon` is how the board is meant to live day-to-day: a tray process that knows every root you care about and serves all of them from `http://127.0.0.1:4114`. The config is one hand-edited file, `~/.config/ranger/config.yaml`, naming repository roots; it's re-read fresh on every request, so edits land without a restart. The tray menu is **open board** and quit — every board window is just a browser tab at `/p/{project}`, and a selector in the header switches between projects. A root that moves or breaks degrades to a flagged entry with its error shown plainly, and heals the moment the disk does; the daemon never dies because one repo moved. On linux, `ranger desktop integrate` puts the daemon in your launcher — a desktop entry plus icons — and `ranger desktop remove` takes it back out.
 
-The board itself: five lanes in lifecycle order, embedded in the binary and fully offline (fonts, icons, everything). Dragging a card between lanes patches its `state:` line; dragging within a lane rewrites the ranked prefix; drops are anchor-placed, so reordering works correctly even under active filters. The board filters by tag, subsystem, and milestone — plain click includes, alt-click filters out — saves named filters into the roadmap itself (`.ranger/filters.yaml`, published alongside the cards), searches titles and bodies against a fresh disk read, and opens each item in a modal: rendered markdown with the prompt reading ahead of its supporting sections, in-place retitle, raw-bytes edit, and deletion behind a confirm. The board keeps itself fresh — a quiet two-second poll re-reads the disk (only while the tab is visible, never mid-drag), so changes from any hand — your editor, the CLI, an agent, another window — appear on their own. Cards with uncommitted changes carry a quiet red edge, and the project selector marks dirty boards with the git vernacular's `*` — one glance answers whether everything you range across is committed.
+The v1 board itself: five lanes in lifecycle order, embedded in the binary and fully offline (fonts, icons, everything). Dragging a card between lanes patches its `state:` line; dragging within a lane rewrites the ranked prefix; drops are anchor-placed, so reordering works correctly even under active filters. The board filters by tag, subsystem, and milestone — plain click includes, alt-click filters out — saves named filters into the roadmap itself (`.ranger/filters.yaml`, published alongside the cards), searches titles and bodies against a fresh disk read, and opens each item in a modal: rendered markdown with the prompt reading ahead of its supporting sections, in-place retitle, raw-bytes edit, and deletion behind a confirm. The board keeps itself fresh — a quiet two-second poll re-reads the disk (only while the tab is visible, never mid-drag), so changes from any hand — your editor, the CLI, an agent, another window — appear on their own. Cards with uncommitted changes carry a quiet red edge, and the project selector marks dirty boards with the git vernacular's `*` — one glance answers whether everything you range across is committed.
 
-`ranger serve` runs the same server for one discovered repo, without config or a tray. It serves the v1 board for v1 projects and the read API and attachments for v2 projects. Press Ctrl-C to stop it. `ranger list` prints the board in the terminal, ranked prefix numbered and flags inline; `ranger state <filename|slug> <state>` transitions an item from the command line. The CLI gestures never consult the daemon's config: in-repo, discovery is the addressing.
+`ranger serve` runs the same server for one discovered repo, without config or a tray. It serves the v1 board for v1 projects, and the read-only v2 UI, the read API and attachments for v2 projects. Press Ctrl-C to stop it. `ranger list` prints the board in the terminal, ranked prefix numbered and flags inline; `ranger state <filename|slug> <state>` transitions an item from the command line. The CLI gestures never consult the daemon's config: in-repo, discovery is the addressing.
 
 ## Load-bearing rules
 
@@ -71,7 +73,7 @@ The board itself: five lanes in lifecycle order, embedded in the binary and full
 go install github.com/michaelquigley/ranger/cmd/ranger@latest
 ```
 
-Then, from anywhere inside a repository:
+Then, from anywhere inside a v1 repository:
 
 ```sh
 # capture a prompt
@@ -85,6 +87,8 @@ ranger list
 ranger state retry-semantics-v2 horizon
 ```
 
+In a v2 project, capture, `ranger list` and `ranger state` refuse. `ranger serve` serves the read-only v2 UI at the address it prints, and `ranger roadmap`, `ranger queue`, `ranger needs`, `ranger show <item>` and `ranger flags` print the same surfaces in the terminal.
+
 Root discovery walks upward. At each directory, Ranger checks for `docs/future/roadmap/` and `docs/future/.ranger/` before checking for a `.git` entry. The first directory that claims the walk becomes the project root, so a nested repository keeps its own items.
 
 ## Status
@@ -94,7 +98,7 @@ Prototype-first, v0.1.x. The convention is validating through pilot use on real 
 ## Development
 
 ```sh
-make test    # go test ./... + go vet; the UI's vitest suite runs via `npm test` in ui/
+make test    # UI build + vitest, then go test ./... + go vet
 make build   # UI build (embedded via go:embed) + go install
 ```
 

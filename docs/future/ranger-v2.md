@@ -197,7 +197,9 @@ The list is written one slug per line. Ranger also reads a bracketed list, and r
 
 Being in the list is membership in that view. Position is rank. The lane comes from the item's own `state`, so a state change is one edit to `index.md` and shows in both views at once. A view file changes only when someone adds, removes or re-ranks an item.
 
-Position counts in Horizon and Pending. In Horizon it is a preference while the choice is open. In Pending it is the order to take things up. In Building and Evaluating ranger sorts by `since`, newest first.
+Position counts in Horizon and Pending. In Horizon it is a preference while the choice is open. In Pending it is the order to take things up. In Building and Evaluating ranger sorts: items that need you first, then by `since`, newest first.
+
+The roadmap is a board, and its lanes are columns in lifecycle order: Inbox, Horizon, Pending, Building, Evaluating. The queue is a table, and it lists its lanes most active first: Inbox, Building, Pending, Evaluating, Horizon. It leaves out a lane with nothing in it. Either way, what matters most is at the top.
 
 While an item is in `inbox` the view files do not matter: both views show it, listed or not. Triage sets its state and adds it to one file or both. An item moved back to the Inbox keeps its lines in the view files, so if it is triaged again it returns where it was.
 
@@ -313,9 +315,9 @@ For the trial, ranger's own UI and CLI carry every surface. Mega reads the same 
 | Surface | Shows |
 | --- | --- |
 | Roadmap | A board of the items in `roadmap.yaml` plus the Inbox, in lanes. Each card has its title, kind, tags, a mark when it needs you, and a mark when it is flagged. |
-| Queue | A table of the items in `queue.yaml` plus the Inbox, grouped by lane. Each row has the item, its kind, the next stage and its status, the verdict for where the item is, what it requires or is blocked on, and what needs you. |
+| Queue | A table of the items in `queue.yaml` plus the Inbox, grouped by lane, most active lane first. Each row has the item, its kind, the next stage and its status, the verdict for where the item is, what it requires or is blocked on, and what needs you. |
 | Needs you | Every `needs` line and every stage built and not accepted, each with its item. |
-| Item page | The prompt, its fields, links out and links in, the plan with each stage's facts, the files in its directory, and its flags. |
+| Item page | What needs you, first: every request on the item and its stages, and any stage awaiting acceptance, in the words the Needs you surface uses. Then the prompt, its fields, links out and links in, the plan with each stage's facts, the files in its directory, and its flags. |
 | Flags | Every flag and why: the flagged items, and the view lines that name no item. |
 
 This is content, not layout. Placement is worked out in use.

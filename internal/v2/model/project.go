@@ -30,6 +30,14 @@ type Lane struct {
 	Items []string
 }
 
+// viewLaneOrder is each view's lane order. the roadmap is a board whose
+// lanes are columns in lifecycle order. the queue is a table read top
+// down, so it lists its lanes most active first.
+var viewLaneOrder = map[ViewName][]State{
+	Roadmap: {Inbox, Horizon, Pending, Building, Evaluating},
+	Queue:   {Inbox, Building, Pending, Evaluating, Horizon},
+}
+
 type FlagKind string
 
 const (
@@ -76,24 +84,29 @@ type Project struct {
 func ComputeProject(items map[string]Item, directories map[string]bool, roadmap, queue Membership) Project {
 	project := Project{Items: make(map[string]*ItemSummary, len(items))}
 	slugs := slices.Sorted(maps.Keys(items))
+	// needs come before the views, because Building and Evaluating sort
+	// the items that need you first.
+	stageNames := make(map[string][]string, len(slugs))
+	needsYou := map[string]bool{}
 	for _, slug := range slugs {
-		project.Items[slug] = &ItemSummary{}
+		stageNames[slug] = itemStageNames(items[slug])
+		summary := &ItemSummary{Needs: itemNeeds(slug, items[slug], stageNames[slug])}
+		project.Items[slug] = summary
+		needsYou[slug] = len(summary.Needs) > 0
 	}
 
 	var roadmapMembers, queueMembers map[string]bool
-	project.Roadmap, roadmapMembers = project.computeView(Roadmap, roadmap, items, slugs)
-	project.Queue, queueMembers = project.computeView(Queue, queue, items, slugs)
+	project.Roadmap, roadmapMembers = project.computeView(Roadmap, roadmap, items, slugs, needsYou)
+	project.Queue, queueMembers = project.computeView(Queue, queue, items, slugs, needsYou)
 
 	for _, slug := range slugs {
 		item := items[slug]
 		summary := project.Items[slug]
-		stageNames := itemStageNames(item)
-		summary.Needs = itemNeeds(slug, item, stageNames)
 		project.Needs = append(project.Needs, summary.Needs...)
 		if item.Lane() == Building {
 			summary.Progress = BuildingProgress(item)
 		}
-		project.classifyItem(slug, item, stageNames)
+		project.classifyItem(slug, item, stageNames[slug])
 		if roadmap.Readable && queue.Readable && item.Lane() != Inbox &&
 			!roadmapMembers[slug] && !queueMembers[slug] {
 			project.flag(Flag{Kind: InNeitherView, Item: slug})
@@ -113,7 +126,7 @@ func ComputeProject(items map[string]Item, directories map[string]bool, roadmap,
 	return project
 }
 
-func (p *Project) computeView(name ViewName, view Membership, items map[string]Item, slugs []string) ([]Lane, map[string]bool) {
+func (p *Project) computeView(name ViewName, view Membership, items map[string]Item, slugs []string, needsYou map[string]bool) ([]Lane, map[string]bool) {
 	if !view.Readable {
 		return nil, nil
 	}
@@ -143,12 +156,19 @@ func (p *Project) computeView(name ViewName, view Membership, items map[string]I
 	})
 	for _, state := range []State{Building, Evaluating} {
 		slices.SortFunc(byState[state], func(a, b string) int {
+			if needsYou[a] != needsYou[b] {
+				if needsYou[a] {
+					return -1
+				}
+				return 1
+			}
 			return dateOrder(items[a].Since, items[b].Since, a, b, true)
 		})
 	}
 
-	lanes := make([]Lane, 0, len(laneOrder))
-	for _, state := range laneOrder {
+	order := viewLaneOrder[name]
+	lanes := make([]Lane, 0, len(order))
+	for _, state := range order {
 		lanes = append(lanes, Lane{State: state, Items: byState[state]})
 	}
 	return lanes, seen

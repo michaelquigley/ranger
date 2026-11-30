@@ -70,14 +70,22 @@ func TestV2ReadsOverHTTP(t *testing.T) {
 	if project.Project != "baab" || !project.Queue.Version.Set || !project.Roadmap.Version.Set {
 		t.Fatalf("project = %+v", project)
 	}
-	wantLanes := []api.V2State{api.V2StateInbox, api.V2StateHorizon, api.V2StatePending, api.V2StateBuilding, api.V2StateEvaluating}
-	for _, view := range []api.V2View{project.Roadmap, project.Queue} {
+	// each view carries its own lane order: the roadmap's columns in
+	// lifecycle order, the queue's rows most active lane first.
+	for _, tt := range []struct {
+		view     api.V2View
+		want     []api.V2State
+		building int
+	}{
+		{project.Roadmap, []api.V2State{api.V2StateInbox, api.V2StateHorizon, api.V2StatePending, api.V2StateBuilding, api.V2StateEvaluating}, 3},
+		{project.Queue, []api.V2State{api.V2StateInbox, api.V2StateBuilding, api.V2StatePending, api.V2StateEvaluating, api.V2StateHorizon}, 1},
+	} {
 		var got []api.V2State
-		for _, lane := range view.Lanes {
+		for _, lane := range tt.view.Lanes {
 			got = append(got, lane.State)
 		}
-		if !slices.Equal(got, wantLanes) || !slices.Equal(view.Lanes[3].Items, []string{score}) {
-			t.Fatalf("lanes = %+v", view.Lanes)
+		if !slices.Equal(got, tt.want) || !slices.Equal(tt.view.Lanes[tt.building].Items, []string{score}) {
+			t.Fatalf("lanes = %+v", tt.view.Lanes)
 		}
 	}
 	progress := project.Items[score].Progress.Value

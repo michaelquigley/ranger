@@ -12,8 +12,8 @@ import {
 } from "@dnd-kit/core";
 import { fetchProjects, makeApi, type Board, type Card, type Conflict, type Outcome, type ProjectIndex, type State } from "./api";
 import { POLL_MS, freshest } from "./live";
-import { projectFromPath, projectPath } from "./project";
-import { selectorGroups } from "./selector";
+import { projectFromPath } from "./project";
+import { ProjectSelector } from "./ProjectSelector";
 import { anchorFor, positionAfterDrop, rankedAfterDrop } from "./reorder";
 import {
   emptyFilters,
@@ -35,6 +35,7 @@ import type { SavedFilter } from "./api";
 import { CardBody, LaneColumn } from "./LaneColumn";
 import { ItemModal } from "./ItemModal";
 import { CaptureModal } from "./CaptureModal";
+import { V2Shell } from "./V2Shell";
 import { CaptureIcon, RangerMark } from "./icons";
 import { labelColor, subsystemColor } from "./labels";
 
@@ -42,7 +43,25 @@ import { labelColor, subsystemColor } from "./labels";
 // and lands on the default.
 export default function App() {
   const project = projectFromPath(window.location.pathname);
-  return project ? <ProjectBoard project={project} /> : <DefaultRedirect />;
+  return project ? <ProjectRoute project={project} /> : <DefaultRedirect />;
+}
+
+// ProjectRoute reads the index once to learn the project's convention,
+// then hands off: the v2 shell for a detected v2 project, available or
+// not, whose load error then shows in the shell's body region. v1's
+// board, as it always rendered, takes everything else: a v1 project, an
+// unknown one, one whose convention could not be detected, and an index
+// that fails.
+function ProjectRoute({ project }: { project: string }) {
+  const [convention, setConvention] = useState<number | null | undefined>(undefined);
+  useEffect(() => {
+    fetchProjects().then(
+      (idx) => setConvention(idx.projects.find((p) => p.name === project)?.convention ?? null),
+      () => setConvention(null),
+    );
+  }, [project]);
+  if (convention === undefined) return <div className="fatal">loading…</div>;
+  return convention === 2 ? <V2Shell project={project} /> : <ProjectBoard project={project} />;
 }
 
 function DefaultRedirect() {
@@ -580,29 +599,6 @@ function ProjectBoard({ project }: { project: string }) {
       )}
       {captureOpen && <CaptureModal api={api} onOutcome={applyOutcome} onClose={() => setCaptureOpen(false)} />}
     </div>
-  );
-}
-
-// switching projects is a navigation, not a state mutation — everything
-// downstream keys off the URL. unavailable projects stay listed, flagged
-// with their diagnostic: explain, don't hide.
-function ProjectSelector({ index, current }: { index: ProjectIndex; current: string }) {
-  return (
-    <select
-      className="project-selector"
-      value={current}
-      aria-label="project"
-      onChange={(e) => window.location.assign(projectPath(e.target.value))}
-    >
-      {selectorGroups(index, current).map((g) => {
-        const options = g.options.map((o) => (
-          <option key={o.name} value={o.name} disabled={o.disabled} title={o.title ?? undefined}>
-            {o.label}
-          </option>
-        ));
-        return g.label === null ? options : <optgroup key={g.label} label={g.label}>{options}</optgroup>;
-      })}
-    </select>
   );
 }
 

@@ -9,6 +9,17 @@ export type Conflict = components["schemas"]["conflict"];
 export type SavedFilter = components["schemas"]["savedFilter"];
 export type ProjectIndex = components["schemas"]["projectIndex"];
 export type ProjectStatus = components["schemas"]["projectStatus"];
+export type V2Project = components["schemas"]["v2Project"];
+export type V2View = components["schemas"]["v2View"];
+export type V2State = components["schemas"]["v2State"];
+export type V2ItemSummary = components["schemas"]["v2ItemSummary"];
+export type V2Progress = components["schemas"]["v2Progress"];
+export type V2Need = components["schemas"]["v2Need"];
+export type V2Flag = components["schemas"]["v2Flag"];
+export type V2GitMark = components["schemas"]["v2GitMark"];
+export type V2Item = components["schemas"]["v2Item"];
+export type V2Link = components["schemas"]["v2Link"];
+export type V2Stage = components["schemas"]["v2Stage"];
 
 export const client = createClient<paths>({ baseUrl: "/api/v1" });
 
@@ -173,3 +184,43 @@ export function makeApi(project: string) {
 }
 
 export type Api = ReturnType<typeof makeApi>;
+
+// makeV2Api is makeApi's sibling for a v2 project: the two reads, bound to
+// the project, plus the item files' text through the read-only /future/
+// route. that route sends no cache directive, so its text is fetched with
+// the browser cache bypassed — a stage file can change while index.md
+// does not, and a cached copy would show stale words as current.
+export function makeV2Api(project: string) {
+  return {
+    project,
+
+    async fetchProject(): Promise<V2Project> {
+      const { data, error, response } = await client.GET("/projects/{project}/v2/project", {
+        params: { path: { project } },
+      });
+      if (data) return data;
+      const body = error as { message?: string } | undefined;
+      throw new Error(body?.message ?? `project load failed (${response.status})`);
+    },
+
+    async fetchItem(slug: string): Promise<V2Item> {
+      const { data, error, response } = await client.GET("/projects/{project}/v2/items/{slug}", {
+        params: { path: { project, slug } },
+      });
+      if (data) return data;
+      const body = error as { message?: string } | undefined;
+      throw new Error(body?.message ?? `item load failed (${response.status})`);
+    },
+
+    // fetchText reads one file under the item's directory; null when the
+    // route has nothing to serve.
+    async fetchText(slug: string, path: string): Promise<string | null> {
+      const segments = [slug, ...path.split("/")].map(encodeURIComponent).join("/");
+      const response = await fetch(`/future/${project}/${segments}`, { cache: "no-store" });
+      if (!response.ok) return null;
+      return response.text();
+    },
+  };
+}
+
+export type V2Api = ReturnType<typeof makeV2Api>;
