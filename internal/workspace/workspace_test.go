@@ -124,8 +124,12 @@ func TestDiscoverRoot(t *testing.T) {
 		}
 	})
 	t.Run("no markers falls back to the start directory", func(t *testing.T) {
-		start := t.TempDir()
-		if got := DiscoverRoot(start); got != start {
+		// the ceiling keeps the walk inside the temp directory, so a marker
+		// above it on the host cannot claim the root.
+		ceiling := t.TempDir()
+		start := filepath.Join(ceiling, "a", "b")
+		os.MkdirAll(start, 0o755)
+		if got := discoverRoot(start, ceiling); got != start {
 			t.Errorf("root = %s, want %s", got, start)
 		}
 	})

@@ -89,6 +89,15 @@ func (w *Workspace) mkRangerDir() error {
 // claims the root. failing that, an entry named .git stops the walk at the
 // repository boundary. exhaustion falls back to startDir.
 func DiscoverRoot(startDir string) string {
+	return discoverRoot(startDir, "")
+}
+
+// discoverRoot is DiscoverRoot's walk with a ceiling: it checks stopAt and
+// walks no higher, and with stopAt empty it walks to the filesystem root.
+// the ceiling exists for the no-markers test, which would otherwise depend
+// on whatever sits above its temp directory on the host, such as the empty
+// /tmp/.git a sandboxed agent session creates.
+func discoverRoot(startDir, stopAt string) string {
 	dir := startDir
 	for {
 		if info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(RoadmapRel))); err == nil && info.IsDir() {
@@ -101,7 +110,7 @@ func DiscoverRoot(startDir string) string {
 			return dir
 		}
 		parent := filepath.Dir(dir)
-		if parent == dir {
+		if parent == dir || dir == stopAt {
 			return startDir
 		}
 		dir = parent

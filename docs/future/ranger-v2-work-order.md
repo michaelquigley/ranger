@@ -1,6 +1,6 @@
 # Ranger v2 work order
 
-status: reviewed and ready to build. Mercurius session `s_Fm1UH1qg9BAU` reviewed both documents over six rounds and returned `ready_to_build` on 2026-11-24. Stages 1, 2 and 3 are accepted and committed as `69229b0`, `8909dbb` and `c2f9eb0`. Stage 4 is built and held for review, uncommitted.
+status: reviewed and ready to build. Mercurius session `s_Fm1UH1qg9BAU` reviewed both documents over six rounds and returned `ready_to_build` on 2026-11-24. Stages 1 to 4 are accepted and committed as `69229b0`, `8909dbb`, `c2f9eb0` and `9067173`. Stage 5 is next and has not started.
 
 Paired with the [spec](ranger-v2.md). Its "The first design" section is the authority on behavior. This document holds the mechanism: where the code goes, in what order, and what each stage has to prove.
 
