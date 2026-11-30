@@ -49,8 +49,6 @@ func TestV2CLIReadsLeaveRehearsalsUnchanged(t *testing.T) {
 				want string
 			}{
 				{[]string{"list"}, "ranger roadmap or ranger queue"},
-				{[]string{"state", project.item, "pending"}, "state is not built yet"},
-				{[]string{"new work"}, "capture is not built yet"},
 			} {
 				if _, err := runCLI(command.args...); err == nil || !strings.Contains(err.Error(), command.want) {
 					t.Errorf("%v error = %v, want %q", command.args, err, command.want)
@@ -145,4 +143,48 @@ func cliTreeHash(t *testing.T, root string) [sha256.Size]byte {
 		t.Fatal(err)
 	}
 	return [sha256.Size]byte(hash.Sum(nil))
+}
+
+// capture and state work in a v2 project: capture lands a directory with
+// v1's skeleton, and state writes index.md alone, never a view file.
+func TestV2CaptureAndState(t *testing.T) {
+	root := t.TempDir()
+	fixture := filepath.Join("..", "..", "internal", "v2", "workspace", "testdata", "screeningroom")
+	if err := os.CopyFS(root, os.DirFS(fixture)); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(root)
+	t.Setenv("RANGER_EDITOR", "true")
+	if _, err := runCLI("queue follow-up"); err != nil {
+		t.Fatal(err)
+	}
+	index := filepath.Join(root, "docs", "future", "queue-follow-up", "index.md")
+	raw, err := os.ReadFile(index)
+	if err != nil || !bytes.HasPrefix(raw, []byte("---\ntitle: queue follow-up\nstate: inbox\ncreated: ")) {
+		t.Fatalf("captured item = %q, error = %v", raw, err)
+	}
+	drafts, _ := filepath.Glob(filepath.Join(root, "docs", "future", ".ranger", ".capture-*"))
+	if len(drafts) != 0 {
+		t.Errorf("finalized draft left behind: %v", drafts)
+	}
+
+	views := func() string {
+		roadmap, _ := os.ReadFile(filepath.Join(root, "docs", "future", ".ranger", "roadmap.yaml"))
+		queue, _ := os.ReadFile(filepath.Join(root, "docs", "future", ".ranger", "queue.yaml"))
+		return string(roadmap) + string(queue)
+	}
+	before := views()
+	if _, err := runCLI("state", "queue-follow-up", "pending"); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ = os.ReadFile(index)
+	if !bytes.Contains(raw, []byte("state: pending\nsince: ")) || views() != before {
+		t.Errorf("state wrote %q and the views changed: %v", raw, views() != before)
+	}
+	if out, err := runCLI("flags"); err != nil || !strings.Contains(out, "queue-follow-up") {
+		t.Errorf("an item out of the Inbox in no view should be flagged: %q, %v", out, err)
+	}
+	if _, err := runCLI("state", "queue-follow-up", "researching"); err == nil {
+		t.Error("a v1 state should be refused in a v2 project")
+	}
 }

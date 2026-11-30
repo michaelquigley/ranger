@@ -20,13 +20,20 @@ func (s *Server) GetV2Project(_ context.Context, params api.GetV2ProjectParams) 
 	if wrong != nil {
 		return wrong, nil
 	}
-	snap, err := v2.Load(project.Root())
+	return freshV2Project(project.Root(), params.Project)
+}
+
+// freshV2Project reads the project from disk and translates it to the
+// wire, one status call included. mutations answer with it too, so the
+// response is the disk's truth after the write.
+func freshV2Project(root, name string) (*api.V2Project, error) {
+	snap, err := v2.Load(root)
 	if err != nil {
 		return nil, err
 	}
-	git := v2.GitStatus(project.Root())
+	git := v2.GitStatus(root)
 	out := &api.V2Project{
-		Project: params.Project,
+		Project: name,
 		Roadmap: wireV2View(snap.Roadmap, snap.Project.Roadmap, git, model.Roadmap),
 		Queue:   wireV2View(snap.Queue, snap.Project.Queue, git, model.Queue),
 		Items:   make(api.V2ProjectItems, len(snap.Items)),

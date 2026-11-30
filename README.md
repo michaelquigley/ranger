@@ -87,7 +87,7 @@ ranger list
 ranger state retry-semantics-v2 horizon
 ```
 
-In a v2 project, capture, `ranger list` and `ranger state` refuse. `ranger serve` serves the read-only v2 UI at the address it prints, and `ranger roadmap`, `ranger queue`, `ranger needs`, `ranger show <item>` and `ranger flags` print the same surfaces in the terminal.
+In a v2 project, capture lands the item as `docs/future/<slug>/index.md`, `ranger state <item> <state>` sets the state and `since` in that file alone, and `ranger list` refuses. `ranger serve` serves the read-only v2 UI at the address it prints, and `ranger roadmap`, `ranger queue`, `ranger needs`, `ranger show <item>` and `ranger flags` print the same surfaces in the terminal.
 
 Root discovery walks upward. At each directory, Ranger checks for `docs/future/roadmap/` and `docs/future/.ranger/` before checking for a `.git` entry. The first directory that claims the walk becomes the project root, so a nested repository keeps its own items.
 

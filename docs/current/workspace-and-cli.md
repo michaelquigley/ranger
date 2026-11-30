@@ -36,11 +36,25 @@ Every gesture follows one shape: load fresh, verify every affected guard token a
 
 The composite-gesture suite asserts each of these against the whole tree: exactly the files that express the gesture change, to exactly the expected bytes, and every other byte survives.
 
+## v2 gestures
+
+`internal/v2/workspace` carries the v2 gestures in the same shape: load fresh, verify every guard the gesture touches before the first write, compute the minimal bytes, then write the item first and the view file second, reporting a partial failure plainly. The byte work is in `internal/v2/document`, which splices lines and emits values through the shared scalar rule; nothing passes through a YAML encoder. A guard mismatch is the shared `ConflictError`, and a gesture that cannot mean anything against the files is a `Refusal` naming why.
+
+- **Capture** writes a draft with v1's skeleton into `.ranger/.capture-<random>.md`, then finalizes. Finalizing rereads the draft, derives the slug from its title, claims `docs/future/<slug>/` with `mkdir`, and links the draft in as its `index.md`. A directory that already exists, item or not, is a collision. The four outcomes are v1's: finalized, empty title, empty slug, and collision, and the draft survives all but the first.
+- **State** patches `state` and sets `since` to today, patching it in place or inserting it directly after `state`, with indentation and inline comments kept. It writes `index.md` and never a view file, so a move back to the Inbox leaves the item's lines where they are. Setting the state an item already has writes nothing. A `state` or `since` key that does not begin its own line, as in a frontmatter written as one flow mapping, or a duplicated one, is refused; the shared parser's spans cannot patch it alone.
+- **State and place** takes an optional placement: a view, an anchor and that view's version. It patches the item, then puts its line in the view at the anchor, moving a line the view already holds. Building and Evaluating take no position: there a held line stays put and a new one goes to the end. A move into the Inbox never places, because the Inbox ignores the view files.
+- **Place** puts an item's line in one view at an anchor, moving the line the view already holds byte for byte. An anchor is a slug to land before or after, or neither for the end of the list, which is directly after the last entry so trailing comments stay below it. An anchor slug the view does not hold is refused. An absent view file is created no-clobber under the `absent` version. The first write to a bracketed list rewrites it one slug per line.
+- **Remove** takes out every line that names the slug, leaving comments and every other line. A view emptied this way keeps its comments and reads as empty. The slug need not name an item, so a line left by a deleted item can be taken out.
+- **Save content** writes `index.md` verbatim under its hash, with no side effects: a state written there is the item's state, and no view file changes.
+- **Delete** removes the item's whole directory, sidecars, design, plan, stages and images included, and its lines in both view files. The guards are the `index.md` hash and both view versions, and nothing more; other files in the directory are not hashed. Other items' links are left alone, so they are flagged.
+
+An unreadable view refuses every gesture that would write it, because its lines cannot be found and the read payload carries no version to guard with. The other view, and every gesture that does not touch the broken one, still work.
+
 ## the CLI
 
-- `ranger [title words...]` — capture. Editor cascade `RANGER_EDITOR` → `EDITOR`; neither set is an error naming the fix. Exit paths print the finalize outcome, the temp path always surviving cancellation.
+- `ranger [title words...]` — capture. In a v2 project the draft sits in `.ranger/` and the item lands as `docs/future/<slug>/index.md`, with the same four outcomes. Editor cascade `RANGER_EDITOR` → `EDITOR`; neither set is an error naming the fix. Exit paths print the finalize outcome, the temp path always surviving cancellation.
 - `ranger list` — lanes in lifecycle order, ranked prefix numbered, unranked tail dashed, flags marked inline. A plain renderer over the same `ComputeBoard` output the UI will consume.
-- `ranger state <filename|slug> <state>` — the transition gesture from the terminal (`.md` optional). No placement; the card lands unranked in its new lane.
+- `ranger state <filename|slug> <state>` — the transition gesture from the terminal (`.md` optional). No placement; the card lands unranked in its new lane. In a v2 project it takes the directory name and a v2 state, sets `state` and `since` in `index.md`, and touches no view file; an item it takes out of the Inbox is in no view until someone adds it, and the in-neither-view flag says so. Repeating the current state writes nothing.
 - `ranger serve` — the ad-hoc localhost board over the discovered root; `ranger daemon` — the tray-resident board over every configured root ([daemon.md](daemon.md)). Serve is the daemon's single-project degenerate case: one server implementation, two entry commands.
 - `ranger desktop integrate` / `ranger desktop remove` — install or remove the linux launcher entry and hicolor icons; the entry launches `ranger daemon` ([daemon.md](daemon.md)).
 - `ranger version` — build info. `-v/--verbose` re-inits `dl` at debug.

@@ -448,6 +448,203 @@ paths:
         default:
           $ref: "#/components/responses/serverError"
 
+  /projects/{project}/v2/items:
+    parameters:
+      - $ref: "#/components/parameters/project"
+    post:
+      operationId: captureV2Item
+      summary: capture a new item into its own directory, in the Inbox
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title:
+                  type: string
+                body:
+                  type: string
+      responses:
+        "200":
+          description: the slug the item landed under and the fresh project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/v2ItemLanded"
+        "400":
+          $ref: "#/components/responses/validationError"
+        "404":
+          $ref: "#/components/responses/notFound"
+        "409":
+          $ref: "#/components/responses/conflict"
+        default:
+          $ref: "#/components/responses/serverError"
+
+  /projects/{project}/v2/items/{slug}/state:
+    parameters:
+      - $ref: "#/components/parameters/project"
+      - $ref: "#/components/parameters/slug"
+    post:
+      operationId: setV2State
+      summary: set an item's state and since in index.md, and optionally place it in one view
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [state, expectedHash]
+              properties:
+                state:
+                  $ref: "#/components/schemas/v2State"
+                expectedHash:
+                  type: string
+                place:
+                  $ref: "#/components/schemas/v2Placement"
+      responses:
+        "200":
+          $ref: "#/components/responses/freshV2Project"
+        "400":
+          $ref: "#/components/responses/validationError"
+        "404":
+          $ref: "#/components/responses/notFound"
+        "409":
+          $ref: "#/components/responses/conflict"
+        default:
+          $ref: "#/components/responses/serverError"
+
+  /projects/{project}/v2/items/{slug}/content:
+    parameters:
+      - $ref: "#/components/parameters/project"
+      - $ref: "#/components/parameters/slug"
+    put:
+      operationId: saveV2Content
+      summary: write index.md verbatim under its hash, with no side effects
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content, expectedHash]
+              properties:
+                content:
+                  type: string
+                expectedHash:
+                  type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/freshV2Project"
+        "400":
+          $ref: "#/components/responses/validationError"
+        "404":
+          $ref: "#/components/responses/notFound"
+        "409":
+          $ref: "#/components/responses/conflict"
+        default:
+          $ref: "#/components/responses/serverError"
+
+  /projects/{project}/v2/items/{slug}/delete:
+    parameters:
+      - $ref: "#/components/parameters/project"
+      - $ref: "#/components/parameters/slug"
+    post:
+      operationId: deleteV2Item
+      summary: remove an item's directory and its lines in both view files
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedHash, expectedRoadmapVersion, expectedQueueVersion]
+              properties:
+                expectedHash:
+                  type: string
+                expectedRoadmapVersion:
+                  type: string
+                expectedQueueVersion:
+                  type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/freshV2Project"
+        "400":
+          $ref: "#/components/responses/validationError"
+        "404":
+          $ref: "#/components/responses/notFound"
+        "409":
+          $ref: "#/components/responses/conflict"
+        default:
+          $ref: "#/components/responses/serverError"
+
+  /projects/{project}/v2/views/{view}/place:
+    parameters:
+      - $ref: "#/components/parameters/project"
+      - $ref: "#/components/parameters/view"
+    post:
+      operationId: placeV2Item
+      summary: put an item's line in a view at an anchor, moving a line the view already holds
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug, expectedVersion]
+              properties:
+                slug:
+                  type: string
+                before:
+                  type: string
+                after:
+                  type: string
+                expectedVersion:
+                  type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/freshV2Project"
+        "400":
+          $ref: "#/components/responses/validationError"
+        "404":
+          $ref: "#/components/responses/notFound"
+        "409":
+          $ref: "#/components/responses/conflict"
+        default:
+          $ref: "#/components/responses/serverError"
+
+  /projects/{project}/v2/views/{view}/remove:
+    parameters:
+      - $ref: "#/components/parameters/project"
+      - $ref: "#/components/parameters/view"
+    post:
+      operationId: removeV2Item
+      summary: take every line that names a slug out of a view
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug, expectedVersion]
+              properties:
+                slug:
+                  type: string
+                expectedVersion:
+                  type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/freshV2Project"
+        "400":
+          $ref: "#/components/responses/validationError"
+        "404":
+          $ref: "#/components/responses/notFound"
+        "409":
+          $ref: "#/components/responses/conflict"
+        default:
+          $ref: "#/components/responses/serverError"
+
 components:
   parameters:
     project:
@@ -464,7 +661,28 @@ components:
       schema:
         type: string
 
+    slug:
+      name: slug
+      in: path
+      required: true
+      schema:
+        type: string
+
+    view:
+      name: view
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [roadmap, queue]
+
   responses:
+    freshV2Project:
+      description: the v2 project after the mutation, read fresh from disk
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/v2Project"
     freshBoard:
       description: the board after the mutation, rebuilt from disk truth
       content:
@@ -479,9 +697,11 @@ components:
             $ref: "#/components/schemas/errorResponse"
     conflict:
       description: >
-        guard refusal. item_conflict and order_conflict mean the view went
-        stale — reload. slug_collision is a no-clobber refusal and carries
-        structured recovery paths.
+        guard refusal. item_conflict, order_conflict, filters_conflict and
+        view_conflict mean the reader's copy went stale — reload.
+        view_conflict is a v2 roadmap.yaml or queue.yaml guard.
+        slug_collision is a no-clobber refusal and carries structured
+        recovery paths.
       content:
         application/json:
           schema:
@@ -928,6 +1148,34 @@ components:
           items:
             type: string
 
+    v2Placement:
+      type: object
+      description: >
+        puts the item's line in one view: directly before one slug's line,
+        directly after one, or at the end with neither. Building and
+        Evaluating take no position, and a move into the Inbox never places.
+      required: [view, expectedVersion]
+      properties:
+        view:
+          type: string
+          enum: [roadmap, queue]
+        before:
+          type: string
+        after:
+          type: string
+        expectedVersion:
+          type: string
+          description: the view file's hash, or "absent" to create it.
+
+    v2ItemLanded:
+      type: object
+      required: [slug, project]
+      properties:
+        slug:
+          type: string
+        project:
+          $ref: "#/components/schemas/v2Project"
+
     v2Relation:
       type: string
       enum: [includes, requires, blocked_on, body]
@@ -996,7 +1244,7 @@ components:
       properties:
         reason:
           type: string
-          enum: [item_conflict, order_conflict, filters_conflict, slug_collision]
+          enum: [item_conflict, order_conflict, filters_conflict, view_conflict, slug_collision]
         message:
           type: string
         tempPath:

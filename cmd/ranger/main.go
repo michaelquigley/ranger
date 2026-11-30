@@ -68,10 +68,6 @@ func runCapture(args []string) error {
 	if err != nil {
 		return err
 	}
-	if convention == v2.V2 {
-		return fmt.Errorf("capture is not built yet for ranger v2")
-	}
-
 	editor := os.Getenv("RANGER_EDITOR")
 	if editor == "" {
 		editor = os.Getenv("EDITOR")
@@ -79,17 +75,16 @@ func runCapture(args []string) error {
 	if editor == "" {
 		return fmt.Errorf("no editor configured: set RANGER_EDITOR or EDITOR")
 	}
+	if convention == v2.V2 {
+		return runV2Capture(w.Root(), editor, strings.Join(args, " "))
+	}
 
 	temp, err := w.CreateDraft(strings.Join(args, " "), "")
 	if err != nil {
 		return err
 	}
-
-	parts := strings.Fields(editor)
-	edit := exec.Command(parts[0], append(parts[1:], temp)...)
-	edit.Stdin, edit.Stdout, edit.Stderr = os.Stdin, os.Stdout, os.Stderr
-	if err := edit.Run(); err != nil {
-		return fmt.Errorf("editor failed (%w); draft kept at %s", err, temp)
+	if err := runEditor(editor, temp); err != nil {
+		return err
 	}
 
 	fin, err := w.FinalizeDraft(temp)
@@ -105,6 +100,48 @@ func runCapture(args []string) error {
 		fmt.Printf("title reduces to an empty slug; pick a filename and rename by hand: %s\n", fin.TempPath)
 	case workspace.Collision:
 		fmt.Printf("%s already exists; draft kept at %s\n", fin.DestPath, fin.TempPath)
+	}
+	return nil
+}
+
+// runV2Capture is capture in a v2 project: the draft sits in .ranger/,
+// and the item lands as <slug>/index.md, with v1's four outcomes.
+func runV2Capture(root, editor, title string) error {
+	if _, err := v2.Load(root); err != nil {
+		return err
+	}
+	temp, err := v2.CreateDraft(root, title, "")
+	if err != nil {
+		return err
+	}
+	if err := runEditor(editor, temp); err != nil {
+		return err
+	}
+	fin, err := v2.FinalizeDraft(root, temp)
+	if err != nil {
+		return err
+	}
+	switch fin.Outcome {
+	case v2.Finalized:
+		fmt.Printf("captured %s/%s/index.md\n", v2.FutureRel, fin.Slug)
+	case v2.EmptyTitle:
+		fmt.Printf("capture canceled (empty title); draft kept at %s\n", fin.TempPath)
+	case v2.EmptySlug:
+		fmt.Printf("title reduces to an empty slug; pick a directory name and move it by hand: %s\n", fin.TempPath)
+	case v2.Collision:
+		fmt.Printf("%s already exists; draft kept at %s\n", fin.DestPath, fin.TempPath)
+	}
+	return nil
+}
+
+// runEditor opens the draft in the operator's editor. the draft survives a
+// failed editor, and the error names where it is.
+func runEditor(editor, temp string) error {
+	parts := strings.Fields(editor)
+	edit := exec.Command(parts[0], append(parts[1:], temp)...)
+	edit.Stdin, edit.Stdout, edit.Stderr = os.Stdin, os.Stdout, os.Stderr
+	if err := edit.Run(); err != nil {
+		return fmt.Errorf("editor failed (%w); draft kept at %s", err, temp)
 	}
 	return nil
 }

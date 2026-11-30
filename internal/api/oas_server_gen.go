@@ -8,6 +8,12 @@ import (
 
 // Handler handles operations described by OpenAPI v3 specification.
 type Handler interface {
+	// CaptureV2Item implements captureV2Item operation.
+	//
+	// Capture a new item into its own directory, in the Inbox.
+	//
+	// POST /projects/{project}/v2/items
+	CaptureV2Item(ctx context.Context, req *CaptureV2ItemReq, params CaptureV2ItemParams) (CaptureV2ItemRes, error)
 	// CreateItem implements createItem operation.
 	//
 	// Capture a new item into inbox.
@@ -21,6 +27,12 @@ type Handler interface {
 	//
 	// POST /projects/{project}/items/{filename}/delete
 	DeleteItem(ctx context.Context, req *DeleteItemReq, params DeleteItemParams) (DeleteItemRes, error)
+	// DeleteV2Item implements deleteV2Item operation.
+	//
+	// Remove an item's directory and its lines in both view files.
+	//
+	// POST /projects/{project}/v2/items/{slug}/delete
+	DeleteV2Item(ctx context.Context, req *DeleteV2ItemReq, params DeleteV2ItemParams) (DeleteV2ItemRes, error)
 	// GetBoard implements getBoard operation.
 	//
 	// The computed board, rebuilt from a fresh read of the disk.
@@ -52,6 +64,18 @@ type Handler interface {
 	//
 	// GET /projects/{project}/v2/project
 	GetV2Project(ctx context.Context, params GetV2ProjectParams) (GetV2ProjectRes, error)
+	// PlaceV2Item implements placeV2Item operation.
+	//
+	// Put an item's line in a view at an anchor, moving a line the view already holds.
+	//
+	// POST /projects/{project}/v2/views/{view}/place
+	PlaceV2Item(ctx context.Context, req *PlaceV2ItemReq, params PlaceV2ItemParams) (PlaceV2ItemRes, error)
+	// RemoveV2Item implements removeV2Item operation.
+	//
+	// Take every line that names a slug out of a view.
+	//
+	// POST /projects/{project}/v2/views/{view}/remove
+	RemoveV2Item(ctx context.Context, req *RemoveV2ItemReq, params RemoveV2ItemParams) (RemoveV2ItemRes, error)
 	// RenameToSlug implements renameToSlug operation.
 	//
 	// Repair the filename-mismatch flag with one rename.
@@ -83,12 +107,24 @@ type Handler interface {
 	//
 	// PUT /projects/{project}/filters
 	SaveFilters(ctx context.Context, req *SaveFiltersReq, params SaveFiltersParams) (SaveFiltersRes, error)
+	// SaveV2Content implements saveV2Content operation.
+	//
+	// Write index.md verbatim under its hash, with no side effects.
+	//
+	// PUT /projects/{project}/v2/items/{slug}/content
+	SaveV2Content(ctx context.Context, req *SaveV2ContentReq, params SaveV2ContentParams) (SaveV2ContentRes, error)
 	// SearchItems implements searchItems operation.
 	//
 	// Case-insensitive substring search over item titles and bodies, against a fresh read of the disk.
 	//
 	// GET /projects/{project}/search
 	SearchItems(ctx context.Context, params SearchItemsParams) (SearchItemsRes, error)
+	// SetV2State implements setV2State operation.
+	//
+	// Set an item's state and since in index.md, and optionally place it in one view.
+	//
+	// POST /projects/{project}/v2/items/{slug}/state
+	SetV2State(ctx context.Context, req *SetV2StateReq, params SetV2StateParams) (SetV2StateRes, error)
 	// TransitionItem implements transitionItem operation.
 	//
 	// Transition, or transition-and-place when position is given.

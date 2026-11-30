@@ -6,18 +6,24 @@ package api
 type OperationName = string
 
 const (
+	CaptureV2ItemOperation  OperationName = "CaptureV2Item"
 	CreateItemOperation     OperationName = "CreateItem"
 	DeleteItemOperation     OperationName = "DeleteItem"
+	DeleteV2ItemOperation   OperationName = "DeleteV2Item"
 	GetBoardOperation       OperationName = "GetBoard"
 	GetItemOperation        OperationName = "GetItem"
 	GetProjectsOperation    OperationName = "GetProjects"
 	GetV2ItemOperation      OperationName = "GetV2Item"
 	GetV2ProjectOperation   OperationName = "GetV2Project"
+	PlaceV2ItemOperation    OperationName = "PlaceV2Item"
+	RemoveV2ItemOperation   OperationName = "RemoveV2Item"
 	RenameToSlugOperation   OperationName = "RenameToSlug"
 	ReorderLaneOperation    OperationName = "ReorderLane"
 	RetitleItemOperation    OperationName = "RetitleItem"
 	SaveContentOperation    OperationName = "SaveContent"
 	SaveFiltersOperation    OperationName = "SaveFilters"
+	SaveV2ContentOperation  OperationName = "SaveV2Content"
 	SearchItemsOperation    OperationName = "SearchItems"
+	SetV2StateOperation     OperationName = "SetV2State"
 	TransitionItemOperation OperationName = "TransitionItem"
 )

@@ -13,6 +13,15 @@ type UnimplementedHandler struct{}
 
 var _ Handler = UnimplementedHandler{}
 
+// CaptureV2Item implements captureV2Item operation.
+//
+// Capture a new item into its own directory, in the Inbox.
+//
+// POST /projects/{project}/v2/items
+func (UnimplementedHandler) CaptureV2Item(ctx context.Context, req *CaptureV2ItemReq, params CaptureV2ItemParams) (r CaptureV2ItemRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateItem implements createItem operation.
 //
 // Capture a new item into inbox.
@@ -29,6 +38,15 @@ func (UnimplementedHandler) CreateItem(ctx context.Context, req *CreateItemReq, 
 //
 // POST /projects/{project}/items/{filename}/delete
 func (UnimplementedHandler) DeleteItem(ctx context.Context, req *DeleteItemReq, params DeleteItemParams) (r DeleteItemRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeleteV2Item implements deleteV2Item operation.
+//
+// Remove an item's directory and its lines in both view files.
+//
+// POST /projects/{project}/v2/items/{slug}/delete
+func (UnimplementedHandler) DeleteV2Item(ctx context.Context, req *DeleteV2ItemReq, params DeleteV2ItemParams) (r DeleteV2ItemRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -78,6 +96,24 @@ func (UnimplementedHandler) GetV2Project(ctx context.Context, params GetV2Projec
 	return r, ht.ErrNotImplemented
 }
 
+// PlaceV2Item implements placeV2Item operation.
+//
+// Put an item's line in a view at an anchor, moving a line the view already holds.
+//
+// POST /projects/{project}/v2/views/{view}/place
+func (UnimplementedHandler) PlaceV2Item(ctx context.Context, req *PlaceV2ItemReq, params PlaceV2ItemParams) (r PlaceV2ItemRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RemoveV2Item implements removeV2Item operation.
+//
+// Take every line that names a slug out of a view.
+//
+// POST /projects/{project}/v2/views/{view}/remove
+func (UnimplementedHandler) RemoveV2Item(ctx context.Context, req *RemoveV2ItemReq, params RemoveV2ItemParams) (r RemoveV2ItemRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // RenameToSlug implements renameToSlug operation.
 //
 // Repair the filename-mismatch flag with one rename.
@@ -124,12 +160,30 @@ func (UnimplementedHandler) SaveFilters(ctx context.Context, req *SaveFiltersReq
 	return r, ht.ErrNotImplemented
 }
 
+// SaveV2Content implements saveV2Content operation.
+//
+// Write index.md verbatim under its hash, with no side effects.
+//
+// PUT /projects/{project}/v2/items/{slug}/content
+func (UnimplementedHandler) SaveV2Content(ctx context.Context, req *SaveV2ContentReq, params SaveV2ContentParams) (r SaveV2ContentRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // SearchItems implements searchItems operation.
 //
 // Case-insensitive substring search over item titles and bodies, against a fresh read of the disk.
 //
 // GET /projects/{project}/search
 func (UnimplementedHandler) SearchItems(ctx context.Context, params SearchItemsParams) (r SearchItemsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SetV2State implements setV2State operation.
+//
+// Set an item's state and since in index.md, and optionally place it in one view.
+//
+// POST /projects/{project}/v2/items/{slug}/state
+func (UnimplementedHandler) SetV2State(ctx context.Context, req *SetV2StateReq, params SetV2StateParams) (r SetV2StateRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

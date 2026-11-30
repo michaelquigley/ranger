@@ -32,6 +32,19 @@ Every mutation carries `expectedHash` and/or `expectedOrderVersion` — the orde
 
 Both reads load the files fresh. Each readable view carries the hash of its file or the `"absent"` sentinel when the file is missing. An unreadable view carries its own error and an empty lane array with the version omitted. The other view, item summaries, and detail reads still work. An unreadable item, plan, or stage appears through item flags. An invalid version marker fails convention detection and appears as a project error in the index.
 
+## v2 gestures
+
+Every v2 mutation sits under `/projects/{project}/v2/`, refuses a v1 project with a typed 400 naming both conventions, and answers with the v2 project payload read fresh after the write.
+
+- `POST /projects/{project}/v2/items` — capture into the Inbox as `<slug>/index.md`. Empty and empty-slug titles are prevalidated to a typed 400 with no draft written, and a fresh-load preflight refuses a degraded project before any write. A directory that already exists is a 409 `slug_collision` carrying the preserved draft's `tempPath` and the `destPath`. Success answers with the `slug` and the fresh `project`.
+- `POST /projects/{project}/v2/items/{slug}/state` — `state` and `expectedHash`, with an optional `place` of `view`, `before` or `after`, and `expectedVersion`. The state is written first, the view second.
+- `PUT /projects/{project}/v2/items/{slug}/content` — `index.md` verbatim under `expectedHash`.
+- `POST /projects/{project}/v2/items/{slug}/delete` — under `expectedHash`, `expectedRoadmapVersion` and `expectedQueueVersion`.
+- `POST /projects/{project}/v2/views/{view}/place` — `slug`, `before` or `after`, and `expectedVersion`, where `view` is `roadmap` or `queue`.
+- `POST /projects/{project}/v2/views/{view}/remove` — `slug` and `expectedVersion`.
+
+A view version is the file's hash, or `"absent"` to create it. A gesture the files cannot express, such as an anchor the view does not hold, a frontmatter key that does not begin its own line, or an unreadable view, is a typed 400 naming why, with nothing written.
+
 ## the dirty verdict
 
 Three v1 surfaces carry an optional `dirty` boolean: each card (this item's file is uncommitted), the board (anything under the roadmap directory is uncommitted — items, order.yaml, and assets alike), and each project-index entry (the board's verdict, judged per project at index time). The verdict comes from one read-only `git status --porcelain` shelled out per request, scoped to the roadmap directory; modified, staged, and untracked all count, because every one is work the operator hasn't committed. Where git can't answer — no git binary, a root outside any repository — the field is absent, never `false`: unknown is missing information, not cleanliness. This is the one place the tool consults git, and it only reads (the 2026-07-21 design change that opened it is exactly that narrow); altering git state remains outside the tool's jurisdiction entirely.
@@ -42,7 +55,7 @@ In v2 each item and view file carries a `git` object with `unstaged`, `staged`, 
 
 The typed conflict (409) carries a machine-readable `reason`:
 
-- `item_conflict` / `order_conflict` / `filters_conflict` — a guard refusal: the view went stale; the client reloads. Split by which file's guard tripped.
+- `item_conflict` / `order_conflict` / `filters_conflict` / `view_conflict` — a guard refusal: the view went stale; the client reloads. Split by which file's guard tripped; `view_conflict` is a v2 `roadmap.yaml` or `queue.yaml`.
 - `slug_collision` — a no-clobber refusal, carrying structured recovery paths: `tempPath` (capture: the preserved draft), `sourcePath`/`destPath` (retitle, rename-to-slug) — so the collision affordance the workspace guarantees survives to the browser surface.
 
 An unknown `{project}` is a 404 `errorResponse` on every scoped operation. An operation for the other convention returns a typed 400 naming the actual and required conventions before it can load or mutate the project. Refusals that are neither conflicts nor server faults — rename-to-slug against an unreadable or empty-slug title — are typed 400s. Everything else, including partial two-file failure and repository-level errors on a degraded project, lands in the default error response with the server's message verbatim.
@@ -50,6 +63,8 @@ An unknown `{project}` is a 404 `errorResponse` on every scoped operation. An op
 ## tests
 
 `internal/server` tests run against temp-dir workspaces through project-scoped calls and pin the guard wire semantics: stale item hash → 409 `item_conflict`; stale order version → 409 `order_conflict`; expected-absent against a present order.yaml refuses while the same expectation against a genuinely absent one creates it; partial two-file failure surfaces the plain "…but order.yaml was not updated" report; capture and retitle collisions carry their recovery paths; mutations return boards that reflect the write; an unknown project 404s.
+
+The v2 gestures are tested twice. `internal/v2/workspace` runs each one against a copy of a rehearsal fixture and compares the whole tree before and after: exact bytes for the files that express the gesture, and every other file byte-identical. Stale hashes and versions, and refusals, leave the tree unchanged. `internal/server` drives every v2 mutation through the generated client and router, and pins `view_conflict`, the typed 400s, the capture collision's preserved draft, and the wrong-convention refusal.
 
 The dirty verdict is pinned both ways: a git-backed fixture walks one modified item's flag across card, board, index, and item detail — the untouched sibling staying present-and-clean — and a git-less fixture proves absence on every surface.
 

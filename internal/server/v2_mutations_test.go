@@ -1,0 +1,140 @@
+package server
+
+import (
+	"context"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/michaelquigley/ranger/internal/api"
+	"github.com/michaelquigley/ranger/internal/config"
+)
+
+func laneItems(view api.V2View, state api.V2State) []string {
+	for _, lane := range view.Lanes {
+		if lane.State == state {
+			return lane.Items
+		}
+	}
+	return nil
+}
+
+// each v2 gesture runs through the generated client and router, and each
+// answer is the project read fresh from disk after the write.
+func TestV2GesturesOverHTTP(t *testing.T) {
+	ctx := context.Background()
+	root := copyRehearsal(t, "screeningroom")
+	client := v2FixtureClient(t, config.ProjectRef{Root: root, Name: "screen"})
+	const fullscreen, unwatched = "fullscreen-in-the-client", "mark-unwatched-leaves-a-resume-card"
+
+	landed, err := client.CaptureV2Item(ctx, &api.CaptureV2ItemReq{Title: "Queue the next thing"}, api.CaptureV2ItemParams{Project: "screen"})
+	capture, ok := landed.(*api.V2ItemLanded)
+	if err != nil || !ok || capture.Slug != "queue-the-next-thing" ||
+		!slices.Contains(laneItems(capture.Project.Queue, api.V2StateInbox), "queue-the-next-thing") {
+		t.Fatalf("capture = %#v, %v", landed, err)
+	}
+
+	// out of the Inbox, placed in the queue before another item.
+	item := readV2Item(t, client, "screen", "queue-the-next-thing")
+	res, err := client.SetV2State(ctx, &api.SetV2StateReq{
+		State: api.V2StatePending, ExpectedHash: item.Hash,
+		Place: api.NewOptV2Placement(api.V2Placement{
+			View: api.V2PlacementViewQueue, Before: api.NewOptString(unwatched), ExpectedVersion: capture.Project.Queue.Version.Value,
+		}),
+	}, api.SetV2StateParams{Project: "screen", Slug: "queue-the-next-thing"})
+	project, ok := res.(*api.V2Project)
+	if err != nil || !ok || !slices.Equal(laneItems(project.Queue, api.V2StatePending),
+		[]string{fullscreen, "queue-the-next-thing", unwatched}) {
+		t.Fatalf("state and place = %#v, %v", res, err)
+	}
+	if project.Items["queue-the-next-thing"].Since.Value == "" {
+		t.Errorf("since was not set: %+v", project.Items["queue-the-next-thing"])
+	}
+
+	// a move, then a removal, guarded by the queue's version.
+	placed, err := client.PlaceV2Item(ctx, &api.PlaceV2ItemReq{
+		Slug: unwatched, Before: api.NewOptString(fullscreen), ExpectedVersion: project.Queue.Version.Value,
+	}, api.PlaceV2ItemParams{Project: "screen", View: api.ViewQueue})
+	if project, ok = placed.(*api.V2Project); err != nil || !ok ||
+		!slices.Equal(laneItems(project.Queue, api.V2StatePending), []string{unwatched, fullscreen, "queue-the-next-thing"}) {
+		t.Fatalf("place = %#v, %v", placed, err)
+	}
+	removed, err := client.RemoveV2Item(ctx, &api.RemoveV2ItemReq{Slug: unwatched, ExpectedVersion: project.Queue.Version.Value},
+		api.RemoveV2ItemParams{Project: "screen", View: api.ViewQueue})
+	if project, ok = removed.(*api.V2Project); err != nil || !ok || slices.Contains(laneItems(project.Queue, api.V2StatePending), unwatched) {
+		t.Fatalf("remove = %#v, %v", removed, err)
+	}
+
+	// a verbatim save, then a delete under the hash and both versions.
+	item = readV2Item(t, client, "screen", fullscreen)
+	saved, err := client.SaveV2Content(ctx, &api.SaveV2ContentReq{Content: item.Content + "\nmore\n", ExpectedHash: item.Hash},
+		api.SaveV2ContentParams{Project: "screen", Slug: fullscreen})
+	if project, ok = saved.(*api.V2Project); err != nil || !ok {
+		t.Fatalf("save = %#v, %v", saved, err)
+	}
+	item = readV2Item(t, client, "screen", fullscreen)
+	deleted, err := client.DeleteV2Item(ctx, &api.DeleteV2ItemReq{
+		ExpectedHash: item.Hash, ExpectedRoadmapVersion: project.Roadmap.Version.Value, ExpectedQueueVersion: project.Queue.Version.Value,
+	}, api.DeleteV2ItemParams{Project: "screen", Slug: fullscreen})
+	if project, ok = deleted.(*api.V2Project); err != nil || !ok {
+		t.Fatalf("delete = %#v, %v", deleted, err)
+	}
+	if _, exists := project.Items[fullscreen]; exists {
+		t.Errorf("deleted item still in the payload")
+	}
+	if _, err := os.Stat(filepath.Join(root, "docs", "future", fullscreen)); !os.IsNotExist(err) {
+		t.Errorf("deleted item's directory survives: %v", err)
+	}
+}
+
+func TestV2GestureRefusalsOverHTTP(t *testing.T) {
+	ctx := context.Background()
+	v1Root, root := healthyRoot(t), copyRehearsal(t, "screeningroom")
+	client := v2FixtureClient(t, config.ProjectRef{Root: root, Name: "screen"}, config.ProjectRef{Root: v1Root, Name: "one"})
+	const fullscreen = "fullscreen-in-the-client"
+	project := readV2Project(t, client, "screen")
+	item := readV2Item(t, client, "screen", fullscreen)
+	before := treeOf(t, root)
+
+	res, err := client.SetV2State(ctx, &api.SetV2StateReq{State: api.V2StateHorizon, ExpectedHash: "stale"},
+		api.SetV2StateParams{Project: "screen", Slug: fullscreen})
+	if c, ok := res.(*api.Conflict); err != nil || !ok || c.Reason != api.ConflictReasonItemConflict {
+		t.Errorf("stale hash = %#v, %v", res, err)
+	}
+	placed, err := client.PlaceV2Item(ctx, &api.PlaceV2ItemReq{Slug: fullscreen, ExpectedVersion: "stale"},
+		api.PlaceV2ItemParams{Project: "screen", View: api.ViewRoadmap})
+	if c, ok := placed.(*api.Conflict); err != nil || !ok || c.Reason != api.ConflictReasonViewConflict {
+		t.Errorf("stale view = %#v, %v", placed, err)
+	}
+	placed, err = client.PlaceV2Item(ctx, &api.PlaceV2ItemReq{
+		Slug: fullscreen, Before: api.NewOptString("nowhere"), ExpectedVersion: project.Roadmap.Version.Value,
+	}, api.PlaceV2ItemParams{Project: "screen", View: api.ViewRoadmap})
+	if r, ok := placed.(*api.PlaceV2ItemBadRequest); err != nil || !ok || !strings.Contains(r.Message, "nowhere") {
+		t.Errorf("anchor not in view = %#v, %v", placed, err)
+	}
+	landed, err := client.CaptureV2Item(ctx, &api.CaptureV2ItemReq{Title: "!!!"}, api.CaptureV2ItemParams{Project: "screen"})
+	if _, ok := landed.(*api.CaptureV2ItemBadRequest); err != nil || !ok {
+		t.Errorf("empty slug = %#v, %v", landed, err)
+	}
+	if after := treeOf(t, root); !maps.Equal(after, before) {
+		t.Fatalf("a refused gesture wrote to the tree")
+	}
+
+	landed, err = client.CaptureV2Item(ctx, &api.CaptureV2ItemReq{Title: "Fullscreen in the client"}, api.CaptureV2ItemParams{Project: "screen"})
+	c, ok := landed.(*api.Conflict)
+	if err != nil || !ok || c.Reason != api.ConflictReasonSlugCollision || !c.TempPath.Set || !c.DestPath.Set {
+		t.Fatalf("collision = %#v, %v", landed, err)
+	}
+	if _, err := os.Stat(c.TempPath.Value); err != nil {
+		t.Errorf("draft not preserved: %v", err)
+	}
+
+	wrong, err := client.SetV2State(ctx, &api.SetV2StateReq{State: api.V2StateHorizon, ExpectedHash: item.Hash},
+		api.SetV2StateParams{Project: "one", Slug: fullscreen})
+	if r, ok := wrong.(*api.SetV2StateBadRequest); err != nil || !ok || !strings.Contains(r.Message, "uses convention v1") {
+		t.Errorf("v2 gesture on v1 = %#v, %v", wrong, err)
+	}
+}

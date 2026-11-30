@@ -97,6 +97,39 @@ func (*Board) saveContentRes()    {}
 func (*Board) saveFiltersRes()    {}
 func (*Board) transitionItemRes() {}
 
+type CaptureV2ItemBadRequest ErrorResponse
+
+func (*CaptureV2ItemBadRequest) captureV2ItemRes() {}
+
+type CaptureV2ItemNotFound ErrorResponse
+
+func (*CaptureV2ItemNotFound) captureV2ItemRes() {}
+
+type CaptureV2ItemReq struct {
+	Title string    `json:"title"`
+	Body  OptString `json:"body"`
+}
+
+// GetTitle returns the value of Title.
+func (s *CaptureV2ItemReq) GetTitle() string {
+	return s.Title
+}
+
+// GetBody returns the value of Body.
+func (s *CaptureV2ItemReq) GetBody() OptString {
+	return s.Body
+}
+
+// SetTitle sets the value of Title.
+func (s *CaptureV2ItemReq) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetBody sets the value of Body.
+func (s *CaptureV2ItemReq) SetBody(val OptString) {
+	s.Body = val
+}
+
 // Ref: #/components/schemas/card
 type Card struct {
 	Filename string `json:"filename"`
@@ -300,13 +333,19 @@ func (s *Conflict) SetDestPath(val OptString) {
 	s.DestPath = val
 }
 
+func (*Conflict) captureV2ItemRes()  {}
 func (*Conflict) createItemRes()     {}
 func (*Conflict) deleteItemRes()     {}
+func (*Conflict) deleteV2ItemRes()   {}
+func (*Conflict) placeV2ItemRes()    {}
+func (*Conflict) removeV2ItemRes()   {}
 func (*Conflict) renameToSlugRes()   {}
 func (*Conflict) reorderLaneRes()    {}
 func (*Conflict) retitleItemRes()    {}
 func (*Conflict) saveContentRes()    {}
 func (*Conflict) saveFiltersRes()    {}
+func (*Conflict) saveV2ContentRes()  {}
+func (*Conflict) setV2StateRes()     {}
 func (*Conflict) transitionItemRes() {}
 
 type ConflictReason string
@@ -315,6 +354,7 @@ const (
 	ConflictReasonItemConflict    ConflictReason = "item_conflict"
 	ConflictReasonOrderConflict   ConflictReason = "order_conflict"
 	ConflictReasonFiltersConflict ConflictReason = "filters_conflict"
+	ConflictReasonViewConflict    ConflictReason = "view_conflict"
 	ConflictReasonSlugCollision   ConflictReason = "slug_collision"
 )
 
@@ -324,6 +364,7 @@ func (ConflictReason) AllValues() []ConflictReason {
 		ConflictReasonItemConflict,
 		ConflictReasonOrderConflict,
 		ConflictReasonFiltersConflict,
+		ConflictReasonViewConflict,
 		ConflictReasonSlugCollision,
 	}
 }
@@ -336,6 +377,8 @@ func (s ConflictReason) MarshalText() ([]byte, error) {
 	case ConflictReasonOrderConflict:
 		return []byte(s), nil
 	case ConflictReasonFiltersConflict:
+		return []byte(s), nil
+	case ConflictReasonViewConflict:
 		return []byte(s), nil
 	case ConflictReasonSlugCollision:
 		return []byte(s), nil
@@ -355,6 +398,9 @@ func (s *ConflictReason) UnmarshalText(data []byte) error {
 		return nil
 	case ConflictReasonFiltersConflict:
 		*s = ConflictReasonFiltersConflict
+		return nil
+	case ConflictReasonViewConflict:
+		*s = ConflictReasonViewConflict
 		return nil
 	case ConflictReasonSlugCollision:
 		*s = ConflictReasonSlugCollision
@@ -446,6 +492,50 @@ func (s *DeleteItemReq) SetExpectedHash(val string) {
 // SetExpectedOrderVersion sets the value of ExpectedOrderVersion.
 func (s *DeleteItemReq) SetExpectedOrderVersion(val string) {
 	s.ExpectedOrderVersion = val
+}
+
+type DeleteV2ItemBadRequest ErrorResponse
+
+func (*DeleteV2ItemBadRequest) deleteV2ItemRes() {}
+
+type DeleteV2ItemNotFound ErrorResponse
+
+func (*DeleteV2ItemNotFound) deleteV2ItemRes() {}
+
+type DeleteV2ItemReq struct {
+	ExpectedHash           string `json:"expectedHash"`
+	ExpectedRoadmapVersion string `json:"expectedRoadmapVersion"`
+	ExpectedQueueVersion   string `json:"expectedQueueVersion"`
+}
+
+// GetExpectedHash returns the value of ExpectedHash.
+func (s *DeleteV2ItemReq) GetExpectedHash() string {
+	return s.ExpectedHash
+}
+
+// GetExpectedRoadmapVersion returns the value of ExpectedRoadmapVersion.
+func (s *DeleteV2ItemReq) GetExpectedRoadmapVersion() string {
+	return s.ExpectedRoadmapVersion
+}
+
+// GetExpectedQueueVersion returns the value of ExpectedQueueVersion.
+func (s *DeleteV2ItemReq) GetExpectedQueueVersion() string {
+	return s.ExpectedQueueVersion
+}
+
+// SetExpectedHash sets the value of ExpectedHash.
+func (s *DeleteV2ItemReq) SetExpectedHash(val string) {
+	s.ExpectedHash = val
+}
+
+// SetExpectedRoadmapVersion sets the value of ExpectedRoadmapVersion.
+func (s *DeleteV2ItemReq) SetExpectedRoadmapVersion(val string) {
+	s.ExpectedRoadmapVersion = val
+}
+
+// SetExpectedQueueVersion sets the value of ExpectedQueueVersion.
+func (s *DeleteV2ItemReq) SetExpectedQueueVersion(val string) {
+	s.ExpectedQueueVersion = val
 }
 
 // Ref: #/components/schemas/errorResponse
@@ -1040,6 +1130,52 @@ func (o OptV2ItemSummaryKind) Or(d V2ItemSummaryKind) V2ItemSummaryKind {
 	return d
 }
 
+// NewOptV2Placement returns new OptV2Placement with value set to v.
+func NewOptV2Placement(v V2Placement) OptV2Placement {
+	return OptV2Placement{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptV2Placement is optional V2Placement.
+type OptV2Placement struct {
+	Value V2Placement
+	Set   bool
+}
+
+// IsSet returns true if OptV2Placement was set.
+func (o OptV2Placement) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptV2Placement) Reset() {
+	var v V2Placement
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptV2Placement) SetTo(v V2Placement) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptV2Placement) Get() (v V2Placement, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptV2Placement) Or(d V2Placement) V2Placement {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptV2Plan returns new OptV2Plan with value set to v.
 func NewOptV2Plan(v V2Plan) OptV2Plan {
 	return OptV2Plan{
@@ -1270,6 +1406,61 @@ func (o OptV2Verdict) Or(d V2Verdict) V2Verdict {
 	return d
 }
 
+type PlaceV2ItemBadRequest ErrorResponse
+
+func (*PlaceV2ItemBadRequest) placeV2ItemRes() {}
+
+type PlaceV2ItemNotFound ErrorResponse
+
+func (*PlaceV2ItemNotFound) placeV2ItemRes() {}
+
+type PlaceV2ItemReq struct {
+	Slug            string    `json:"slug"`
+	Before          OptString `json:"before"`
+	After           OptString `json:"after"`
+	ExpectedVersion string    `json:"expectedVersion"`
+}
+
+// GetSlug returns the value of Slug.
+func (s *PlaceV2ItemReq) GetSlug() string {
+	return s.Slug
+}
+
+// GetBefore returns the value of Before.
+func (s *PlaceV2ItemReq) GetBefore() OptString {
+	return s.Before
+}
+
+// GetAfter returns the value of After.
+func (s *PlaceV2ItemReq) GetAfter() OptString {
+	return s.After
+}
+
+// GetExpectedVersion returns the value of ExpectedVersion.
+func (s *PlaceV2ItemReq) GetExpectedVersion() string {
+	return s.ExpectedVersion
+}
+
+// SetSlug sets the value of Slug.
+func (s *PlaceV2ItemReq) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetBefore sets the value of Before.
+func (s *PlaceV2ItemReq) SetBefore(val OptString) {
+	s.Before = val
+}
+
+// SetAfter sets the value of After.
+func (s *PlaceV2ItemReq) SetAfter(val OptString) {
+	s.After = val
+}
+
+// SetExpectedVersion sets the value of ExpectedVersion.
+func (s *PlaceV2ItemReq) SetExpectedVersion(val string) {
+	s.ExpectedVersion = val
+}
+
 // Ref: #/components/schemas/projectIndex
 type ProjectIndex struct {
 	Projects []ProjectStatus `json:"projects"`
@@ -1373,6 +1564,39 @@ func (ProjectStatusConvention) AllValues() []ProjectStatusConvention {
 		ProjectStatusConvention1,
 		ProjectStatusConvention2,
 	}
+}
+
+type RemoveV2ItemBadRequest ErrorResponse
+
+func (*RemoveV2ItemBadRequest) removeV2ItemRes() {}
+
+type RemoveV2ItemNotFound ErrorResponse
+
+func (*RemoveV2ItemNotFound) removeV2ItemRes() {}
+
+type RemoveV2ItemReq struct {
+	Slug            string `json:"slug"`
+	ExpectedVersion string `json:"expectedVersion"`
+}
+
+// GetSlug returns the value of Slug.
+func (s *RemoveV2ItemReq) GetSlug() string {
+	return s.Slug
+}
+
+// GetExpectedVersion returns the value of ExpectedVersion.
+func (s *RemoveV2ItemReq) GetExpectedVersion() string {
+	return s.ExpectedVersion
+}
+
+// SetSlug sets the value of Slug.
+func (s *RemoveV2ItemReq) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetExpectedVersion sets the value of ExpectedVersion.
+func (s *RemoveV2ItemReq) SetExpectedVersion(val string) {
+	s.ExpectedVersion = val
 }
 
 type RenameToSlugBadRequest ErrorResponse
@@ -1548,6 +1772,39 @@ func (s *SaveFiltersReq) SetExpectedVersion(val string) {
 	s.ExpectedVersion = val
 }
 
+type SaveV2ContentBadRequest ErrorResponse
+
+func (*SaveV2ContentBadRequest) saveV2ContentRes() {}
+
+type SaveV2ContentNotFound ErrorResponse
+
+func (*SaveV2ContentNotFound) saveV2ContentRes() {}
+
+type SaveV2ContentReq struct {
+	Content      string `json:"content"`
+	ExpectedHash string `json:"expectedHash"`
+}
+
+// GetContent returns the value of Content.
+func (s *SaveV2ContentReq) GetContent() string {
+	return s.Content
+}
+
+// GetExpectedHash returns the value of ExpectedHash.
+func (s *SaveV2ContentReq) GetExpectedHash() string {
+	return s.ExpectedHash
+}
+
+// SetContent sets the value of Content.
+func (s *SaveV2ContentReq) SetContent(val string) {
+	s.Content = val
+}
+
+// SetExpectedHash sets the value of ExpectedHash.
+func (s *SaveV2ContentReq) SetExpectedHash(val string) {
+	s.ExpectedHash = val
+}
+
 // Ref: #/components/schemas/savedFilter
 type SavedFilter struct {
 	Name          string    `json:"name"`
@@ -1705,6 +1962,50 @@ func (s *ServerErrorStatusCode) SetStatusCode(val int) {
 // SetResponse sets the value of Response.
 func (s *ServerErrorStatusCode) SetResponse(val ErrorResponse) {
 	s.Response = val
+}
+
+type SetV2StateBadRequest ErrorResponse
+
+func (*SetV2StateBadRequest) setV2StateRes() {}
+
+type SetV2StateNotFound ErrorResponse
+
+func (*SetV2StateNotFound) setV2StateRes() {}
+
+type SetV2StateReq struct {
+	State        V2State        `json:"state"`
+	ExpectedHash string         `json:"expectedHash"`
+	Place        OptV2Placement `json:"place"`
+}
+
+// GetState returns the value of State.
+func (s *SetV2StateReq) GetState() V2State {
+	return s.State
+}
+
+// GetExpectedHash returns the value of ExpectedHash.
+func (s *SetV2StateReq) GetExpectedHash() string {
+	return s.ExpectedHash
+}
+
+// GetPlace returns the value of Place.
+func (s *SetV2StateReq) GetPlace() OptV2Placement {
+	return s.Place
+}
+
+// SetState sets the value of State.
+func (s *SetV2StateReq) SetState(val V2State) {
+	s.State = val
+}
+
+// SetExpectedHash sets the value of ExpectedHash.
+func (s *SetV2StateReq) SetExpectedHash(val string) {
+	s.ExpectedHash = val
+}
+
+// SetPlace sets the value of Place.
+func (s *SetV2StateReq) SetPlace(val OptV2Placement) {
+	s.Place = val
 }
 
 // Ref: #/components/schemas/state
@@ -2264,6 +2565,34 @@ func (s *V2Item) SetFiles(val []string) {
 
 func (*V2Item) getV2ItemRes() {}
 
+// Ref: #/components/schemas/v2ItemLanded
+type V2ItemLanded struct {
+	Slug    string    `json:"slug"`
+	Project V2Project `json:"project"`
+}
+
+// GetSlug returns the value of Slug.
+func (s *V2ItemLanded) GetSlug() string {
+	return s.Slug
+}
+
+// GetProject returns the value of Project.
+func (s *V2ItemLanded) GetProject() V2Project {
+	return s.Project
+}
+
+// SetSlug sets the value of Slug.
+func (s *V2ItemLanded) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetProject sets the value of Project.
+func (s *V2ItemLanded) SetProject(val V2Project) {
+	s.Project = val
+}
+
+func (*V2ItemLanded) captureV2ItemRes() {}
+
 // Stage files keyed by basename without .md, including unlisted stages.
 type V2ItemStages map[string]V2Stage
 
@@ -2614,6 +2943,98 @@ func (s *V2Need) SetAcceptance(val bool) {
 	s.Acceptance = val
 }
 
+// Puts the item's line in one view: directly before one slug's line, directly after one, or at the
+// end with neither. Building and Evaluating take no position, and a move into the Inbox never places.
+// Ref: #/components/schemas/v2Placement
+type V2Placement struct {
+	View   V2PlacementView `json:"view"`
+	Before OptString       `json:"before"`
+	After  OptString       `json:"after"`
+	// The view file's hash, or "absent" to create it.
+	ExpectedVersion string `json:"expectedVersion"`
+}
+
+// GetView returns the value of View.
+func (s *V2Placement) GetView() V2PlacementView {
+	return s.View
+}
+
+// GetBefore returns the value of Before.
+func (s *V2Placement) GetBefore() OptString {
+	return s.Before
+}
+
+// GetAfter returns the value of After.
+func (s *V2Placement) GetAfter() OptString {
+	return s.After
+}
+
+// GetExpectedVersion returns the value of ExpectedVersion.
+func (s *V2Placement) GetExpectedVersion() string {
+	return s.ExpectedVersion
+}
+
+// SetView sets the value of View.
+func (s *V2Placement) SetView(val V2PlacementView) {
+	s.View = val
+}
+
+// SetBefore sets the value of Before.
+func (s *V2Placement) SetBefore(val OptString) {
+	s.Before = val
+}
+
+// SetAfter sets the value of After.
+func (s *V2Placement) SetAfter(val OptString) {
+	s.After = val
+}
+
+// SetExpectedVersion sets the value of ExpectedVersion.
+func (s *V2Placement) SetExpectedVersion(val string) {
+	s.ExpectedVersion = val
+}
+
+type V2PlacementView string
+
+const (
+	V2PlacementViewRoadmap V2PlacementView = "roadmap"
+	V2PlacementViewQueue   V2PlacementView = "queue"
+)
+
+// AllValues returns all V2PlacementView values.
+func (V2PlacementView) AllValues() []V2PlacementView {
+	return []V2PlacementView{
+		V2PlacementViewRoadmap,
+		V2PlacementViewQueue,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s V2PlacementView) MarshalText() ([]byte, error) {
+	switch s {
+	case V2PlacementViewRoadmap:
+		return []byte(s), nil
+	case V2PlacementViewQueue:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *V2PlacementView) UnmarshalText(data []byte) error {
+	switch V2PlacementView(data) {
+	case V2PlacementViewRoadmap:
+		*s = V2PlacementViewRoadmap
+		return nil
+	case V2PlacementViewQueue:
+		*s = V2PlacementViewQueue
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/v2Plan
 type V2Plan struct {
 	Mercurius OptString `json:"mercurius"`
@@ -2858,7 +3279,12 @@ func (s *V2Project) SetFlags(val []V2Flag) {
 	s.Flags = val
 }
 
-func (*V2Project) getV2ProjectRes() {}
+func (*V2Project) deleteV2ItemRes()  {}
+func (*V2Project) getV2ProjectRes()  {}
+func (*V2Project) placeV2ItemRes()   {}
+func (*V2Project) removeV2ItemRes()  {}
+func (*V2Project) saveV2ContentRes() {}
+func (*V2Project) setV2StateRes()    {}
 
 // Item summaries keyed by directory slug.
 type V2ProjectItems map[string]V2ItemSummary
@@ -3218,4 +3644,45 @@ func (s *V2View) SetError(val OptString) {
 // SetGit sets the value of Git.
 func (s *V2View) SetGit(val OptV2GitMark) {
 	s.Git = val
+}
+
+type View string
+
+const (
+	ViewRoadmap View = "roadmap"
+	ViewQueue   View = "queue"
+)
+
+// AllValues returns all View values.
+func (View) AllValues() []View {
+	return []View{
+		ViewRoadmap,
+		ViewQueue,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s View) MarshalText() ([]byte, error) {
+	switch s {
+	case ViewRoadmap:
+		return []byte(s), nil
+	case ViewQueue:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *View) UnmarshalText(data []byte) error {
+	switch View(data) {
+	case ViewRoadmap:
+		*s = ViewRoadmap
+		return nil
+	case ViewQueue:
+		*s = ViewQueue
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }

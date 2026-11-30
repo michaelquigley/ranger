@@ -276,6 +276,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project}/v2/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** capture a new item into its own directory, in the Inbox */
+        post: operations["captureV2Item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project}/v2/items/{slug}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** set an item's state and since in index.md, and optionally place it in one view */
+        post: operations["setV2State"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project}/v2/items/{slug}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** write index.md verbatim under its hash, with no side effects */
+        put: operations["saveV2Content"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project}/v2/items/{slug}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** remove an item's directory and its lines in both view files */
+        post: operations["deleteV2Item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project}/v2/views/{view}/place": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+                view: components["parameters"]["view"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** put an item's line in a view at an anchor, moving a line the view already holds */
+        post: operations["placeV2Item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project}/v2/views/{view}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+                view: components["parameters"]["view"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** take every line that names a slug out of a view */
+        post: operations["removeV2Item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -466,6 +585,19 @@ export interface components {
             /** @description sidecar paths relative to the item directory. */
             files: string[];
         };
+        /** @description puts the item's line in one view: directly before one slug's line, directly after one, or at the end with neither. Building and Evaluating take no position, and a move into the Inbox never places. */
+        v2Placement: {
+            /** @enum {string} */
+            view: "roadmap" | "queue";
+            before?: string;
+            after?: string;
+            /** @description the view file's hash, or "absent" to create it. */
+            expectedVersion: string;
+        };
+        v2ItemLanded: {
+            slug: string;
+            project: components["schemas"]["v2Project"];
+        };
         /** @enum {string} */
         v2Relation: "includes" | "requires" | "blocked_on" | "body";
         v2Link: {
@@ -496,7 +628,7 @@ export interface components {
         };
         conflict: {
             /** @enum {string} */
-            reason: "item_conflict" | "order_conflict" | "filters_conflict" | "slug_collision";
+            reason: "item_conflict" | "order_conflict" | "filters_conflict" | "view_conflict" | "slug_collision";
             message: string;
             /** @description capture collisions; the preserved .capture- draft. */
             tempPath?: string;
@@ -514,6 +646,15 @@ export interface components {
         };
     };
     responses: {
+        /** @description the v2 project after the mutation, read fresh from disk */
+        freshV2Project: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["v2Project"];
+            };
+        };
         /** @description the board after the mutation, rebuilt from disk truth */
         freshBoard: {
             headers: {
@@ -532,7 +673,7 @@ export interface components {
                 "application/json": components["schemas"]["errorResponse"];
             };
         };
-        /** @description guard refusal. item_conflict and order_conflict mean the view went stale — reload. slug_collision is a no-clobber refusal and carries structured recovery paths. */
+        /** @description guard refusal. item_conflict, order_conflict, filters_conflict and view_conflict mean the reader's copy went stale — reload. view_conflict is a v2 roadmap.yaml or queue.yaml guard. slug_collision is a no-clobber refusal and carries structured recovery paths. */
         conflict: {
             headers: {
                 [name: string]: unknown;
@@ -572,6 +713,8 @@ export interface components {
     parameters: {
         project: string;
         filename: string;
+        slug: string;
+        view: "roadmap" | "queue";
     };
     requestBodies: never;
     headers: never;
@@ -976,6 +1119,173 @@ export interface operations {
             };
             400: components["responses"]["wrongConvention"];
             404: components["responses"]["notFound"];
+            default: components["responses"]["serverError"];
+        };
+    };
+    captureV2Item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    body?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description the slug the item landed under and the fresh project */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["v2ItemLanded"];
+                };
+            };
+            400: components["responses"]["validationError"];
+            404: components["responses"]["notFound"];
+            409: components["responses"]["conflict"];
+            default: components["responses"]["serverError"];
+        };
+    };
+    setV2State: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    state: components["schemas"]["v2State"];
+                    expectedHash: string;
+                    place?: components["schemas"]["v2Placement"];
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["freshV2Project"];
+            400: components["responses"]["validationError"];
+            404: components["responses"]["notFound"];
+            409: components["responses"]["conflict"];
+            default: components["responses"]["serverError"];
+        };
+    };
+    saveV2Content: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    content: string;
+                    expectedHash: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["freshV2Project"];
+            400: components["responses"]["validationError"];
+            404: components["responses"]["notFound"];
+            409: components["responses"]["conflict"];
+            default: components["responses"]["serverError"];
+        };
+    };
+    deleteV2Item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedHash: string;
+                    expectedRoadmapVersion: string;
+                    expectedQueueVersion: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["freshV2Project"];
+            400: components["responses"]["validationError"];
+            404: components["responses"]["notFound"];
+            409: components["responses"]["conflict"];
+            default: components["responses"]["serverError"];
+        };
+    };
+    placeV2Item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+                view: components["parameters"]["view"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    slug: string;
+                    before?: string;
+                    after?: string;
+                    expectedVersion: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["freshV2Project"];
+            400: components["responses"]["validationError"];
+            404: components["responses"]["notFound"];
+            409: components["responses"]["conflict"];
+            default: components["responses"]["serverError"];
+        };
+    };
+    removeV2Item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+                view: components["parameters"]["view"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    slug: string;
+                    expectedVersion: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["freshV2Project"];
+            400: components["responses"]["validationError"];
+            404: components["responses"]["notFound"];
+            409: components["responses"]["conflict"];
             default: components["responses"]["serverError"];
         };
     };

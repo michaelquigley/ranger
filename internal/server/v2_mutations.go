@@ -1,0 +1,201 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/michaelquigley/ranger/internal/api"
+	"github.com/michaelquigley/ranger/internal/slug"
+	"github.com/michaelquigley/ranger/internal/v2/document"
+	"github.com/michaelquigley/ranger/internal/v2/model"
+	v2 "github.com/michaelquigley/ranger/internal/v2/workspace"
+)
+
+// every v2 mutation resolves the project as a v2 one, runs one workspace
+// gesture, and answers with the project read fresh after the write. a
+// guard refusal is a typed conflict, a gesture that cannot mean anything
+// against the files is a 400 naming why, and anything else is the server's
+// error verbatim.
+
+// v2Outcome sorts a gesture's error into the three answers every v2
+// mutation shares. conflict and refusal are nil when err is neither.
+func v2Outcome(err error) (conflict *api.Conflict, refusal string, fault error) {
+	if c, ok := asConflict(err); ok {
+		return c, "", nil
+	}
+	var r *v2.Refusal
+	if errors.As(err, &r) {
+		return nil, r.Msg, nil
+	}
+	return nil, "", err
+}
+
+func anchor(before, after api.OptString) document.Anchor {
+	return document.Anchor{Before: before.Or(""), After: after.Or("")}
+}
+
+func (s *Server) CaptureV2Item(_ context.Context, req *api.CaptureV2ItemReq, params api.CaptureV2ItemParams) (api.CaptureV2ItemRes, error) {
+	project, notFound, wrong, err := s.resolve(params.Project, v2.V2)
+	if err != nil {
+		return nil, err
+	}
+	if notFound != nil {
+		return (*api.CaptureV2ItemNotFound)(notFound), nil
+	}
+	if wrong != nil {
+		return &api.CaptureV2ItemBadRequest{Message: wrong.Message}, nil
+	}
+	// prevalidated, as in v1: no draft is written for a title capture could
+	// never finalize.
+	if req.Title == "" {
+		return &api.CaptureV2ItemBadRequest{Message: "title must not be empty"}, nil
+	}
+	if slug.FromTitle(req.Title) == "" {
+		return &api.CaptureV2ItemBadRequest{Message: "title reduces to an empty slug; there is no directory name to derive"}, nil
+	}
+	root := project.Root()
+	// a degraded project refuses with its repository error, bytes untouched.
+	if _, err := v2.Load(root); err != nil {
+		return nil, err
+	}
+	temp, err := v2.CreateDraft(root, req.Title, req.Body.Or(""))
+	if err != nil {
+		return nil, err
+	}
+	fin, err := v2.FinalizeDraft(root, temp)
+	if err != nil {
+		return nil, err
+	}
+	switch fin.Outcome {
+	case v2.Finalized:
+		fresh, err := freshV2Project(root, params.Project)
+		if err != nil {
+			return nil, err
+		}
+		return &api.V2ItemLanded{Slug: fin.Slug, Project: *fresh}, nil
+	case v2.Collision:
+		return &api.Conflict{
+			Reason:   api.ConflictReasonSlugCollision,
+			Message:  fmt.Sprintf("%s already exists; the draft is preserved", fin.DestPath),
+			TempPath: api.NewOptString(fin.TempPath),
+			DestPath: api.NewOptString(fin.DestPath),
+		}, nil
+	default:
+		return nil, fmt.Errorf("capture finalized unexpectedly (outcome %d); draft kept at %s", fin.Outcome, fin.TempPath)
+	}
+}
+
+func (s *Server) SetV2State(_ context.Context, req *api.SetV2StateReq, params api.SetV2StateParams) (api.SetV2StateRes, error) {
+	project, notFound, wrong, err := s.resolve(params.Project, v2.V2)
+	if err != nil {
+		return nil, err
+	}
+	if notFound != nil {
+		return (*api.SetV2StateNotFound)(notFound), nil
+	}
+	if wrong != nil {
+		return &api.SetV2StateBadRequest{Message: wrong.Message}, nil
+	}
+	var place *v2.Placement
+	if p, ok := req.Place.Get(); ok {
+		place = &v2.Placement{View: model.ViewName(p.View), Anchor: anchor(p.Before, p.After), ExpectedVersion: p.ExpectedVersion}
+	}
+	err = v2.Transition(project.Root(), params.Slug, model.State(req.State), req.ExpectedHash, place)
+	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
+		return conflict, nil
+	} else if refusal != "" {
+		return &api.SetV2StateBadRequest{Message: refusal}, nil
+	} else if fault != nil {
+		return nil, fault
+	}
+	return freshV2Project(project.Root(), params.Project)
+}
+
+func (s *Server) SaveV2Content(_ context.Context, req *api.SaveV2ContentReq, params api.SaveV2ContentParams) (api.SaveV2ContentRes, error) {
+	project, notFound, wrong, err := s.resolve(params.Project, v2.V2)
+	if err != nil {
+		return nil, err
+	}
+	if notFound != nil {
+		return (*api.SaveV2ContentNotFound)(notFound), nil
+	}
+	if wrong != nil {
+		return &api.SaveV2ContentBadRequest{Message: wrong.Message}, nil
+	}
+	err = v2.SaveContent(project.Root(), params.Slug, []byte(req.Content), req.ExpectedHash)
+	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
+		return conflict, nil
+	} else if refusal != "" {
+		return &api.SaveV2ContentBadRequest{Message: refusal}, nil
+	} else if fault != nil {
+		return nil, fault
+	}
+	return freshV2Project(project.Root(), params.Project)
+}
+
+func (s *Server) DeleteV2Item(_ context.Context, req *api.DeleteV2ItemReq, params api.DeleteV2ItemParams) (api.DeleteV2ItemRes, error) {
+	project, notFound, wrong, err := s.resolve(params.Project, v2.V2)
+	if err != nil {
+		return nil, err
+	}
+	if notFound != nil {
+		return (*api.DeleteV2ItemNotFound)(notFound), nil
+	}
+	if wrong != nil {
+		return &api.DeleteV2ItemBadRequest{Message: wrong.Message}, nil
+	}
+	err = v2.Delete(project.Root(), params.Slug, req.ExpectedHash, req.ExpectedRoadmapVersion, req.ExpectedQueueVersion)
+	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
+		return conflict, nil
+	} else if refusal != "" {
+		return &api.DeleteV2ItemBadRequest{Message: refusal}, nil
+	} else if fault != nil {
+		return nil, fault
+	}
+	return freshV2Project(project.Root(), params.Project)
+}
+
+func (s *Server) PlaceV2Item(_ context.Context, req *api.PlaceV2ItemReq, params api.PlaceV2ItemParams) (api.PlaceV2ItemRes, error) {
+	project, notFound, wrong, err := s.resolve(params.Project, v2.V2)
+	if err != nil {
+		return nil, err
+	}
+	if notFound != nil {
+		return (*api.PlaceV2ItemNotFound)(notFound), nil
+	}
+	if wrong != nil {
+		return &api.PlaceV2ItemBadRequest{Message: wrong.Message}, nil
+	}
+	err = v2.Place(project.Root(), model.ViewName(params.View), req.Slug, anchor(req.Before, req.After), req.ExpectedVersion)
+	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
+		return conflict, nil
+	} else if refusal != "" {
+		return &api.PlaceV2ItemBadRequest{Message: refusal}, nil
+	} else if fault != nil {
+		return nil, fault
+	}
+	return freshV2Project(project.Root(), params.Project)
+}
+
+func (s *Server) RemoveV2Item(_ context.Context, req *api.RemoveV2ItemReq, params api.RemoveV2ItemParams) (api.RemoveV2ItemRes, error) {
+	project, notFound, wrong, err := s.resolve(params.Project, v2.V2)
+	if err != nil {
+		return nil, err
+	}
+	if notFound != nil {
+		return (*api.RemoveV2ItemNotFound)(notFound), nil
+	}
+	if wrong != nil {
+		return &api.RemoveV2ItemBadRequest{Message: wrong.Message}, nil
+	}
+	err = v2.Unplace(project.Root(), model.ViewName(params.View), req.Slug, req.ExpectedVersion)
+	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
+		return conflict, nil
+	} else if refusal != "" {
+		return &api.RemoveV2ItemBadRequest{Message: refusal}, nil
+	} else if fault != nil {
+		return nil, fault
+	}
+	return freshV2Project(project.Root(), params.Project)
+}
