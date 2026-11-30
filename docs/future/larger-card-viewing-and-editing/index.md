@@ -1,8 +1,10 @@
 ---
 title: larger card viewing and editing
-state: researching
+kind: story
+state: pending
+since: 2026-11-30
 created: 2026-08-04
-tags: [enhancement, spike]
+tags: [spike]
 milestone: v0.1.x
 ---
 

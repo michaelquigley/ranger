@@ -1,8 +1,10 @@
 ---
 title: field notes from mega's roadmap
-state: researching
+kind: story
+state: building
+since: 2026-11-14
 created: 2026-11-14
-tags: [story, spike]
+tags: [spike]
 ---
 
 A running record of what working mega's roadmap shows about ranger and about roadmap and issue management in general. Michael, 2026-11-14: "we're also going to be using this as a study to make improvements in ranger and our roadmap (and issue) management in general." Kept by the planning agent on mega, appended as things come up. Each note says what happened and which card here it bears on. It records; it does not design.
@@ -17,14 +19,14 @@ A running record of what working mega's roadmap shows about ranger and about roa
 - **A lane's order carries groups that exist nowhere.** Horizon was ordered as five groups: small and known, the direction, lifecycle, distribution, more than one host. The groups were in the message that proposed the order and nowhere on the board. Researching likewise has "before the demo" and "after" with no line between them.
 - **Evaluating has exit conditions that live in heads.** "Soak until automated builds exist." "Close together with the fix that rewrites the same file." "Its real test is the next harness going through the same path." Each was said in conversation and written into the card's prose by hand.
 - **A card waiting on a decision looks like any other.** Twice a card could not move until Michael decided something: an approval to download harness builds, and whether to add an approval step for project MCP servers. Nothing on the board marked either as waiting on him, and both were carried in the agent's replies until answered.
-- **Quick captures arrive without a kind.** Six cards captured in a sentence or two came in untagged. Triage added the tag, a background note and a lane each time. Bears on `improved-capture-metadata`.
+- **Quick captures arrive without a kind.** Six cards captured in a sentence or two came in untagged. Triage added the tag, a background note and a lane each time. Bears on [improved-capture-metadata](../improved-capture-metadata/index.md).
 - **Two voices in one card.** Michael's capture is a line or two in his words. The planning agent then appends a "background" section, dated and signed, so the original stays as written. That convention appeared by itself and is now on a dozen cards.
 - **A follow-ups card ages unevenly.** Review leftovers were bundled into one card of four unrelated items. One item then became low priority for a stated reason and the other three did not, and the card can only be ordered as a whole. Bears on `issues-or-punchlist`.
 - **Findings became cards and notes at once.** A rehearsal produced three new cards and notes appended to two existing ones. The notes are as much its output as the cards and are invisible on the board.
 - **Built but not moved, again.** Four cards sat in researching after their work was committed, until a pass over the board caught them. Already in `batches-slices-and-follow-ups`; it keeps happening.
 - **An agent orders by editing the sidecar.** `ranger state` moves a card between lanes. Position within a lane has no command, so the agent rewrites `.ranger/order.yaml` with a script, while Michael drags cards in the board and sometimes has his own changes to the same file staged.
 - **Who may move what was settled in words.** The agent may triage and order inbox, horizon and researching alone. Anything touching building or evaluating is discussed first. That rule lives in the agent's memory and nowhere ranger can see.
-- **Cards in other repositories.** Work on mega produced cards for push, df, dfw and ranger. Each sits uncommitted in its own repository until Michael visits it. Bears on `cross-repo-aggregation`.
+- **Cards in other repositories.** Work on mega produced cards for push, df, dfw and ranger. Each sits uncommitted in its own repository until Michael visits it. Bears on [cross-repo-aggregation](../cross-repo-aggregation/index.md).
 - **A lane's order means something different in each lane.** Researching is ordered by what to work next. Evaluating, Michael said on 2026-11-14, he keeps "in the rough order the items were implemented", newest at the top. Horizon is ordered in groups. Three lanes, three meanings of position, none of them stated on the board.
 - **Where this is heading.** Michael, the same day: "i suspect the velocity we're developing with mega will result in a substantial overhaul of ranger, and possibly integrating ranger's new functionality directly into mega. or at least making them work together very well." Mega's card `mega-as-the-development-hub` names ranger inside mega as one of its pieces.
 - **A card became an epic within the hour.** A capture about backing up harness configuration was written up as one small card. Two messages later it was the first layer of an epic about rebuilding a workspace elsewhere, and two older cards turned out to be other layers of the same thing. The small card had to be kept small on purpose, with a section saying what it was now part of, and the two older cards each got a note pointing at their new parent. All of that is prose. Bears on `linking` and `batches-slices-and-follow-ups`.

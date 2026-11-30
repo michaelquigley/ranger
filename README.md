@@ -93,7 +93,7 @@ Root discovery walks upward. At each directory, Ranger checks for `docs/future/r
 
 ## Status
 
-Prototype-first, v0.1.x. The convention is validating through pilot use on real projects — including this one: `docs/future/roadmap/` here is ranger's own roadmap, captured and triaged entirely through the binary. Hardening comes after the model proves out.
+Prototype-first, v0.1.x. The convention is validating through pilot use on real projects — including this one, whose own roadmap under `docs/future/` moved to the v2 convention on 2026-11-30. Hardening comes after the model proves out.
 
 ## Development
 

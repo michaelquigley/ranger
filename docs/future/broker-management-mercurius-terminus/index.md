@@ -1,8 +1,10 @@
 ---
 title: broker management (mercurius, terminus)
-state: researching
+kind: epic
+state: horizon
+since: 2026-11-30
 created: 2026-08-14
-tags: [epic, spike]
+tags: [spike]
 milestone: v0.1.x
 ---
 

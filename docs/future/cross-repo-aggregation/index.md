@@ -1,8 +1,9 @@
 ---
 title: cross-repo aggregation
+kind: epic
 state: horizon
 created: 2026-07-14
-tags: [spike, epic]
+tags: [spike]
 milestone: v0.1.x
 ---
 

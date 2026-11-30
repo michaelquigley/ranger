@@ -1,8 +1,10 @@
 ---
 title: improved capture (metadata)
-state: researching
+kind: story
+state: pending
+since: 2026-11-30
 created: 2026-08-14
-tags: [enhancement, spike]
+tags: [spike]
 milestone: v0.1.x
 ---
 

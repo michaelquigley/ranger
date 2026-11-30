@@ -371,7 +371,7 @@ The boundary calls for the code, recorded so review can check against them.
 
 ### The trial
 
-BAAB and Screeningroom are the likely first projects. v1 stays in service until v2 has soaked.
+This repository is the first project, moved after stage 4. BAAB and Screeningroom are likely next. v1 stays in service until v2 has soaked.
 
 The format can change during the trial. When it does, the agent re-edits the trial projects, so there is no migration tooling. The v2 convention is documented in this repository until it has soaked. A trial project's `AGENTS.md` carries the v2 paragraph, and the grimoire's convention note stays v1.
 

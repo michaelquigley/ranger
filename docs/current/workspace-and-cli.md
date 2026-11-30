@@ -61,4 +61,4 @@ An unreadable view refuses every gesture that would write it, because its lines 
 
 The capture, `list`, and `state` gestures remain cwd-discovery in-repo gestures and never consult the daemon's config — the CLI's create-on-demand capture keeps its directory-creating behavior, because in-repo, discovery *is* the addressing.
 
-ranger's own repo now dogfoods the convention: `docs/future/roadmap/` holds the spec's still-live deferred concerns as horizon items, captured and triaged entirely through the binary.
+ranger's own repo dogfoods the v2 convention: `docs/future/` holds its items, one directory each, with the v2 work itself as an epic carrying its design, plan and stages.
