@@ -972,11 +972,17 @@ components:
 
     v2ItemSummary:
       type: object
-      required: [title, state, tags, includes, requires, blockedOn, checklist, needs, flags]
+      required: [title, state, hash, tags, includes, requires, blockedOn, checklist, needs, flags]
       properties:
         title:
           type: string
           description: empty when unreadable.
+        hash:
+          type: string
+          description: >
+            index.md's content hash, which a state change or a delete
+            carries back as its expectedHash. empty when index.md cannot be
+            read.
         state:
           $ref: "#/components/schemas/v2State"
         kind:

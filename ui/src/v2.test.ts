@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { V2Item, V2ItemSummary } from "./api";
 import {
   checklistText,
+  deleteWarning,
   flagGroups,
   flagText,
   gitMarks,
+  inView,
   inverseText,
   itemOf,
   itemTextPaths,
@@ -20,6 +22,7 @@ function summary(over: Partial<V2ItemSummary> = {}): V2ItemSummary {
   return {
     title: "t",
     state: "building",
+    hash: "h",
     tags: [],
     includes: [],
     requires: [],
@@ -222,5 +225,33 @@ describe("needLines", () => {
       { stage: "show", text: "hands-on pass" },
       { stage: "show", text: "built, waiting for acceptance" },
     ]);
+  });
+});
+
+describe("inView", () => {
+  const view = { version: "v", lanes: [{ state: "inbox" as const, items: ["i"] }, { state: "pending" as const, items: ["p"] }] };
+
+  it("reads membership from the view's lanes", () => {
+    expect(inView(view, "p", "pending")).toBe(true);
+    expect(inView(view, "q", "building")).toBe(false);
+  });
+
+  it("is unknown for an Inbox item and for an unreadable view", () => {
+    expect(inView(view, "i", "inbox")).toBeUndefined();
+    expect(inView({ lanes: [], error: "bad" }, "p", "pending")).toBeUndefined();
+  });
+});
+
+describe("deleteWarning", () => {
+  it("counts the files and names the risk", () => {
+    expect(deleteWarning("x", 1, undefined)).toBe(
+      "delete x? this removes its directory, 1 file, and any line the view files hold for it. anything in it that is not committed has no git history to recover it from.",
+    );
+  });
+
+  it("says what git reports when the item is uncommitted", () => {
+    expect(deleteWarning("x", 4, { new: true, staged: false, unstaged: true })).toBe(
+      "delete x? this removes its directory, 4 files, and any line the view files hold for it. it has uncommitted changes (new, unstaged), and git has no history to recover them from.",
+    );
   });
 });

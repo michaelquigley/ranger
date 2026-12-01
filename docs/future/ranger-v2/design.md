@@ -199,7 +199,7 @@ Being in the list is membership in that view. Position is rank. The lane comes f
 
 Position counts in Horizon and Pending. In Horizon it is a preference while the choice is open. In Pending it is the order to take things up. In Building and Evaluating ranger sorts: items that need you first, then by `since`, newest first.
 
-The roadmap is a board, and its lanes are columns in lifecycle order: Inbox, Horizon, Pending, Building, Evaluating. The queue is a table, and it lists its lanes most active first: Inbox, Building, Pending, Evaluating, Horizon. It leaves out a lane with nothing in it. Either way, what matters most is at the top.
+The roadmap is a board, and its lanes are columns in lifecycle order: Inbox, Horizon, Pending, Building, Evaluating. The queue is a table, and it lists its lanes most active first: Building, Pending, Evaluating, Horizon, with the Inbox last. It leaves out a lane with nothing in it. Either way, what matters most is at the top.
 
 While an item is in `inbox` the view files do not matter: both views show it, listed or not. Triage sets its state and adds it to one file or both. An item moved back to the Inbox keeps its lines in the view files, so if it is triaged again it returns where it was.
 

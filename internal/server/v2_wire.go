@@ -23,7 +23,7 @@ func wireV2View(view v2.ViewFile, lanes []model.Lane, git v2.ProjectGitStatus, n
 
 func wireV2Summary(item v2.Item, summary *model.ItemSummary, git api.OptV2GitMark) api.V2ItemSummary {
 	out := api.V2ItemSummary{
-		Title: item.Title, State: api.V2State(item.Lane()),
+		Title: item.Title, State: api.V2State(item.Lane()), Hash: item.Hash,
 		Created: optText(item.Created), Since: optText(item.Since),
 		Tags:     append([]string{}, item.Tags...),
 		Includes: wireV2Targets(item.Includes), Requires: wireV2Targets(item.Requires), BlockedOn: wireV2Targets(item.BlockedOn),

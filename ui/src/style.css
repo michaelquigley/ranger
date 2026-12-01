@@ -932,3 +932,61 @@ a.v2-card {
 .item-body.file-text > h2 ~ h3 {
   color: inherit;
 }
+
+/* the view control: a chip per view, solid with × when the view lists
+   the item, dashed with + when it does not */
+.view-toggles {
+  margin-top: 0.45rem;
+  display: flex;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.meta-value .view-toggles,
+.v2-table td .view-toggles {
+  margin-top: 0;
+}
+
+.v2-table td .view-toggles {
+  margin-top: 0.25rem;
+}
+
+.view-toggle {
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 0.05rem 0.45rem;
+  border-radius: 3px;
+  border: 1px dashed var(--card-edge);
+  color: var(--dim);
+  cursor: pointer;
+  line-height: 1.35;
+}
+
+.view-toggle:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.view-in {
+  border-style: solid;
+  background: var(--lane);
+}
+
+.queue-row {
+  cursor: grab;
+  background: var(--card);
+}
+
+.item-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.item-title-row h2 {
+  flex: 1;
+}
+
+.page-editor {
+  min-height: 60vh;
+}

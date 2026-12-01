@@ -71,14 +71,14 @@ func TestV2ReadsOverHTTP(t *testing.T) {
 		t.Fatalf("project = %+v", project)
 	}
 	// each view carries its own lane order: the roadmap's columns in
-	// lifecycle order, the queue's rows most active lane first.
+	// lifecycle order, the queue's rows most active lane first, the Inbox last.
 	for _, tt := range []struct {
 		view     api.V2View
 		want     []api.V2State
 		building int
 	}{
 		{project.Roadmap, []api.V2State{api.V2StateInbox, api.V2StateHorizon, api.V2StatePending, api.V2StateBuilding, api.V2StateEvaluating}, 3},
-		{project.Queue, []api.V2State{api.V2StateInbox, api.V2StateBuilding, api.V2StatePending, api.V2StateEvaluating, api.V2StateHorizon}, 1},
+		{project.Queue, []api.V2State{api.V2StateBuilding, api.V2StatePending, api.V2StateEvaluating, api.V2StateHorizon, api.V2StateInbox}, 0},
 	} {
 		var got []api.V2State
 		for _, lane := range tt.view.Lanes {
@@ -105,6 +105,11 @@ func TestV2ReadsOverHTTP(t *testing.T) {
 	}
 	if item.Content != string(raw) || item.Hash != document.Hash(raw) || !item.HasDesign {
 		t.Errorf("item content, hash or design missing: %+v", item)
+	}
+	// the summary carries the same hash, so a drag on a surface can guard a
+	// state change without reading the item first.
+	if project.Items[score].Hash != item.Hash || item.Summary.Hash != item.Hash {
+		t.Errorf("summary hash = %q and %q, want %q", project.Items[score].Hash, item.Summary.Hash, item.Hash)
 	}
 	if !slices.Equal(item.Plan.Value.Stages, []string{stage}) ||
 		item.Plan.Value.Mercurius.Value != "ready_to_build s_GtmwEX60upbB" ||

@@ -1,9 +1,12 @@
-import type { V2ItemSummary, V2Project, V2View } from "./api";
+import { DndContext, DragOverlay, MeasuringStrategy, closestCorners } from "@dnd-kit/core";
+import { SortableContext } from "@dnd-kit/sortable";
+import type { V2ItemSummary, V2Lane, V2Project, V2View } from "./api";
 import { labelColor, sortedTags } from "./labels";
 import { followLink } from "./nav";
 import { itemPath } from "./route";
 import {
   checklistText,
+  inView,
   isProjectQualified,
   flagGroups,
   flagText,
@@ -14,46 +17,137 @@ import {
   progressText,
   verdictText,
 } from "./v2";
+import { laneStrategy, useLaneDrop, useSortableItem, useViewDrag } from "./V2Drag";
+import type { ViewName } from "./v2drag";
+import type { V2Actions } from "./V2Shell";
 
-// the four list surfaces of a v2 project, read-only. each renders from
-// the one project payload; nothing here writes.
+// the four list surfaces of a v2 project. each renders from the one
+// project payload. the roadmap and the queue take the operator's drag and
+// the view control; Needs you and Flags only read.
 
-export function RoadmapView({ data }: { data: V2Project }) {
-  const view = data.roadmap;
+export function RoadmapView({ data, actions }: { data: V2Project; actions: V2Actions }) {
+  const { view, active, dndProps } = useViewDrag("roadmap", data, actions);
+  const dragged = active ? itemOf(data.items, active) : undefined;
   return (
     <>
-      <ViewStatus name="roadmap" view={view} />
-      {view.error ? (
-        <ViewError name="roadmap" view={view} />
+      <ViewStatus name="roadmap" view={data.roadmap} />
+      {data.roadmap.error ? (
+        <ViewError name="roadmap" view={data.roadmap} />
       ) : (
-        <div className="board">
-          {view.lanes.map((lane) => (
-            <div className="lane" key={lane.state}>
-              <h2>
-                {lane.state} <span className="count">{lane.items.length}</span>
-              </h2>
-              <div className="cards">
-                {lane.items.map((slug) => (
-                  <V2Card key={slug} project={data.project} slug={slug} item={itemOf(data.items, slug)} />
-                ))}
+        <DndContext collisionDetection={closestCorners} {...dndProps}>
+          <div className="board">
+            {view.lanes.map((lane) => (
+              <RoadmapLane key={lane.state} lane={lane} data={data} actions={actions} />
+            ))}
+          </div>
+          <DragOverlay>
+            {active && dragged && (
+              <div className={gitMarks(dragged.git).length > 0 ? "card card-overlay card-dirty" : "card card-overlay"}>
+                <CardFace slug={active} item={dragged} />
               </div>
-            </div>
-          ))}
-        </div>
+            )}
+          </DragOverlay>
+        </DndContext>
       )}
     </>
   );
 }
 
-function V2Card({ project, slug, item }: { project: string; slug: string; item: V2ItemSummary | undefined }) {
+function RoadmapLane({ lane, data, actions }: { lane: V2Lane; data: V2Project; actions: V2Actions }) {
+  const ref = useLaneDrop(lane.state);
+  return (
+    <div className="lane" ref={ref}>
+      <h2>
+        {lane.state} <span className="count">{lane.items.length}</span>
+      </h2>
+      <SortableContext items={lane.items} strategy={laneStrategy(lane.state)}>
+        <div className="cards">
+          {lane.items.map((slug) => (
+            <V2Card key={slug} slug={slug} data={data} actions={actions} />
+          ))}
+        </div>
+      </SortableContext>
+    </div>
+  );
+}
+
+function V2Card({ slug, data, actions }: { slug: string; data: V2Project; actions: V2Actions }) {
+  const sortable = useSortableItem(slug);
+  const item = itemOf(data.items, slug);
   if (!item) return null;
   const dirty = gitMarks(item.git).length > 0;
   return (
-    <a className={dirty ? "card v2-card card-dirty" : "card v2-card"} href={itemPath(project, slug)} onClick={followLink}>
+    <a
+      ref={sortable.ref}
+      style={sortable.style}
+      {...sortable.props}
+      draggable={false}
+      className={dirty ? "card v2-card card-dirty" : "card v2-card"}
+      href={itemPath(data.project, slug)}
+      onClick={followLink}
+    >
+      <CardFace slug={slug} item={item} />
+      <ViewToggles slug={slug} item={item} data={data} actions={actions} />
+    </a>
+  );
+}
+
+// CardFace is the card's presentation alone, shared by the card in its
+// lane and the copy that follows the pointer.
+function CardFace({ slug, item }: { slug: string; item: V2ItemSummary }) {
+  return (
+    <>
       <div className="card-title">{item.title || slug}</div>
       <Chips item={item} />
       <Marks item={item} />
-    </a>
+    </>
+  );
+}
+
+// ViewToggles is the view control: one chip per view, "roadmap ×" for a
+// view that lists the item, which takes its line out, and "+ queue" for
+// one that does not, which adds a line at the end. an Inbox item shows in
+// both views whatever the files say, and an unreadable view has no
+// version to guard a write with, so neither gets a chip.
+export function ViewToggles({
+  slug,
+  item,
+  data,
+  actions,
+}: {
+  slug: string;
+  item: V2ItemSummary;
+  data: V2Project;
+  actions: V2Actions;
+}) {
+  const views: ViewName[] = ["roadmap", "queue"];
+  const chips = views
+    .map((view) => ({ view, member: inView(data[view], slug, item.state) }))
+    .filter((c): c is { view: ViewName; member: boolean } => c.member !== undefined);
+  if (chips.length === 0) return null;
+  const toggle = async (view: ViewName, member: boolean) => {
+    const version = data[view].version ?? "";
+    actions.apply(member ? await actions.api.remove(view, slug, version) : await actions.api.place(view, slug, {}, version));
+  };
+  return (
+    <div className="view-toggles">
+      {chips.map(({ view, member }) => (
+        <span
+          key={view}
+          role="button"
+          className={member ? "view-toggle view-in" : "view-toggle"}
+          title={member ? `in the ${view}: take it out` : `not in the ${view}: add it at the end`}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            void toggle(view, member);
+          }}
+        >
+          {member ? `${view} ×` : `+ ${view}`}
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -136,7 +230,7 @@ export function ItemLink({ project, slug, data }: { project: string; slug: strin
   const item = itemOf(data.items, slug);
   if (!item) return <span className="meta-mono missing-target">{slug}</span>;
   return (
-    <a className="item-link" href={itemPath(project, slug)} onClick={followLink}>
+    <a className="item-link" href={itemPath(project, slug)} onClick={followLink} draggable={false}>
       {item.title || slug}
     </a>
   );
@@ -150,56 +244,89 @@ export function Target({ target, data }: { target: string; data: V2Project }) {
   return <ItemLink project={data.project} slug={target} data={data} />;
 }
 
-export function QueueView({ data }: { data: V2Project }) {
-  const view = data.queue;
+// the queue leaves out a lane with no rows, except while a row is being
+// dragged: then every lane shows, so an empty one can take the drop.
+export function QueueView({ data, actions }: { data: V2Project; actions: V2Actions }) {
+  const { view, active, dndProps } = useViewDrag("queue", data, actions);
+  const dragged = active ? itemOf(data.items, active) : undefined;
+  const lanes = active ? view.lanes : occupiedLanes(view);
   return (
     <>
-      <ViewStatus name="queue" view={view} />
-      {view.error ? (
-        <ViewError name="queue" view={view} />
+      <ViewStatus name="queue" view={data.queue} />
+      {data.queue.error ? (
+        <ViewError name="queue" view={data.queue} />
       ) : (
-        <div className="v2-body">
-          <table className="v2-table">
-            <thead>
-              <tr>
-                <th>item</th>
-                <th>kind</th>
-                <th>where</th>
-                <th>verdict</th>
-                <th>requires / blocked on</th>
-                <th>needs you</th>
-              </tr>
-            </thead>
-            {occupiedLanes(view).map((lane) => (
-              <tbody key={lane.state}>
-                <tr className="table-lane">
-                  <th colSpan={6}>
-                    {lane.state} <span className="count">{lane.items.length}</span>
-                  </th>
+        <DndContext
+          collisionDetection={closestCorners}
+          measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+          {...dndProps}
+        >
+          <div className="v2-body">
+            <table className="v2-table">
+              <thead>
+                <tr>
+                  <th>item</th>
+                  <th>kind</th>
+                  <th>where</th>
+                  <th>verdict</th>
+                  <th>requires / blocked on</th>
+                  <th>needs you</th>
                 </tr>
-                {lane.items.map((slug) => (
-                  <QueueRow key={slug} slug={slug} data={data} />
-                ))}
-              </tbody>
-            ))}
-          </table>
-        </div>
+              </thead>
+              {lanes.map((lane) => (
+                <QueueLane key={lane.state} lane={lane} data={data} actions={actions} />
+              ))}
+            </table>
+          </div>
+          <DragOverlay>
+            {active && dragged && (
+              <div className={gitMarks(dragged.git).length > 0 ? "card card-overlay card-dirty" : "card card-overlay"}>
+                <div className="card-title">{dragged.title || active}</div>
+              </div>
+            )}
+          </DragOverlay>
+        </DndContext>
       )}
     </>
   );
 }
 
-function QueueRow({ slug, data }: { slug: string; data: V2Project }) {
+function QueueLane({ lane, data, actions }: { lane: V2Lane; data: V2Project; actions: V2Actions }) {
+  const ref = useLaneDrop(lane.state);
+  return (
+    <tbody ref={ref}>
+      <tr className="table-lane">
+        <th colSpan={6}>
+          {lane.state} <span className="count">{lane.items.length}</span>
+        </th>
+      </tr>
+      <SortableContext items={lane.items} strategy={laneStrategy(lane.state)}>
+        {lane.items.map((slug) => (
+          <QueueRow key={slug} slug={slug} data={data} actions={actions} />
+        ))}
+      </SortableContext>
+    </tbody>
+  );
+}
+
+function QueueRow({ slug, data, actions }: { slug: string; data: V2Project; actions: V2Actions }) {
+  const sortable = useSortableItem(slug);
   const item = itemOf(data.items, slug);
   if (!item) return null;
   const where = [progressText(item.progress), checklistText(item)].filter(Boolean).join(" · ");
   const verdict = verdictText(item.progress);
   const marks = { ...item, needs: [] };
   return (
-    <tr className={gitMarks(item.git).length > 0 ? "row-dirty" : undefined}>
+    <tr
+      ref={sortable.ref}
+      style={sortable.style}
+      {...sortable.props}
+      className={gitMarks(item.git).length > 0 ? "queue-row row-dirty" : "queue-row"}
+    >
       <td>
         <ItemLink project={data.project} slug={slug} data={data} />
         <Marks item={marks} />
+        <ViewToggles slug={slug} item={item} data={data} actions={actions} />
       </td>
       <td>
         {item.kind && (

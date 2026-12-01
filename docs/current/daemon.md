@@ -45,7 +45,7 @@ Recorded deliberately; a failure handled at the wrong tier is a review finding.
 
 ## serve, the degenerate case
 
-`ranger serve` runs the server for one discovered project without a config file. It serves the v1 board for v1 projects. For v2 projects it serves the read-only v2 UI, the read API and the future assets. Under the covers it is the daemon's server with a synthesized one-project config from the discovered root — built through the *same* normalization the file-backed loader runs, so the name grammar holds — no tray, foreground, fail-fast at startup. One server implementation, two entry commands, no divergence to maintain.
+`ranger serve` runs the server for one discovered project without a config file. It serves the v1 board for v1 projects. For v2 projects it serves the v2 UI, the v2 API and the future assets. Under the covers it is the daemon's server with a synthesized one-project config from the discovered root — built through the *same* normalization the file-backed loader runs, so the name grammar holds — no tray, foreground, fail-fast at startup. One server implementation, two entry commands, no divergence to maintain.
 
 Port collision between a running daemon and an ad-hoc serve is handled by nobody: the bind fails, the error says so plainly, the operator picks another port. No single-instance enforcement, no port scanning.
 

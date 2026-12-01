@@ -11,6 +11,7 @@ export type ProjectIndex = components["schemas"]["projectIndex"];
 export type ProjectStatus = components["schemas"]["projectStatus"];
 export type V2Project = components["schemas"]["v2Project"];
 export type V2View = components["schemas"]["v2View"];
+export type V2Lane = components["schemas"]["v2Lane"];
 export type V2State = components["schemas"]["v2State"];
 export type V2ItemSummary = components["schemas"]["v2ItemSummary"];
 export type V2Progress = components["schemas"]["v2Progress"];
@@ -27,13 +28,19 @@ export const client = createClient<paths>({ baseUrl: "/api/v1" });
 // handle: a fresh board (with the landing filename for the rename family),
 // a typed conflict, a validation refusal, or a server fault whose message
 // is surfaced verbatim.
-export type Outcome =
-  | { kind: "ok"; board: Board; filename?: string }
+export type Outcome = { kind: "ok"; board: Board; filename?: string } | Refused;
+
+// Refused is every outcome that is not a success, shared by v1 and v2.
+export type Refused =
   | { kind: "conflict"; conflict: Conflict }
   | { kind: "invalid"; message: string }
   | { kind: "fault"; message: string };
 
-function failure(status: number, error: unknown): Outcome {
+// V2Outcome is Outcome for a v2 gesture: the success carries the fresh
+// project payload, and capture adds the slug the item landed under.
+export type V2Outcome = { kind: "ok"; project: V2Project; slug?: string } | Refused;
+
+function failure(status: number, error: unknown): Refused {
   const body = error as { reason?: string; message?: string } | undefined;
   if (status === 409 && body?.reason) {
     return { kind: "conflict", conflict: body as Conflict };
@@ -185,11 +192,13 @@ export function makeApi(project: string) {
 
 export type Api = ReturnType<typeof makeApi>;
 
-// makeV2Api is makeApi's sibling for a v2 project: the two reads, bound to
-// the project, plus the item files' text through the read-only /future/
-// route. that route sends no cache directive, so its text is fetched with
-// the browser cache bypassed — a stage file can change while index.md
-// does not, and a cached copy would show stale words as current.
+// makeV2Api is makeApi's sibling for a v2 project: the two reads and the
+// stage 4 gestures, bound to the project, plus the item files' text
+// through the read-only /future/ route. that route sends no cache
+// directive, so its text is fetched with the browser cache bypassed — a
+// stage file can change while index.md does not, and a cached copy would
+// show stale words as current. every write is one of the API's v2
+// mutations; nothing here writes any other way.
 export function makeV2Api(project: string) {
   return {
     project,
@@ -219,6 +228,77 @@ export function makeV2Api(project: string) {
       const response = await fetch(`/future/${project}/${segments}`, { cache: "no-store" });
       if (!response.ok) return null;
       return response.text();
+    },
+
+    async capture(title: string, body: string): Promise<V2Outcome> {
+      const { data, error, response } = await client.POST("/projects/{project}/v2/items", {
+        params: { path: { project } },
+        body: body ? { title, body } : { title },
+      });
+      if (data) return { kind: "ok", project: data.project, slug: data.slug };
+      return failure(response.status, error);
+    },
+
+    // setState writes the state, and with place puts the item's line in
+    // that view too, item first and view second.
+    async setState(
+      slug: string,
+      state: V2State,
+      expectedHash: string,
+      place?: { view: "roadmap" | "queue"; before?: string; after?: string; expectedVersion: string },
+    ): Promise<V2Outcome> {
+      const { data, error, response } = await client.POST("/projects/{project}/v2/items/{slug}/state", {
+        params: { path: { project, slug } },
+        body: { state, expectedHash, ...(place ? { place } : {}) },
+      });
+      if (data) return { kind: "ok", project: data };
+      return failure(response.status, error);
+    },
+
+    async place(
+      view: "roadmap" | "queue",
+      slug: string,
+      anchor: { before?: string; after?: string },
+      expectedVersion: string,
+    ): Promise<V2Outcome> {
+      const { data, error, response } = await client.POST("/projects/{project}/v2/views/{view}/place", {
+        params: { path: { project, view } },
+        body: { slug, ...anchor, expectedVersion },
+      });
+      if (data) return { kind: "ok", project: data };
+      return failure(response.status, error);
+    },
+
+    async remove(view: "roadmap" | "queue", slug: string, expectedVersion: string): Promise<V2Outcome> {
+      const { data, error, response } = await client.POST("/projects/{project}/v2/views/{view}/remove", {
+        params: { path: { project, view } },
+        body: { slug, expectedVersion },
+      });
+      if (data) return { kind: "ok", project: data };
+      return failure(response.status, error);
+    },
+
+    async saveContent(slug: string, content: string, expectedHash: string): Promise<V2Outcome> {
+      const { data, error, response } = await client.PUT("/projects/{project}/v2/items/{slug}/content", {
+        params: { path: { project, slug } },
+        body: { content, expectedHash },
+      });
+      if (data) return { kind: "ok", project: data };
+      return failure(response.status, error);
+    },
+
+    async deleteItem(
+      slug: string,
+      expectedHash: string,
+      expectedRoadmapVersion: string,
+      expectedQueueVersion: string,
+    ): Promise<V2Outcome> {
+      const { data, error, response } = await client.POST("/projects/{project}/v2/items/{slug}/delete", {
+        params: { path: { project, slug } },
+        body: { expectedHash, expectedRoadmapVersion, expectedQueueVersion },
+      });
+      if (data) return { kind: "ok", project: data };
+      return failure(response.status, error);
     },
   };
 }

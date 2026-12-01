@@ -6408,6 +6408,10 @@ func (s *V2ItemSummary) encodeFields(e *jx.Encoder) {
 		e.Str(s.Title)
 	}
 	{
+		e.FieldStart("hash")
+		e.Str(s.Hash)
+	}
+	{
 		e.FieldStart("state")
 		s.State.Encode(e)
 	}
@@ -6495,21 +6499,22 @@ func (s *V2ItemSummary) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfV2ItemSummary = [14]string{
+var jsonFieldsNameOfV2ItemSummary = [15]string{
 	0:  "title",
-	1:  "state",
-	2:  "kind",
-	3:  "created",
-	4:  "since",
-	5:  "tags",
-	6:  "includes",
-	7:  "requires",
-	8:  "blockedOn",
-	9:  "checklist",
-	10: "progress",
-	11: "needs",
-	12: "flags",
-	13: "git",
+	1:  "hash",
+	2:  "state",
+	3:  "kind",
+	4:  "created",
+	5:  "since",
+	6:  "tags",
+	7:  "includes",
+	8:  "requires",
+	9:  "blockedOn",
+	10: "checklist",
+	11: "progress",
+	12: "needs",
+	13: "flags",
+	14: "git",
 }
 
 // Decode decodes V2ItemSummary from json.
@@ -6533,8 +6538,20 @@ func (s *V2ItemSummary) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"title\"")
 			}
-		case "state":
+		case "hash":
 			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Hash = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hash\"")
+			}
+		case "state":
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.State.Decode(d); err != nil {
 					return err
@@ -6574,7 +6591,7 @@ func (s *V2ItemSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"since\"")
 			}
 		case "tags":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				s.Tags = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -6594,7 +6611,7 @@ func (s *V2ItemSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"tags\"")
 			}
 		case "includes":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				s.Includes = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -6614,7 +6631,7 @@ func (s *V2ItemSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"includes\"")
 			}
 		case "requires":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				s.Requires = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -6634,7 +6651,7 @@ func (s *V2ItemSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"requires\"")
 			}
 		case "blockedOn":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				s.BlockedOn = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -6654,7 +6671,7 @@ func (s *V2ItemSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"blockedOn\"")
 			}
 		case "checklist":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.Checklist.Decode(d); err != nil {
 					return err
@@ -6674,7 +6691,7 @@ func (s *V2ItemSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"progress\"")
 			}
 		case "needs":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				s.Needs = make([]V2Need, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -6692,7 +6709,7 @@ func (s *V2ItemSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"needs\"")
 			}
 		case "flags":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				s.Flags = make([]V2Flag, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -6729,8 +6746,8 @@ func (s *V2ItemSummary) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b11100011,
-		0b00011011,
+		0b11000111,
+		0b00110111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

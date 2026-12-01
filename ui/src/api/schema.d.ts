@@ -508,6 +508,8 @@ export interface components {
         v2ItemSummary: {
             /** @description empty when unreadable. */
             title: string;
+            /** @description index.md's content hash, which a state change or a delete carries back as its expectedHash. empty when index.md cannot be read. */
+            hash: string;
             state: components["schemas"]["v2State"];
             /** @enum {string} */
             kind?: "epic" | "story" | "defect" | "punchlist";

@@ -597,7 +597,7 @@ function ProjectBoard({ project }: { project: string }) {
           onClose={() => setOpenItem(null)}
         />
       )}
-      {captureOpen && <CaptureModal api={api} onOutcome={applyOutcome} onClose={() => setCaptureOpen(false)} />}
+      {captureOpen && <CaptureModal capture={api.capture} onOutcome={applyOutcome} onClose={() => setCaptureOpen(false)} />}
     </div>
   );
 }

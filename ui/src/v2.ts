@@ -193,3 +193,25 @@ export function itemTextPaths(item: V2Item): string[] {
   }
   return paths;
 }
+
+// inView says whether a view file lists an item, read from the view's
+// lanes. an Inbox item shows in both views whether or not a file lists
+// it, so its membership cannot be read here and is undefined; so is any
+// membership in a view that cannot be read.
+export function inView(view: V2View, slug: string, state: V2ItemSummary["state"]): boolean | undefined {
+  if (view.error || view.version === undefined || state === "inbox") return undefined;
+  return view.lanes.some((lane) => lane.items.includes(slug));
+}
+
+// deleteWarning is delete's confirm: what goes, counted in files, and the
+// risk for work git has not got. the count is index.md plus every other
+// file the item's directory holds.
+export function deleteWarning(slug: string, files: number, git: V2GitMark | undefined): string {
+  const count = files === 1 ? "1 file" : `${files} files`;
+  const marks = gitMarks(git);
+  const risk =
+    marks.length > 0
+      ? `it has uncommitted changes (${marks.join(", ")}), and git has no history to recover them from.`
+      : "anything in it that is not committed has no git history to recover it from.";
+  return `delete ${slug}? this removes its directory, ${count}, and any line the view files hold for it. ${risk}`;
+}

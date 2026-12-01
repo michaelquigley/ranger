@@ -52,7 +52,7 @@ Ranger reads inline Markdown links throughout `index.md`, including in supportin
 
 An absent, empty or comment-only file represents an empty list. Ranger reads bracketed lists as well. If a view fails to read, the other view and item details remain available.
 
-The roadmap lists its lanes in lifecycle order: Inbox, Horizon, Pending, Building, Evaluating. The queue lists them most active first: Inbox, Building, Pending, Evaluating, Horizon. Inbox appears in both views, sorted by `created` with undated items last. The other lanes show only members of that view. Horizon and Pending use the list order. Building and Evaluating put the items that need you first, then sort by `since`, newest first with undated items last. An item needs you when it or one of its stages has a `needs` line, or one of its stages is `built` without `accepted`. Dates tie by directory name. The first occurrence of each slug sets its position. Returning an item to Inbox leaves its lines in the view files so a later triage can reuse their positions.
+The roadmap lists its lanes in lifecycle order: Inbox, Horizon, Pending, Building, Evaluating. The queue lists them most active first, with the Inbox last: Building, Pending, Evaluating, Horizon, Inbox. Inbox appears in both views, sorted by `created` with undated items last. The other lanes show only members of that view. Horizon and Pending use the list order. Building and Evaluating put the items that need you first, then sort by `since`, newest first with undated items last. An item needs you when it or one of its stages has a `needs` line, or one of its stages is `built` without `accepted`. Dates tie by directory name. The first occurrence of each slug sets its position. Returning an item to Inbox leaves its lines in the view files so a later triage can reuse their positions.
 
 ## Designs, plans and stages
 
@@ -82,9 +82,9 @@ For an item in Building without a plan, ranger shows whether it has a design. A 
 
 Needs you collects item and stage requests and built stages awaiting acceptance. Flags report malformed items, title slug mismatches, missing local link targets, missing items named by view lines, and items past Inbox in neither readable view. Flags also cover missing, unlisted and unreadable stage files, unreadable plans, and items still Building after all stages are accepted.
 
-## Read from the CLI
+## Use the CLI and the browser
 
-From inside the project, run `ranger roadmap`, `ranger queue`, `ranger needs`, `ranger show <slug>` or `ranger flags`. Each command reads the files fresh. Use the editor for v2 capture, state changes and view edits. In a v1 project, quote a multiword capture title that begins with a command word, for example `ranger "queue follow-up"`. A quoted reserved word on its own still invokes the command.
+From inside the project, run `ranger roadmap`, `ranger queue`, `ranger needs`, `ranger show <slug>` or `ranger flags`. Each command reads the files fresh. Capture with `ranger` and a title, as in v1, and change a state with `ranger state <slug> <state>`. In the browser, `ranger serve` or the daemon also offers capture, drag between lanes and within Horizon and Pending, the view control, raw edit of `index.md`, and delete. An editor works for all of it too. In a v1 project, quote a multiword capture title that begins with a command word, for example `ranger "queue follow-up"`. A quoted reserved word on its own still invokes the command.
 
 ## Trial project AGENTS.md paragraph
 

@@ -12,7 +12,7 @@ The roadmap is files in the working tree because that's where both kinds of coll
 
 ## The convention
 
-This section and the next describe v1. v2 is on trial: item directories under `docs/future/` and two flat view files, read in a read-only UI. Its convention is in [docs/current/v2-convention.md](docs/current/v2-convention.md).
+This section and the next describe v1. v2 is on trial: item directories under `docs/future/` and two flat view files, read and edited in their own UI. Its convention is in [docs/current/v2-convention.md](docs/current/v2-convention.md).
 
 A roadmap is a directory: `docs/future/roadmap/`, one markdown file per item. An item is YAML frontmatter over a free markdown body:
 
@@ -58,7 +58,7 @@ Capture is the root command. `ranger retry semantics v2` opens your editor (`RAN
 
 The v1 board itself: five lanes in lifecycle order, embedded in the binary and fully offline (fonts, icons, everything). Dragging a card between lanes patches its `state:` line; dragging within a lane rewrites the ranked prefix; drops are anchor-placed, so reordering works correctly even under active filters. The board filters by tag, subsystem, and milestone — plain click includes, alt-click filters out — saves named filters into the roadmap itself (`.ranger/filters.yaml`, published alongside the cards), searches titles and bodies against a fresh disk read, and opens each item in a modal: rendered markdown with the prompt reading ahead of its supporting sections, in-place retitle, raw-bytes edit, and deletion behind a confirm. The board keeps itself fresh — a quiet two-second poll re-reads the disk (only while the tab is visible, never mid-drag), so changes from any hand — your editor, the CLI, an agent, another window — appear on their own. Cards with uncommitted changes carry a quiet red edge, and the project selector marks dirty boards with the git vernacular's `*` — one glance answers whether everything you range across is committed.
 
-`ranger serve` runs the same server for one discovered repo, without config or a tray. It serves the v1 board for v1 projects, and the read-only v2 UI, the read API and attachments for v2 projects. Press Ctrl-C to stop it. `ranger list` prints the board in the terminal, ranked prefix numbered and flags inline; `ranger state <filename|slug> <state>` transitions an item from the command line. The CLI gestures never consult the daemon's config: in-repo, discovery is the addressing.
+`ranger serve` runs the same server for one discovered repo, without config or a tray. It serves the v1 board for v1 projects, and the v2 UI, the v2 API and attachments for v2 projects. Press Ctrl-C to stop it. `ranger list` prints the board in the terminal, ranked prefix numbered and flags inline; `ranger state <filename|slug> <state>` transitions an item from the command line. The CLI gestures never consult the daemon's config: in-repo, discovery is the addressing.
 
 ## Load-bearing rules
 
@@ -87,7 +87,7 @@ ranger list
 ranger state retry-semantics-v2 horizon
 ```
 
-In a v2 project, capture lands the item as `docs/future/<slug>/index.md`, `ranger state <item> <state>` sets the state and `since` in that file alone, and `ranger list` refuses. `ranger serve` serves the read-only v2 UI at the address it prints, and `ranger roadmap`, `ranger queue`, `ranger needs`, `ranger show <item>` and `ranger flags` print the same surfaces in the terminal.
+In a v2 project, capture lands the item as `docs/future/<slug>/index.md`, `ranger state <item> <state>` sets the state and `since` in that file alone, and `ranger list` refuses. `ranger serve` serves the v2 UI at the address it prints, where capture, drag, the view control, raw edit and delete work in the browser, and `ranger roadmap`, `ranger queue`, `ranger needs`, `ranger show <item>` and `ranger flags` print the same surfaces in the terminal.
 
 Root discovery walks upward. At each directory, Ranger checks for `docs/future/roadmap/` and `docs/future/.ranger/` before checking for a `.git` entry. The first directory that claims the walk becomes the project root, so a nested repository keeps its own items.
 

@@ -1,16 +1,31 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import type { V2Api, V2Item, V2Link, V2Project, V2Stage } from "./api";
+import type { V2Item, V2Link, V2Project, V2Stage } from "./api";
 import { useLiveClock } from "./clock";
+import { DeleteIcon, EditIcon } from "./icons";
 import { bodyOf } from "./ItemModal";
 import { labelColor, sortedTags, subsystemColor } from "./labels";
 import { freshest } from "./live";
 import { makeFutureUrl, stageAnchor } from "./markdown";
-import { followLink } from "./nav";
-import { itemPath } from "./route";
-import { flagText, inverseText, itemOf, itemTextPaths, needLines, needText, progressText, relationText, stageRows, verdictText, type StageRow } from "./v2";
-import { ItemLink, Marks, Target } from "./V2Surfaces";
+import { followLink, navigate } from "./nav";
+import { itemPath, routePath } from "./route";
+import {
+  deleteWarning,
+  flagText,
+  inverseText,
+  itemOf,
+  itemTextPaths,
+  needLines,
+  needText,
+  progressText,
+  relationText,
+  stageRows,
+  verdictText,
+  type StageRow,
+} from "./v2";
+import { ItemLink, Marks, Target, ViewToggles } from "./V2Surfaces";
+import type { V2Actions } from "./V2Shell";
 
 type Loaded = {
   item: V2Item;
@@ -19,14 +34,23 @@ type Loaded = {
   texts: Record<string, string | null>;
 };
 
-// ItemPage is one item, read-only: the prompt and its supporting
-// sections, the fields, links out and in, the design, the plan with each
-// stage's facts and text, the files, and the flags. it re-reads the
-// detail and every file's text on each tick of the clock, because a
-// stage or plan can change while index.md does not.
-export function ItemPage({ api, slug, data }: { api: V2Api; slug: string; data: V2Project }) {
+// ItemPage is one item: the prompt and its supporting sections, the
+// fields, links out and in, the design, the plan with each stage's facts
+// and text, the files, and the flags. it re-reads the detail and every
+// file's text on each tick of the clock, because a stage or plan can
+// change while index.md does not. its gestures are the view control, a
+// raw edit of index.md, and delete. an open raw edit or delete confirm
+// holds the re-read off, as v1's modal does, so the operator's own input
+// is never stomped; the hash guard owns any conflict at save.
+export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: string; data: V2Project }) {
+  const api = actions.api;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [content, setContent] = useState("");
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const held = useRef(false);
+  held.current = editing || confirmingDelete;
 
   const load = useCallback(async () => {
     try {
@@ -43,7 +67,10 @@ export function ItemPage({ api, slug, data }: { api: V2Api; slug: string; data: 
   useEffect(() => {
     void load();
   }, [load]);
-  useLiveClock(load);
+  const tick = useCallback(() => {
+    if (!held.current) void load();
+  }, [load]);
+  useLiveClock(tick);
 
   // a link that opened this page at a section scrolls there once the
   // page's text is in.
@@ -67,173 +94,233 @@ export function ItemPage({ api, slug, data }: { api: V2Api; slug: string; data: 
   const project = data.project;
   const isItem = (name: string) => itemOf(data.items, name) !== undefined;
 
+  const save = async () => {
+    if (actions.apply(await api.saveContent(slug, content, item.hash))) {
+      setEditing(false);
+      void load();
+    }
+  };
+
+  const doDelete = async () => {
+    setConfirmingDelete(false);
+    const outcome = await api.deleteItem(slug, item.hash, data.roadmap.version ?? "", data.queue.version ?? "");
+    if (actions.apply(outcome)) navigate(routePath({ project, surface: "roadmap" }));
+  };
+
   return (
     <div className="v2-body">
       <div className="item-page">
         <div className="item-head">
-          <h2>{summary.title || slug}</h2>
+          <div className="item-title-row">
+            <h2>{summary.title || slug}</h2>
+            {!editing && (
+              <div className="head-actions">
+                <DeleteIcon onClick={() => setConfirmingDelete(true)} />
+                <EditIcon
+                  onClick={() => {
+                    setContent(item.content);
+                    setEditing(true);
+                  }}
+                />
+              </div>
+            )}
+          </div>
           <Marks item={summary} />
         </div>
 
-        {summary.needs.length > 0 && (
-          <section className="needs-block">
-            <h3>needs you</h3>
-            <ul>
-              {needLines(summary.needs).map((line, i) => (
-                <li key={i}>
-                  {line.stage && (
-                    <>
-                      <a className="meta-mono" href={`${itemPath(project, slug)}#${stageAnchor(line.stage)}`} onClick={followLink}>
-                        {line.stage}
-                      </a>
-                      :{" "}
-                    </>
-                  )}
-                  {line.text}
-                </li>
-              ))}
-            </ul>
-          </section>
+        {confirmingDelete && (
+          <p className="delete-confirm">
+            {deleteWarning(slug, item.files.length + 1, summary.git)}
+            <button className="delete-button" onClick={() => void doDelete()}>
+              delete
+            </button>
+            <button onClick={() => setConfirmingDelete(false)}>cancel</button>
+          </p>
         )}
 
-        <FileText text={item.content} project={project} dir={`${slug}/`} isItem={isItem} prompt />
-
-        <div className="meta-block">
-          <Field label="state">{summary.state}</Field>
-          {summary.since && <Field label="since">{summary.since}</Field>}
-          {summary.created && <Field label="created">{summary.created}</Field>}
-          {summary.kind && (
-            <Field label="kind">
-              <span className="tag-pill" style={labelColor(summary.kind)}>
-                {summary.kind}
-              </span>
-            </Field>
-          )}
-          {summary.tags.length > 0 && (
-            <Field label="tags">
-              {sortedTags(summary.tags).map((tag) => (
-                <span key={tag} className="tag-pill" style={labelColor(tag)}>
-                  {tag}
-                </span>
-              ))}
-            </Field>
-          )}
-          {summary.includes.length > 0 && <TargetsField label="includes" targets={summary.includes} data={data} />}
-          {summary.requires.length > 0 && <TargetsField label="requires" targets={summary.requires} data={data} />}
-          {summary.blockedOn.length > 0 && <TargetsField label="blocked on" targets={summary.blockedOn} data={data} />}
-          {(item.subsystems ?? []).length > 0 && (
-            <Field label="subsystems">
-              {sortedTags(item.subsystems).map((s) => (
-                <span key={s} className="subsystem-pill" style={subsystemColor(s)}>
-                  {s}
-                </span>
-              ))}
-            </Field>
-          )}
-          {item.milestone && (
-            <Field label="milestone" mono>
-              {item.milestone}
-            </Field>
-          )}
-          {item.source && (
-            <Field label="source" mono>
-              {item.source}
-            </Field>
-          )}
-          <Field label="directory" mono>
-            {slug}
-          </Field>
-        </div>
-        {(item.log ?? []).length > 0 && (
-          <div className="item-log">
-            {(item.log ?? []).map((entry, i) => (
-              <div key={i} className="log-line">
-                {entry.stamp} — {entry.note}
-              </div>
-            ))}
-          </div>
-        )}
-
-        {(item.linksOut.length > 0 || item.linksIn.length > 0) && (
-          <section className="v2-section" id="links">
-            <h3>links</h3>
-            <div className="link-list">
-              {item.linksOut.map((l, i) => (
-                <LinkOut key={`out-${i}`} link={l} data={data} />
-              ))}
-              {item.linksIn.map((l, i) => (
-                <div key={`in-${i}`} className="link-row">
-                  <span className="relation-label">{inverseText(l.relation)}</span>
-                  <ItemLink project={project} slug={l.from} data={data} />
-                </div>
-              ))}
+        {editing ? (
+          <>
+            <textarea
+              className="raw-editor page-editor"
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              spellCheck={false}
+            />
+            <div className="panel-row">
+              <button onClick={() => void save()}>save</button>
+              <button onClick={() => setEditing(false)}>cancel</button>
             </div>
-          </section>
-        )}
+          </>
+        ) : (
+          <>
+            {summary.needs.length > 0 && (
+              <section className="needs-block">
+                <h3>needs you</h3>
+                <ul>
+                  {needLines(summary.needs).map((line, i) => (
+                    <li key={i}>
+                      {line.stage && (
+                        <>
+                          <a className="meta-mono" href={`${itemPath(project, slug)}#${stageAnchor(line.stage)}`} onClick={followLink}>
+                            {line.stage}
+                          </a>
+                          :{" "}
+                        </>
+                      )}
+                      {line.text}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
-        {item.hasDesign && (
-          <section className="v2-section" id="design">
-            <h3>design</h3>
-            <FileText text={texts["design.md"]} project={project} dir={`${slug}/`} isItem={isItem} />
-          </section>
-        )}
+            <FileText text={item.content} project={project} dir={`${slug}/`} isItem={isItem} prompt />
 
-        {(item.plan || item.planError || Object.keys(item.stages).length > 0) && (
-          <section className="v2-section" id="plan">
-            <h3>plan</h3>
-            <div className="stage-facts">
-              {summary.progress && <span>{progressText(summary.progress)}</span>}
-              {item.plan?.mercurius && <span className="meta-mono">mercurius: {item.plan.mercurius}</span>}
-              {verdictText(summary.progress) && summary.progress?.verdict?.broker === "terminus" && (
-                <span className="meta-mono">{verdictText(summary.progress)}</span>
+            <div className="meta-block">
+              <Field label="state">{summary.state}</Field>
+              {summary.since && <Field label="since">{summary.since}</Field>}
+              {summary.created && <Field label="created">{summary.created}</Field>}
+              {summary.kind && (
+                <Field label="kind">
+                  <span className="tag-pill" style={labelColor(summary.kind)}>
+                    {summary.kind}
+                  </span>
+                </Field>
               )}
-              {item.planError && <span className="flag flag-unreadable-plan">{item.planError}</span>}
+              {summary.tags.length > 0 && (
+                <Field label="tags">
+                  {sortedTags(summary.tags).map((tag) => (
+                    <span key={tag} className="tag-pill" style={labelColor(tag)}>
+                      {tag}
+                    </span>
+                  ))}
+                </Field>
+              )}
+              {summary.includes.length > 0 && <TargetsField label="includes" targets={summary.includes} data={data} />}
+              {summary.requires.length > 0 && <TargetsField label="requires" targets={summary.requires} data={data} />}
+              {summary.blockedOn.length > 0 && <TargetsField label="blocked on" targets={summary.blockedOn} data={data} />}
+              {(item.subsystems ?? []).length > 0 && (
+                <Field label="subsystems">
+                  {sortedTags(item.subsystems).map((s) => (
+                    <span key={s} className="subsystem-pill" style={subsystemColor(s)}>
+                      {s}
+                    </span>
+                  ))}
+                </Field>
+              )}
+              {item.milestone && (
+                <Field label="milestone" mono>
+                  {item.milestone}
+                </Field>
+              )}
+              {item.source && (
+                <Field label="source" mono>
+                  {item.source}
+                </Field>
+              )}
+              <Field label="views">
+                {summary.state === "inbox" ? (
+                  <span className="dim">the inbox shows it in both views</span>
+                ) : (
+                  <ViewToggles slug={slug} item={summary} data={data} actions={actions} />
+                )}
+              </Field>
+              <Field label="directory" mono>
+                {slug}
+              </Field>
             </div>
-            {!item.plan && !item.planError && <p className="dim">no plan.md.</p>}
-            <FileText text={texts["plan.md"]} project={project} dir={`${slug}/`} isItem={isItem} />
-            {stageRows(item).map((row) => (
-              <StageSection
-                key={row.name}
-                row={row}
-                total={item.plan?.stages.length ?? 0}
-                planKnown={!item.planError}
-                text={texts[`stages/${row.name}.md`]}
-                project={project}
-                slug={slug}
-                isItem={isItem}
-                needs={summary.needs.filter((n) => n.stage === row.name && !n.acceptance).map(needText)}
-              />
-            ))}
-          </section>
-        )}
+            {(item.log ?? []).length > 0 && (
+              <div className="item-log">
+                {(item.log ?? []).map((entry, i) => (
+                  <div key={i} className="log-line">
+                    {entry.stamp} — {entry.note}
+                  </div>
+                ))}
+              </div>
+            )}
 
-        {item.files.length > 0 && (
-          <section className="v2-section">
-            <h3>files</h3>
-            <ul className="file-list">
-              {item.files.map((f) => (
-                <li key={f}>
-                  <a href={`/future/${project}/${[slug, ...f.split("/")].map(encodeURIComponent).join("/")}`} target="_blank" rel="noreferrer">
-                    {f}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {summary.flags.length > 0 && (
-          <section className="v2-section">
-            <h3>flags</h3>
-            <div className="link-list">
-              {summary.flags.map((f, i) => (
-                <div key={i} className="link-row">
-                  <span className={`flag flag-${f.kind}`}>{f.kind}</span>
-                  <span>{flagText(f)}</span>
+            {(item.linksOut.length > 0 || item.linksIn.length > 0) && (
+              <section className="v2-section" id="links">
+                <h3>links</h3>
+                <div className="link-list">
+                  {item.linksOut.map((l, i) => (
+                    <LinkOut key={`out-${i}`} link={l} data={data} />
+                  ))}
+                  {item.linksIn.map((l, i) => (
+                    <div key={`in-${i}`} className="link-row">
+                      <span className="relation-label">{inverseText(l.relation)}</span>
+                      <ItemLink project={project} slug={l.from} data={data} />
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </section>
+              </section>
+            )}
+
+            {item.hasDesign && (
+              <section className="v2-section" id="design">
+                <h3>design</h3>
+                <FileText text={texts["design.md"]} project={project} dir={`${slug}/`} isItem={isItem} />
+              </section>
+            )}
+
+            {(item.plan || item.planError || Object.keys(item.stages).length > 0) && (
+              <section className="v2-section" id="plan">
+                <h3>plan</h3>
+                <div className="stage-facts">
+                  {summary.progress && <span>{progressText(summary.progress)}</span>}
+                  {item.plan?.mercurius && <span className="meta-mono">mercurius: {item.plan.mercurius}</span>}
+                  {verdictText(summary.progress) && summary.progress?.verdict?.broker === "terminus" && (
+                    <span className="meta-mono">{verdictText(summary.progress)}</span>
+                  )}
+                  {item.planError && <span className="flag flag-unreadable-plan">{item.planError}</span>}
+                </div>
+                {!item.plan && !item.planError && <p className="dim">no plan.md.</p>}
+                <FileText text={texts["plan.md"]} project={project} dir={`${slug}/`} isItem={isItem} />
+                {stageRows(item).map((row) => (
+                  <StageSection
+                    key={row.name}
+                    row={row}
+                    total={item.plan?.stages.length ?? 0}
+                    planKnown={!item.planError}
+                    text={texts[`stages/${row.name}.md`]}
+                    project={project}
+                    slug={slug}
+                    isItem={isItem}
+                    needs={summary.needs.filter((n) => n.stage === row.name && !n.acceptance).map(needText)}
+                  />
+                ))}
+              </section>
+            )}
+
+            {item.files.length > 0 && (
+              <section className="v2-section">
+                <h3>files</h3>
+                <ul className="file-list">
+                  {item.files.map((f) => (
+                    <li key={f}>
+                      <a href={`/future/${project}/${[slug, ...f.split("/")].map(encodeURIComponent).join("/")}`} target="_blank" rel="noreferrer">
+                        {f}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {summary.flags.length > 0 && (
+              <section className="v2-section">
+                <h3>flags</h3>
+                <div className="link-list">
+                  {summary.flags.map((f, i) => (
+                    <div key={i} className="link-row">
+                      <span className={`flag flag-${f.kind}`}>{f.kind}</span>
+                      <span>{flagText(f)}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </>
         )}
       </div>
     </div>

@@ -81,7 +81,7 @@ func TestTitleEditAndMissingTargets(t *testing.T) {
 	if flags := summary.Flags; len(flags) != 1 || flags[0].Kind != model.SlugMismatch {
 		t.Errorf("renamed title flags = %+v", flags)
 	}
-	if len(summary.LinksIn) != 2 || !slices.Equal(snapshot.Project.Queue[2].Items, []string{slug, "mark-unwatched-leaves-a-resume-card"}) {
+	if len(summary.LinksIn) != 2 || !slices.Equal(laneItems(snapshot.Project.Queue, model.Pending), []string{slug, "mark-unwatched-leaves-a-resume-card"}) {
 		t.Errorf("title edit lost membership or links: %+v, %+v", snapshot.Project.Queue, summary)
 	}
 
@@ -162,7 +162,7 @@ func TestDetectionAndSparseProject(t *testing.T) {
 		t.Errorf("sparse snapshot = %+v", snapshot)
 	}
 	for _, lanes := range [][]model.Lane{snapshot.Project.Roadmap, snapshot.Project.Queue} {
-		if !slices.Equal(lanes[0].Items, []string{"roadmap"}) {
+		if !slices.Equal(laneItems(lanes, model.Inbox), []string{"roadmap"}) {
 			t.Errorf("lanes = %+v", lanes)
 		}
 	}
@@ -276,4 +276,15 @@ func TestLoadRefusesSymlinkedVersionMarker(t *testing.T) {
 	if _, err := Load(root); err == nil || !strings.Contains(err.Error(), marker+": symlink refused") {
 		t.Errorf("load error = %v, want symlink refusal at %s", err, marker)
 	}
+}
+
+// laneItems is one lane's items by state, so a test does not pin where a
+// view puts that lane.
+func laneItems(lanes []model.Lane, state model.State) []string {
+	for _, lane := range lanes {
+		if lane.State == state {
+			return lane.Items
+		}
+	}
+	return nil
 }

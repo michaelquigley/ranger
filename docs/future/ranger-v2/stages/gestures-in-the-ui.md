@@ -1,5 +1,7 @@
 ---
 title: gestures in the UI
+status: built
+terminus: clean dfcca729374a
 ---
 
 - Capture, reusing v1's modal.

@@ -1,18 +1,19 @@
 import { useState } from "react";
-import { type Api, type Outcome } from "./api";
+import { type Refused } from "./api";
 
 // capture keeps everything typed on screen through every refusal: a
 // validation message shows inline (nothing was written), and a
 // slug_collision shows the preserved draft's path beside the colliding
 // destination, so the operator can retitle and retry knowing exactly where
-// the words live.
-export function CaptureModal({
-  api,
+// the words live. v1's board and the v2 shell share it, each passing its
+// own project-bound capture.
+export function CaptureModal<O extends { kind: "ok" }>({
+  capture,
   onOutcome,
   onClose,
 }: {
-  api: Api;
-  onOutcome: (o: Outcome) => boolean;
+  capture: (title: string, body: string) => Promise<O | Refused>;
+  onOutcome: (o: O | Refused) => boolean;
   onClose: () => void;
 }) {
   const [title, setTitle] = useState("");
@@ -20,7 +21,7 @@ export function CaptureModal({
   const [local, setLocal] = useState<string | null>(null);
 
   const submit = async () => {
-    const outcome = await api.capture(title, body);
+    const outcome = await capture(title, body);
     if (outcome.kind === "invalid") {
       setLocal(outcome.message);
       return;

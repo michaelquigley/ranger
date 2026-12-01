@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { fetchProjects, makeV2Api, type ProjectIndex, type V2Project } from "./api";
+import { fetchProjects, makeV2Api, type Conflict, type ProjectIndex, type V2Api, type V2Outcome, type V2Project } from "./api";
+import { CaptureModal } from "./CaptureModal";
 import { useLiveClock } from "./clock";
-import { RangerMark } from "./icons";
+import { CaptureIcon, RangerMark } from "./icons";
 import { freshest } from "./live";
 import { followLink, usePathname } from "./nav";
 import { ProjectSelector } from "./ProjectSelector";
@@ -9,12 +10,20 @@ import { routeFromPath, routePath, type Route, type Surface } from "./route";
 import { FlagsView, NeedsView, QueueView, RoadmapView } from "./V2Surfaces";
 import { ItemPage } from "./V2ItemPage";
 
-// V2Shell carries a v2 project's five surfaces, read-only. the surface is
-// in the URL beside the project, and moving between surfaces is a history
-// push, so nothing reloads and the back button walks them. the project
-// payload and the index ride v1's quiet clock; an item page runs its own
-// poll with the same interval and visibility rule, not in step with this
-// one.
+// V2Actions is what a surface needs to write: the project-bound API and
+// the one outcome path every gesture resolves through.
+export type V2Actions = {
+  api: V2Api;
+  apply: (outcome: V2Outcome) => boolean;
+};
+
+// V2Shell carries a v2 project's five surfaces and the operator's
+// gestures on them. the surface is in the URL beside the project, and
+// moving between surfaces is a history push, so nothing reloads and the
+// back button walks them. the project payload and the index ride v1's
+// quiet clock; an item page runs its own poll with the same interval and
+// visibility rule, not in step with this one. every write is one of the
+// API's v2 gestures, and its fresh project payload replaces the shell's.
 export function V2Shell({ project }: { project: string }) {
   const api = useMemo(() => makeV2Api(project), [project]);
   const pathname = usePathname();
@@ -23,12 +32,18 @@ export function V2Shell({ project }: { project: string }) {
   const [indexFatal, setIndexFatal] = useState<string | null>(null);
   const [data, setData] = useState<V2Project | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [captureOpen, setCaptureOpen] = useState(false);
 
-  const reload = useCallback(async () => {
+  const refreshIndex = useCallback(() => {
     fetchProjects().then(
       (idx) => setIndex((prev) => freshest(prev, idx)),
       (err) => setIndexFatal(err instanceof Error ? err.message : String(err)),
     );
+  }, []);
+
+  const reload = useCallback(async () => {
+    refreshIndex();
     try {
       const fresh = await api.fetchProject();
       setData((prev) => freshest(prev, fresh));
@@ -36,12 +51,40 @@ export function V2Shell({ project }: { project: string }) {
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : String(err));
     }
-  }, [api]);
+  }, [api, refreshIndex]);
 
   useEffect(() => {
     void reload();
   }, [reload]);
   useLiveClock(reload);
+
+  // the shared outcome path, as v1's: a fresh project replaces the
+  // payload; a guard refusal means the page went stale, so it says so and
+  // reloads; a refusal or a fault shows the server's message verbatim and
+  // reloads, so nothing optimistic is left standing.
+  const apply = useCallback(
+    (outcome: V2Outcome): boolean => {
+      switch (outcome.kind) {
+        case "ok":
+          setData(outcome.project);
+          setLoadError(null);
+          setNotice(null);
+          refreshIndex();
+          return true;
+        case "conflict":
+          setNotice(conflictNotice(outcome.conflict));
+          void reload();
+          return false;
+        case "invalid":
+        case "fault":
+          setNotice(outcome.message);
+          void reload();
+          return false;
+      }
+    },
+    [reload, refreshIndex],
+  );
+  const actions = useMemo(() => ({ api, apply }), [api, apply]);
 
   useEffect(() => {
     document.title = `${project} — ranger`;
@@ -67,7 +110,13 @@ export function V2Shell({ project }: { project: string }) {
         </span>
         <ProjectSelector index={index} current={project} />
         <SurfaceNav project={project} current={route.surface} data={data} />
+        <CaptureIcon onClick={() => setCaptureOpen(true)} />
       </header>
+      {notice && (
+        <div className="notice" onClick={() => setNotice(null)}>
+          {notice}
+        </div>
+      )}
       {loadError ? (
         <div className="board-error">
           <p>{loadError}</p>
@@ -75,24 +124,32 @@ export function V2Shell({ project }: { project: string }) {
       ) : !data ? (
         <div className="board-error dim">loading…</div>
       ) : (
-        <Body route={route} data={data} api={api} />
+        <Body route={route} data={data} actions={actions} />
       )}
+      {captureOpen && <CaptureModal capture={api.capture} onOutcome={apply} onClose={() => setCaptureOpen(false)} />}
     </div>
   );
 }
 
-function Body({ route, data, api }: { route: Route; data: V2Project; api: ReturnType<typeof makeV2Api> }) {
+function conflictNotice(conflict: Conflict): string {
+  if (conflict.reason === "item_conflict" || conflict.reason === "view_conflict") {
+    return `changed on disk — reloaded (${conflict.message})`;
+  }
+  return conflict.message;
+}
+
+function Body({ route, data, actions }: { route: Route; data: V2Project; actions: V2Actions }) {
   switch (route.surface) {
     case "roadmap":
-      return <RoadmapView data={data} />;
+      return <RoadmapView data={data} actions={actions} />;
     case "queue":
-      return <QueueView data={data} />;
+      return <QueueView data={data} actions={actions} />;
     case "needs":
       return <NeedsView data={data} />;
     case "flags":
       return <FlagsView data={data} />;
     case "item":
-      return <ItemPage key={route.slug} api={api} slug={route.slug ?? ""} data={data} />;
+      return <ItemPage key={route.slug} actions={actions} slug={route.slug ?? ""} data={data} />;
   }
 }
 

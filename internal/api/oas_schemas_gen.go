@@ -2608,7 +2608,10 @@ func (s *V2ItemStages) init() V2ItemStages {
 // Ref: #/components/schemas/v2ItemSummary
 type V2ItemSummary struct {
 	// Empty when unreadable.
-	Title     string               `json:"title"`
+	Title string `json:"title"`
+	// Index.md's content hash, which a state change or a delete carries back as its expectedHash. empty
+	// when index.md cannot be read.
+	Hash      string               `json:"hash"`
 	State     V2State              `json:"state"`
 	Kind      OptV2ItemSummaryKind `json:"kind"`
 	Created   OptString            `json:"created"`
@@ -2627,6 +2630,11 @@ type V2ItemSummary struct {
 // GetTitle returns the value of Title.
 func (s *V2ItemSummary) GetTitle() string {
 	return s.Title
+}
+
+// GetHash returns the value of Hash.
+func (s *V2ItemSummary) GetHash() string {
+	return s.Hash
 }
 
 // GetState returns the value of State.
@@ -2697,6 +2705,11 @@ func (s *V2ItemSummary) GetGit() OptV2GitMark {
 // SetTitle sets the value of Title.
 func (s *V2ItemSummary) SetTitle(val string) {
 	s.Title = val
+}
+
+// SetHash sets the value of Hash.
+func (s *V2ItemSummary) SetHash(val string) {
+	s.Hash = val
 }
 
 // SetState sets the value of State.
