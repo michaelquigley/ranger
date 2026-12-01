@@ -2,6 +2,8 @@
 title: gestures in the UI
 status: built
 terminus: clean dfcca729374a
+accepted: 2026-11-30
+commit: b73dbb5
 ---
 
 - Capture, reusing v1's modal.

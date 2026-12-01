@@ -36,3 +36,19 @@ Surgical ops, each returning new bytes: `Prune` (prunable entries and unknown bl
 `Hash` is SHA-256 lowercase hex — the guard token everywhere. `CompareAndWrite` compares the disk against the hash *carried by the caller* (never a fresh self-comparison) and refuses on mismatch with a typed `ConflictError`; `VersionAbsent` is a legal expected version that creates `O_CREATE|O_EXCL`, so a racing creator wins. `FinalizeLink` is the no-clobber funnel for capture and rename: link then remove, refusing with a typed `CollisionError` carrying both paths while the temp survives. Best-effort detection, no locks — the git gate is the real net.
 
 The fixture suite pins all of it: hand-formatted items and order files with comments, unusual spacing, unknown fields, block/folded scalars, and flow lanes; every patch asserts the exact full-file output, so any byte moved beyond the expressing lines fails the test.
+
+## shared primitives
+
+`primitives.go` exports what both conventions need from the two-pass parse, so that `yaml.v3` stays in this package. `ParseFields` reads the claimed top-level fields of a mapping with each one's line span. `ParseSequence` reads a top-level list of strings with each entry's line. `EmitScalar` applies the shared quoting rule, `ReplaceSpan` swaps a line range and keeps every other byte, and `ValidDate` checks a `YYYY-MM-DD` date.
+
+A field's span is its own only when its key begins its own line. Fields written inside a one-line flow mapping share a line, and a caller that patches has to refuse them.
+
+## v2 documents
+
+`internal/v2/document` reads and patches the v2 files on those primitives, and never imports `yaml.v3`.
+
+- `ParseItem` reads an `index.md`: v1's fields plus `since`, `kind`, `includes`, `requires`, `blocked_on` and `needs`. Each field validates on its own, so a bad one is a diagnostic and the rest still read. It also scans the body, outside fenced code, for two things: checkboxes in the prompt, above the first `##` heading, and inline links whose relative target lands in another item's directory. Reference-style links are not read.
+- `ParsePlan` reads a `plan.md`'s optional frontmatter, `mercurius` and the ordered `stages`. `ParseStage` reads a stage file's `title`, `status`, `terminus`, `needs` and `accepted`.
+- `ParseView` reads a view file as a list of slugs, one per line or bracketed. An empty or comment-only file is an empty view.
+
+The writes are line patches. `SetState` patches `state` and sets `since`, inserting it directly after `state` when absent, and reports no change when the state is already the one asked for. It refuses a `state` or `since` key that is duplicated or does not begin its own line. `Place` puts a slug's line in a view at an `Anchor`, before or after a named slug or at the end, moving a line the view already holds byte for byte. `Remove` takes out every line that names a slug and leaves comments alone. The first write to a bracketed list rewrites it one slug per line, which is the one time a write changes lines it was not asked to.

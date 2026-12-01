@@ -1,8 +1,8 @@
 ---
 title: ranger v2
 kind: epic
-state: building
-since: 2026-11-24
+state: evaluating
+since: 2026-11-30
 created: 2026-11-24
 ---
 

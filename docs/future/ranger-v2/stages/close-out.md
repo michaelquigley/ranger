@@ -1,5 +1,7 @@
 ---
 title: close-out
+status: built
+terminus: clean 0d0cd0367e75
 ---
 
 - `docs/current/` reads as one account of both conventions. Update the README and the changelog.

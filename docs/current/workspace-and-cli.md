@@ -36,6 +36,16 @@ Every gesture follows one shape: load fresh, verify every affected guard token a
 
 The composite-gesture suite asserts each of these against the whole tree: exactly the files that express the gesture change, to exactly the expected bytes, and every other byte survives.
 
+## reading a v2 project
+
+`internal/v2/workspace` reads a v2 project. `Detect` decides the convention for a root: a `docs/future/.ranger/version.yaml` that reads `version: 2` is v2, and it wins over anything else under `docs/future/`, a directory named `roadmap` included. A `.ranger/` directory with no marker, an unreadable marker, or another version is an error naming the file. Ranger never writes the marker.
+
+`Load` reads fresh on every call and writes nothing. An item is a directory directly under `docs/future/` whose name does not begin with `.` and that holds an `index.md`, and the directory name is its key everywhere. For each item it reads `index.md`, notes whether `design.md` exists, reads `plan.md` and the stage files, and lists the other files. The two view files are read independently: an absent one is an empty view with the `absent` version, and an unreadable one carries its own error and leaves the other view and every item intact. The snapshot holds the items, both view files with their bytes and versions, and the `model.Project` computed from them.
+
+The reader refuses symlinks. `lstatPath` checks each component below the project root before anything is opened or listed. A symlink at `docs`, `docs/future`, `.ranger` or the marker is a project error naming it. A symlinked view file is that view's error, a symlinked directory is not an item, and a symlinked file inside an item counts as missing. This is a best-effort refusal of what the tree holds when it is read, not a guarantee against a tree that changes during the read.
+
+`GitStatus` marks each item and view file as having unstaged changes, staged changes, or both, and an item as new when its `index.md` is untracked. It calls `gitstatus.Read`, the program's one git invocation, scoped to `docs/future/`. v1's status read calls the same function scoped to `docs/future/roadmap/`.
+
 ## v2 gestures
 
 `internal/v2/workspace` carries the v2 gestures in the same shape: load fresh, verify every guard the gesture touches before the first write, compute the minimal bytes, then write the item first and the view file second, reporting a partial failure plainly. The byte work is in `internal/v2/document`, which splices lines and emits values through the shared scalar rule; nothing passes through a YAML encoder. A guard mismatch is the shared `ConflictError`, and a gesture that cannot mean anything against the files is a `Refusal` naming why.
@@ -54,6 +64,7 @@ An unreadable view refuses every gesture that would write it, because its lines 
 
 - `ranger [title words...]` — capture. In a v2 project the draft sits in `.ranger/` and the item lands as `docs/future/<slug>/index.md`, with the same four outcomes. Editor cascade `RANGER_EDITOR` → `EDITOR`; neither set is an error naming the fix. Exit paths print the finalize outcome, the temp path always surviving cancellation.
 - `ranger list` — lanes in lifecycle order, ranked prefix numbered, unranked tail dashed, flags marked inline. A plain renderer over the same `ComputeBoard` output the UI will consume.
+- `ranger roadmap`, `ranger queue`, `ranger needs`, `ranger show <item>`, `ranger flags` — the v2 reads, each a plain renderer over the same `model.Project` the UI gets. In a v1 project they name the convention and stop, and in a v2 project `ranger list` names `roadmap` and `queue` and stops. The five names are reserved first words in every project; a quoted multiword title still reaches capture.
 - `ranger state <filename|slug> <state>` — the transition gesture from the terminal (`.md` optional). No placement; the card lands unranked in its new lane. In a v2 project it takes the directory name and a v2 state, sets `state` and `since` in `index.md`, and touches no view file; an item it takes out of the Inbox is in no view until someone adds it, and the in-neither-view flag says so. Repeating the current state writes nothing.
 - `ranger serve` — the ad-hoc localhost board over the discovered root; `ranger daemon` — the tray-resident board over every configured root ([daemon.md](daemon.md)). Serve is the daemon's single-project degenerate case: one server implementation, two entry commands.
 - `ranger desktop integrate` / `ranger desktop remove` — install or remove the linux launcher entry and hicolor icons; the entry launches `ranger daemon` ([daemon.md](daemon.md)).
