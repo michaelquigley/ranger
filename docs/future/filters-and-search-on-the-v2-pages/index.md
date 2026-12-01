@@ -1,7 +1,7 @@
 ---
 title: filters and search on the v2 pages
 kind: story
-state: horizon
+state: pending
 since: 2026-11-30
 created: 2026-11-30
 ---

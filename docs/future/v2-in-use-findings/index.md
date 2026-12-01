@@ -17,3 +17,4 @@ What using v2 on this repository's own roadmap has shown so far. Add a line when
 - [x] root discovery lives in the v1 workspace package and imports v2's. It has to move before v1 can be retired: [retire v1](../retire-v1/index.md)
 - [ ] on Windows a backslash in an asset path skips the route's per-part checks. Vetoed for stage 2, and recorded here so it is not lost.
 - [ ] watch whether queue order ever deliberately differs from the roadmap's order with each epic's stories slotted in. If it never does, ranger could compute the queue.
+- [ ] when i edit or delete an item from the queue, completeing the edit or delete returns me to the roadmap; we should return to where i came from.

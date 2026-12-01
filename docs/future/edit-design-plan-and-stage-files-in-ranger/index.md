@@ -11,7 +11,3 @@ Let the item page edit `design.md`, `plan.md` and stage files, not only `index.m
 ## why
 
 Ranger shows these files, and they are edited in the IDE, where the operator already works. Revisit if moving between the two becomes a nuisance.
-
-## background
-
-Related to [larger card viewing and editing](../larger-card-viewing-and-editing/index.md).

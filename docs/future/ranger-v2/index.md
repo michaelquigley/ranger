@@ -6,7 +6,9 @@ since: 2026-11-30
 created: 2026-11-24
 ---
 
-Grow ranger from a roadmap board into the place a project's work is steered and handed off: item directories, two views, typed links, plans with stages, and a Needs you list. The [design](design.md) says what and why, and the [plan](plan.md) delivers it in six stages.
+Ranger v2 is built and in use on this repository's own roadmap: item directories, two views, typed links, plans with stages, and a Needs you list. It was delivered in six stages between 2026-11-24 and 2026-11-30. Its design, plan and stage files were retired at close-out, and `docs/current/v2-convention.md` describes the convention as built.
+
+What is being evaluated is whether the model holds up in daily use here, before any other project moves. What use turns up goes in [v2 in use: findings](../v2-in-use-findings/index.md).
 
 ## answers
 

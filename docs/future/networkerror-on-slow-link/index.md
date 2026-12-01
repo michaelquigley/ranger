@@ -1,7 +1,7 @@
 ---
 title: networkerror on slow link
 kind: defect
-state: pending
+state: horizon
 since: 2026-11-30
 created: 2026-11-18
 ---

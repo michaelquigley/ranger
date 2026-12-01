@@ -7,7 +7,7 @@ ranger is a roadmap-as-files convention plus a Go reader tool (CLI capture + loc
 1. **`docs/journal/`** — agent memory, dated entries, newest first. Read the recent entries before anything else; write freely as you work.
 2. **`docs/current/`** — built behavior: the domain model, the document layer, workspace + CLI, the API, and the UI/serve surface. This is the authority on what exists.
 3. **`docs/future/`** — ranger's own roadmap, kept in ranger's v2 convention (dogfooding): one directory per item, with the two view files in `docs/future/.ranger/`. `docs/current/v2-convention.md` is the agent-facing description. The v1 convention, which every other project still uses, is in the grimoire at `software/conventions/roadmap-convention.md`.
-4. The originating spec and work order were realized and removed 2026-07-15 (v1 complete, all five stages terminus-gated); git history keeps the archaeology. Their settled normative rules — slug algorithm, malformed semantics, `order.yaml` evaluation order, the hash guard, root discovery — now live in the code, its tests, and `docs/current/`.
+4. The originating spec and work order were realized and removed 2026-07-15 (v1 complete, all five stages terminus-gated); git history keeps the archaeology. Their settled normative rules — slug algorithm, malformed semantics, `order.yaml` evaluation order, the hash guard, root discovery — now live in the code, its tests, and `docs/current/`. v2's design, plan and six stages were realized and retired the same way on 2026-11-30; the epic `docs/future/ranger-v2/` remains while v2 is evaluated in use.
 
 ## Posture
 
