@@ -1108,13 +1108,22 @@ components:
 
     v2Item:
       type: object
-      required: [content, hash, summary, linksOut, linksIn, stages, files, hasDesign]
+      required: [content, hash, summary, linksOut, linksIn, stages, files, hasDesign, fieldDiagnostics, suggestions]
       properties:
         content:
           type: string
           description: the raw index.md.
         hash:
           type: string
+        document:
+          $ref: "#/components/schemas/v2DocumentDiagnostic"
+        fieldDiagnostics:
+          type: array
+          description: each present but unreadable kind, tags, subsystems or milestone field.
+          items:
+            $ref: "#/components/schemas/v2FieldDiagnostic"
+        suggestions:
+          $ref: "#/components/schemas/v2Suggestions"
         summary:
           $ref: "#/components/schemas/v2ItemSummary"
         subsystems:
@@ -1153,6 +1162,63 @@ components:
           description: sidecar paths relative to the item directory.
           items:
             type: string
+
+    v2DocumentDiagnostic:
+      type: object
+      description: >
+        present when index.md's frontmatter cannot be read as a mapping. the
+        item's content and hash stay available for a raw repair.
+      required: [reason, message]
+      properties:
+        reason:
+          type: string
+          description: >
+            fence is a missing or unterminated fence, syntax is YAML that does
+            not parse, not_mapping is a root that is not a mapping, and alias
+            is YAML refused for an anchor or alias.
+          enum: [fence, syntax, not_mapping, alias]
+        message:
+          type: string
+
+    v2FieldDiagnostic:
+      type: object
+      required: [field, source, message]
+      properties:
+        field:
+          type: string
+          enum: [kind, tags, subsystems, milestone]
+        source:
+          type: string
+          description: >
+            diagnostic context for display, not an exact span: usually the
+            field's lines as written, falling back to the key's one line when
+            that line does not begin with the plain key, as in a flow mapping
+            or a quoted key.
+        message:
+          type: string
+
+    v2Suggestions:
+      type: object
+      description: >
+        the project's suggestion lists from docs/future/.ranger/metadata.yaml,
+        in file order. an absent list is undeclared; an empty one is declared
+        empty. when the file cannot be read, error names it and no list is
+        present.
+      properties:
+        tags:
+          type: array
+          items:
+            type: string
+        subsystems:
+          type: array
+          items:
+            type: string
+        milestones:
+          type: array
+          items:
+            type: string
+        error:
+          type: string
 
     v2Placement:
       type: object

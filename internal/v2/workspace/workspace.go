@@ -16,9 +16,10 @@ import (
 )
 
 const (
-	FutureRel  = "docs/future"
-	RangerRel  = FutureRel + "/.ranger"
-	versionRel = RangerRel + "/version.yaml"
+	FutureRel   = "docs/future"
+	RangerRel   = FutureRel + "/.ranger"
+	versionRel  = RangerRel + "/version.yaml"
+	metadataRel = RangerRel + "/metadata.yaml"
 )
 
 type Convention int
@@ -43,7 +44,7 @@ func Detect(root string) (Convention, error) {
 	if err != nil {
 		return 0, err
 	}
-	fields, err := shared.ParseFields(raw, []string{"version"})
+	fields, err := shared.ParseFields(raw, []string{"version"}, shared.DirectValues)
 	if err != nil {
 		return 0, fmt.Errorf("%s: %w", marker, err)
 	}
@@ -130,6 +131,9 @@ func loadItem(root, slug string) (Item, bool) {
 	} else {
 		item.Raw, item.Hash = raw, shared.Hash(raw)
 		item.Item, item.Body = document.ParseItem(raw, slug)
+		if item.Document != nil {
+			item.Document.Message = "index.md: " + item.Document.Message
+		}
 	}
 
 	design, err := lstatPath(root, filepath.Join(dir, "design.md"))
@@ -214,4 +218,23 @@ func loadView(root string, name model.ViewName) ViewFile {
 		return ViewFile{Raw: raw, Err: fmt.Errorf("%s: %w", filepath.Join(root, relative), err)}
 	}
 	return ViewFile{View: view, Raw: raw, Version: shared.Hash(raw)}
+}
+
+// LoadVocabulary reads the project's suggestion lists, fresh on every call.
+// an absent file declares no lists. any other failure names the file and
+// offers no suggestions; it belongs to the caller that asked, and never
+// fails the project or an item.
+func LoadVocabulary(root string) (model.Vocabulary, error) {
+	raw, err := readFile(root, metadataRel)
+	if os.IsNotExist(err) {
+		return model.Vocabulary{}, nil
+	}
+	if err != nil {
+		return model.Vocabulary{}, err
+	}
+	vocabulary, err := document.ParseMetadata(raw)
+	if err != nil {
+		return model.Vocabulary{}, fmt.Errorf("%s: %w", filepath.Join(root, metadataRel), err)
+	}
+	return vocabulary, nil
 }

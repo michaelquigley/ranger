@@ -188,3 +188,37 @@ func TestV2CaptureAndState(t *testing.T) {
 		t.Error("a v1 state should be refused in a v2 project")
 	}
 }
+
+// an editor that leaves an anchor in the draft gets a refusal, and the
+// draft stays where it was for the operator to fix.
+func TestV2CaptureRefusesAnAnchoredDraft(t *testing.T) {
+	root := t.TempDir()
+	fixture := filepath.Join("..", "..", "internal", "v2", "workspace", "testdata", "screeningroom")
+	if err := os.CopyFS(root, os.DirFS(fixture)); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(root)
+	scratch := t.TempDir()
+	const anchored = "---\ntitle: anchored\nstate: inbox\ncreated: 2026-12-02\nx: &a b\n---\n"
+	source, editor := filepath.Join(scratch, "anchored.md"), filepath.Join(scratch, "editor")
+	if err := os.WriteFile(source, []byte(anchored), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(editor, []byte("#!/bin/sh\ncp '"+source+"' \"$1\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("RANGER_EDITOR", editor)
+	if _, err := runCLI("anchored"); err != nil {
+		t.Fatal(err)
+	}
+	drafts, _ := filepath.Glob(filepath.Join(root, "docs", "future", ".ranger", ".capture-*"))
+	if len(drafts) != 1 {
+		t.Fatalf("drafts = %v", drafts)
+	}
+	if raw, _ := os.ReadFile(drafts[0]); string(raw) != anchored {
+		t.Errorf("draft = %q", raw)
+	}
+	if _, err := os.Stat(filepath.Join(root, "docs", "future", "anchored")); !os.IsNotExist(err) {
+		t.Errorf("an item landed: %v", err)
+	}
+}

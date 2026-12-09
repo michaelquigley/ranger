@@ -1,7 +1,7 @@
 ---
 title: improved capture (metadata)
 kind: story
-state: pending
+state: building
 since: 2026-11-30
 created: 2026-08-14
 tags: [spike]

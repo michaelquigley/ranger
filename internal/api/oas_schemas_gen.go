@@ -992,6 +992,52 @@ func (o OptString) Or(d string) string {
 	return d
 }
 
+// NewOptV2DocumentDiagnostic returns new OptV2DocumentDiagnostic with value set to v.
+func NewOptV2DocumentDiagnostic(v V2DocumentDiagnostic) OptV2DocumentDiagnostic {
+	return OptV2DocumentDiagnostic{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptV2DocumentDiagnostic is optional V2DocumentDiagnostic.
+type OptV2DocumentDiagnostic struct {
+	Value V2DocumentDiagnostic
+	Set   bool
+}
+
+// IsSet returns true if OptV2DocumentDiagnostic was set.
+func (o OptV2DocumentDiagnostic) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptV2DocumentDiagnostic) Reset() {
+	var v V2DocumentDiagnostic
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptV2DocumentDiagnostic) SetTo(v V2DocumentDiagnostic) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptV2DocumentDiagnostic) Get() (v V2DocumentDiagnostic, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptV2DocumentDiagnostic) Or(d V2DocumentDiagnostic) V2DocumentDiagnostic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptV2FlagView returns new OptV2FlagView with value set to v.
 func NewOptV2FlagView(v V2FlagView) OptV2FlagView {
 	return OptV2FlagView{
@@ -2145,6 +2191,188 @@ func (s *V2Checklist) SetTotal(val int) {
 	s.Total = val
 }
 
+// Present when index.md's frontmatter cannot be read as a mapping. the item's content and hash stay
+// available for a raw repair.
+// Ref: #/components/schemas/v2DocumentDiagnostic
+type V2DocumentDiagnostic struct {
+	// Fence is a missing or unterminated fence, syntax is YAML that does not parse, not_mapping is a
+	// root that is not a mapping, and alias is YAML refused for an anchor or alias.
+	Reason  V2DocumentDiagnosticReason `json:"reason"`
+	Message string                     `json:"message"`
+}
+
+// GetReason returns the value of Reason.
+func (s *V2DocumentDiagnostic) GetReason() V2DocumentDiagnosticReason {
+	return s.Reason
+}
+
+// GetMessage returns the value of Message.
+func (s *V2DocumentDiagnostic) GetMessage() string {
+	return s.Message
+}
+
+// SetReason sets the value of Reason.
+func (s *V2DocumentDiagnostic) SetReason(val V2DocumentDiagnosticReason) {
+	s.Reason = val
+}
+
+// SetMessage sets the value of Message.
+func (s *V2DocumentDiagnostic) SetMessage(val string) {
+	s.Message = val
+}
+
+// Fence is a missing or unterminated fence, syntax is YAML that does not parse, not_mapping is a
+// root that is not a mapping, and alias is YAML refused for an anchor or alias.
+type V2DocumentDiagnosticReason string
+
+const (
+	V2DocumentDiagnosticReasonFence      V2DocumentDiagnosticReason = "fence"
+	V2DocumentDiagnosticReasonSyntax     V2DocumentDiagnosticReason = "syntax"
+	V2DocumentDiagnosticReasonNotMapping V2DocumentDiagnosticReason = "not_mapping"
+	V2DocumentDiagnosticReasonAlias      V2DocumentDiagnosticReason = "alias"
+)
+
+// AllValues returns all V2DocumentDiagnosticReason values.
+func (V2DocumentDiagnosticReason) AllValues() []V2DocumentDiagnosticReason {
+	return []V2DocumentDiagnosticReason{
+		V2DocumentDiagnosticReasonFence,
+		V2DocumentDiagnosticReasonSyntax,
+		V2DocumentDiagnosticReasonNotMapping,
+		V2DocumentDiagnosticReasonAlias,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s V2DocumentDiagnosticReason) MarshalText() ([]byte, error) {
+	switch s {
+	case V2DocumentDiagnosticReasonFence:
+		return []byte(s), nil
+	case V2DocumentDiagnosticReasonSyntax:
+		return []byte(s), nil
+	case V2DocumentDiagnosticReasonNotMapping:
+		return []byte(s), nil
+	case V2DocumentDiagnosticReasonAlias:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *V2DocumentDiagnosticReason) UnmarshalText(data []byte) error {
+	switch V2DocumentDiagnosticReason(data) {
+	case V2DocumentDiagnosticReasonFence:
+		*s = V2DocumentDiagnosticReasonFence
+		return nil
+	case V2DocumentDiagnosticReasonSyntax:
+		*s = V2DocumentDiagnosticReasonSyntax
+		return nil
+	case V2DocumentDiagnosticReasonNotMapping:
+		*s = V2DocumentDiagnosticReasonNotMapping
+		return nil
+	case V2DocumentDiagnosticReasonAlias:
+		*s = V2DocumentDiagnosticReasonAlias
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/v2FieldDiagnostic
+type V2FieldDiagnostic struct {
+	Field V2FieldDiagnosticField `json:"field"`
+	// Diagnostic context for display, not an exact span: usually the field's lines as written, falling
+	// back to the key's one line when that line does not begin with the plain key, as in a flow mapping
+	// or a quoted key.
+	Source  string `json:"source"`
+	Message string `json:"message"`
+}
+
+// GetField returns the value of Field.
+func (s *V2FieldDiagnostic) GetField() V2FieldDiagnosticField {
+	return s.Field
+}
+
+// GetSource returns the value of Source.
+func (s *V2FieldDiagnostic) GetSource() string {
+	return s.Source
+}
+
+// GetMessage returns the value of Message.
+func (s *V2FieldDiagnostic) GetMessage() string {
+	return s.Message
+}
+
+// SetField sets the value of Field.
+func (s *V2FieldDiagnostic) SetField(val V2FieldDiagnosticField) {
+	s.Field = val
+}
+
+// SetSource sets the value of Source.
+func (s *V2FieldDiagnostic) SetSource(val string) {
+	s.Source = val
+}
+
+// SetMessage sets the value of Message.
+func (s *V2FieldDiagnostic) SetMessage(val string) {
+	s.Message = val
+}
+
+type V2FieldDiagnosticField string
+
+const (
+	V2FieldDiagnosticFieldKind       V2FieldDiagnosticField = "kind"
+	V2FieldDiagnosticFieldTags       V2FieldDiagnosticField = "tags"
+	V2FieldDiagnosticFieldSubsystems V2FieldDiagnosticField = "subsystems"
+	V2FieldDiagnosticFieldMilestone  V2FieldDiagnosticField = "milestone"
+)
+
+// AllValues returns all V2FieldDiagnosticField values.
+func (V2FieldDiagnosticField) AllValues() []V2FieldDiagnosticField {
+	return []V2FieldDiagnosticField{
+		V2FieldDiagnosticFieldKind,
+		V2FieldDiagnosticFieldTags,
+		V2FieldDiagnosticFieldSubsystems,
+		V2FieldDiagnosticFieldMilestone,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s V2FieldDiagnosticField) MarshalText() ([]byte, error) {
+	switch s {
+	case V2FieldDiagnosticFieldKind:
+		return []byte(s), nil
+	case V2FieldDiagnosticFieldTags:
+		return []byte(s), nil
+	case V2FieldDiagnosticFieldSubsystems:
+		return []byte(s), nil
+	case V2FieldDiagnosticFieldMilestone:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *V2FieldDiagnosticField) UnmarshalText(data []byte) error {
+	switch V2FieldDiagnosticField(data) {
+	case V2FieldDiagnosticFieldKind:
+		*s = V2FieldDiagnosticFieldKind
+		return nil
+	case V2FieldDiagnosticFieldTags:
+		*s = V2FieldDiagnosticFieldTags
+		return nil
+	case V2FieldDiagnosticFieldSubsystems:
+		*s = V2FieldDiagnosticFieldSubsystems
+		return nil
+	case V2FieldDiagnosticFieldMilestone:
+		*s = V2FieldDiagnosticFieldMilestone
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/v2Flag
 type V2Flag struct {
 	Kind       V2FlagKind    `json:"kind"`
@@ -2405,18 +2633,22 @@ func (s *V2GitMark) SetNew(val bool) {
 // Ref: #/components/schemas/v2Item
 type V2Item struct {
 	// The raw index.md.
-	Content    string        `json:"content"`
-	Hash       string        `json:"hash"`
-	Summary    V2ItemSummary `json:"summary"`
-	Subsystems []string      `json:"subsystems"`
-	Source     OptString     `json:"source"`
-	Milestone  OptString     `json:"milestone"`
-	Log        []LogEntry    `json:"log"`
-	LinksOut   []V2Link      `json:"linksOut"`
-	LinksIn    []V2Link      `json:"linksIn"`
-	HasDesign  bool          `json:"hasDesign"`
-	Plan       OptV2Plan     `json:"plan"`
-	PlanError  OptString     `json:"planError"`
+	Content  string                  `json:"content"`
+	Hash     string                  `json:"hash"`
+	Document OptV2DocumentDiagnostic `json:"document"`
+	// Each present but unreadable kind, tags, subsystems or milestone field.
+	FieldDiagnostics []V2FieldDiagnostic `json:"fieldDiagnostics"`
+	Suggestions      V2Suggestions       `json:"suggestions"`
+	Summary          V2ItemSummary       `json:"summary"`
+	Subsystems       []string            `json:"subsystems"`
+	Source           OptString           `json:"source"`
+	Milestone        OptString           `json:"milestone"`
+	Log              []LogEntry          `json:"log"`
+	LinksOut         []V2Link            `json:"linksOut"`
+	LinksIn          []V2Link            `json:"linksIn"`
+	HasDesign        bool                `json:"hasDesign"`
+	Plan             OptV2Plan           `json:"plan"`
+	PlanError        OptString           `json:"planError"`
 	// Stage files keyed by basename without .md, including unlisted stages.
 	Stages V2ItemStages `json:"stages"`
 	// Sidecar paths relative to the item directory.
@@ -2431,6 +2663,21 @@ func (s *V2Item) GetContent() string {
 // GetHash returns the value of Hash.
 func (s *V2Item) GetHash() string {
 	return s.Hash
+}
+
+// GetDocument returns the value of Document.
+func (s *V2Item) GetDocument() OptV2DocumentDiagnostic {
+	return s.Document
+}
+
+// GetFieldDiagnostics returns the value of FieldDiagnostics.
+func (s *V2Item) GetFieldDiagnostics() []V2FieldDiagnostic {
+	return s.FieldDiagnostics
+}
+
+// GetSuggestions returns the value of Suggestions.
+func (s *V2Item) GetSuggestions() V2Suggestions {
+	return s.Suggestions
 }
 
 // GetSummary returns the value of Summary.
@@ -2501,6 +2748,21 @@ func (s *V2Item) SetContent(val string) {
 // SetHash sets the value of Hash.
 func (s *V2Item) SetHash(val string) {
 	s.Hash = val
+}
+
+// SetDocument sets the value of Document.
+func (s *V2Item) SetDocument(val OptV2DocumentDiagnostic) {
+	s.Document = val
+}
+
+// SetFieldDiagnostics sets the value of FieldDiagnostics.
+func (s *V2Item) SetFieldDiagnostics(val []V2FieldDiagnostic) {
+	s.FieldDiagnostics = val
+}
+
+// SetSuggestions sets the value of Suggestions.
+func (s *V2Item) SetSuggestions(val V2Suggestions) {
+	s.Suggestions = val
 }
 
 // SetSummary sets the value of Summary.
@@ -3540,6 +3802,57 @@ func (s *V2State) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// The project's suggestion lists from docs/future/.ranger/metadata.yaml, in file order. an absent
+// list is undeclared; an empty one is declared empty. when the file cannot be read, error names it
+// and no list is present.
+// Ref: #/components/schemas/v2Suggestions
+type V2Suggestions struct {
+	Tags       []string  `json:"tags"`
+	Subsystems []string  `json:"subsystems"`
+	Milestones []string  `json:"milestones"`
+	Error      OptString `json:"error"`
+}
+
+// GetTags returns the value of Tags.
+func (s *V2Suggestions) GetTags() []string {
+	return s.Tags
+}
+
+// GetSubsystems returns the value of Subsystems.
+func (s *V2Suggestions) GetSubsystems() []string {
+	return s.Subsystems
+}
+
+// GetMilestones returns the value of Milestones.
+func (s *V2Suggestions) GetMilestones() []string {
+	return s.Milestones
+}
+
+// GetError returns the value of Error.
+func (s *V2Suggestions) GetError() OptString {
+	return s.Error
+}
+
+// SetTags sets the value of Tags.
+func (s *V2Suggestions) SetTags(val []string) {
+	s.Tags = val
+}
+
+// SetSubsystems sets the value of Subsystems.
+func (s *V2Suggestions) SetSubsystems(val []string) {
+	s.Subsystems = val
+}
+
+// SetMilestones sets the value of Milestones.
+func (s *V2Suggestions) SetMilestones(val []string) {
+	s.Milestones = val
+}
+
+// SetError sets the value of Error.
+func (s *V2Suggestions) SetError(val OptString) {
+	s.Error = val
 }
 
 // Ref: #/components/schemas/v2Verdict

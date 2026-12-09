@@ -75,6 +75,20 @@ func (s *Server) GetV2Item(_ context.Context, params api.GetV2ItemParams) (api.G
 		HasDesign: item.HasDesign, PlanError: optText(item.PlanError),
 		Stages: make(api.V2ItemStages, len(item.Stages)),
 		Files:  append([]string{}, item.Files...),
+		// read beside the item, fresh, and only here: a broken vocabulary
+		// stays local to this response and never reaches a board row.
+		Suggestions:      wireV2Suggestions(v2.LoadVocabulary(project.Root())),
+		FieldDiagnostics: make([]api.V2FieldDiagnostic, 0, len(item.FieldErrors)),
+	}
+	if item.Document != nil {
+		out.Document = api.NewOptV2DocumentDiagnostic(api.V2DocumentDiagnostic{
+			Reason: api.V2DocumentDiagnosticReason(item.Document.Reason), Message: item.Document.Message,
+		})
+	}
+	for _, field := range item.FieldErrors {
+		out.FieldDiagnostics = append(out.FieldDiagnostics, api.V2FieldDiagnostic{
+			Field: api.V2FieldDiagnosticField(field.Field), Source: field.Source, Message: field.Message,
+		})
 	}
 	for _, entry := range item.Log {
 		out.Log = append(out.Log, api.LogEntry{Stamp: entry.Stamp, Note: entry.Note})

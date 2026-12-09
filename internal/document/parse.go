@@ -23,12 +23,15 @@ type keyEntry struct {
 	val  *yaml.Node
 }
 
-// parseMapping runs pass 1 over yamlText and returns the top-level mapping's
-// key entries in document order. a nil mapping with nil error means an empty
-// document.
-func parseMapping(yamlText string) ([]keyEntry, error) {
-	var root yaml.Node
-	if err := yaml.Unmarshal([]byte(yamlText), &root); err != nil {
+// ErrNotMapping is a document whose root is not a mapping.
+var ErrNotMapping = errors.New("document is not a mapping")
+
+// parseMapping runs pass 1 over yamlText under rule and returns the
+// top-level mapping's key entries in document order. a nil mapping with nil
+// error means an empty document.
+func parseMapping(yamlText string, rule Rule) ([]keyEntry, error) {
+	root, err := unmarshal([]byte(yamlText), rule)
+	if err != nil {
 		return nil, err
 	}
 	if root.Kind == 0 || len(root.Content) == 0 {
@@ -36,7 +39,7 @@ func parseMapping(yamlText string) ([]keyEntry, error) {
 	}
 	m := root.Content[0]
 	if m.Kind != yaml.MappingNode {
-		return nil, errors.New("document is not a mapping")
+		return nil, ErrNotMapping
 	}
 	entries := make([]keyEntry, 0, len(m.Content)/2)
 	for i := 0; i+1 < len(m.Content); i += 2 {

@@ -1,8 +1,8 @@
 ---
 title: field notes from mega's roadmap
 kind: story
-state: building
-since: 2026-11-14
+state: pending
+since: 2026-11-30
 created: 2026-11-14
 tags: [spike]
 ---
@@ -81,3 +81,14 @@ Mega's simplification started as one spec section and one work order of seven st
 - **A card can be a design to decide before anything is built,** sitting second in a sequence of things to build. The lane says researching for all eleven.
 - **The split was a migration out of a document.** Stages of a work order became cards, with their gates, and the work order was left behind marked superseded. Specs, work orders and cards are three forms of one thing at different sizes, and moving between them was all hand work.
 - **Dependencies between cards are sentences.** "Easier after", "before, because it removes a difference", "its shape depends on what is decided for". There are three kinds there at least, and none is a link.
+
+## 2026-12-02: a triage of the board against the code
+
+A new planning conversation read all 60 of mega's cards against the tree, two days after its first tag. What it found that the board could not say:
+
+- **A punchlist kept as prose missed two batches in one day.** The hardening card holds the list of review findings ruled "listed". Two batches on 2026-12-01 listed six more, in the journal and not on the card. Nothing ties a ruling to the list it belongs on. (Punchlists.)
+- **A card that leaves building arrives in evaluating with no position.** Four built cards showed at the foot of a hand-ordered lane, unranked, below cards weeks older. (Position meaning something different in each lane.)
+- **A card's wait ended and nothing said so.** `version-metadata-in-web-ui` stays in evaluating "until automated builds are in place", for a real version to show. The tag that gave it one was made two days before. The condition is a sentence on the card. (No way to say what a card waits for.)
+- **The operator asked for the same thing twice, twelve days apart.** `retired-conversations` on 2026-11-19, and a paragraph of `conversation-metadata` on 2026-12-01. Nothing showed him the first when he wrote the second.
+- **Two cards at the head of a lane pull against each other,** a window that needs cgo and a binary that wants none, and only a reader who knew the build found it. (Dependencies between cards are sentences; here there was not even a sentence.)
+- **A parked card sits in the lane for work being shaped.** `mega-on-macos-and-windows` says "parked" in a heading and `researching` in its state.

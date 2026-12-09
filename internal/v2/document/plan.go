@@ -15,9 +15,9 @@ func ParsePlan(raw []byte) (model.Plan, error) {
 		return model.Plan{}, err
 	}
 	var plan model.Plan
-	_, diagnostics := bindFields(front, &plan, []string{"mercurius", "stages"}, nil)
-	if len(diagnostics) > 0 {
-		return model.Plan{}, errors.New(strings.Join(diagnostics, ", "))
+	b := bindFields(front, &plan, []string{"mercurius", "stages"}, nil)
+	if len(b.diagnostics) > 0 {
+		return model.Plan{}, errors.New(strings.Join(b.diagnostics, ", "))
 	}
 	return plan, nil
 }
@@ -34,7 +34,8 @@ func ParseStage(raw []byte) (model.Stage, error) {
 		Needs    []string
 		Accepted string
 	}
-	readable, diagnostics := bindFields(front, &schema, []string{"title", "status", "terminus", "needs", "accepted"}, nil)
+	b := bindFields(front, &schema, []string{"title", "status", "terminus", "needs", "accepted"}, nil)
+	readable, diagnostics := b.readable, b.diagnostics
 	status := model.StageStatus(schema.Status)
 	if readable["status"] && status != model.Started && status != model.Built {
 		diagnostics = append(diagnostics, fmt.Sprintf("invalid status: %q", status))

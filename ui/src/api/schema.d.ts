@@ -570,6 +570,10 @@ export interface components {
             /** @description the raw index.md. */
             content: string;
             hash: string;
+            document?: components["schemas"]["v2DocumentDiagnostic"];
+            /** @description each present but unreadable kind, tags, subsystems or milestone field. */
+            fieldDiagnostics: components["schemas"]["v2FieldDiagnostic"][];
+            suggestions: components["schemas"]["v2Suggestions"];
             summary: components["schemas"]["v2ItemSummary"];
             subsystems?: string[];
             source?: string;
@@ -586,6 +590,29 @@ export interface components {
             };
             /** @description sidecar paths relative to the item directory. */
             files: string[];
+        };
+        /** @description present when index.md's frontmatter cannot be read as a mapping. the item's content and hash stay available for a raw repair. */
+        v2DocumentDiagnostic: {
+            /**
+             * @description fence is a missing or unterminated fence, syntax is YAML that does not parse, not_mapping is a root that is not a mapping, and alias is YAML refused for an anchor or alias.
+             * @enum {string}
+             */
+            reason: "fence" | "syntax" | "not_mapping" | "alias";
+            message: string;
+        };
+        v2FieldDiagnostic: {
+            /** @enum {string} */
+            field: "kind" | "tags" | "subsystems" | "milestone";
+            /** @description diagnostic context for display, not an exact span: usually the field's lines as written, falling back to the key's one line when that line does not begin with the plain key, as in a flow mapping or a quoted key. */
+            source: string;
+            message: string;
+        };
+        /** @description the project's suggestion lists from docs/future/.ranger/metadata.yaml, in file order. an absent list is undeclared; an empty one is declared empty. when the file cannot be read, error names it and no list is present. */
+        v2Suggestions: {
+            tags?: string[];
+            subsystems?: string[];
+            milestones?: string[];
+            error?: string;
         };
         /** @description puts the item's line in one view: directly before one slug's line, directly after one, or at the end with neither. Building and Evaluating take no position, and a move into the Inbox never places. */
         v2Placement: {

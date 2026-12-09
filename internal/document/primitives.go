@@ -28,15 +28,21 @@ type Field struct {
 	Err  error
 }
 
-// ParseFields reads claimed top-level fields from a YAML mapping. values
-// resolve aliases against the entire mapping before binding.
-func ParseFields(raw []byte, claimed []string) ([]Field, error) {
-	entries, err := parseMapping(string(raw))
+// ParseFields reads claimed top-level fields from a YAML mapping under rule.
+// with ResolveAliases, values resolve aliases against the entire mapping
+// before binding; with DirectValues, any anchor or alias in the document is
+// an *AliasError, checked before the root's shape.
+func ParseFields(raw []byte, claimed []string, rule Rule) ([]Field, error) {
+	entries, err := parseMapping(string(raw), rule)
 	if err != nil {
 		return nil, err
 	}
 	lines := strings.Split(string(raw), "\n")
-	spans := scanSpans(lines, entries, -1, len(lines)-1)
+	first := 0
+	if len(entries) > 0 {
+		first = entries[0].key.Line - 1
+	}
+	spans := scanSpans(lines, entries, -1, documentEnd(lines, first))
 	var fields []Field
 	for i, entry := range entries {
 		if !slices.Contains(claimed, entry.name) {
@@ -52,17 +58,53 @@ func ParseFields(raw []byte, claimed []string) ([]Field, error) {
 	return fields, nil
 }
 
+// FlowMapping reports whether the root of a YAML mapping is written in
+// flow style (`{ ... }`). only the root counts: a bracketed value such as
+// `tags: [spike]` inside a block mapping is not a flow mapping. a document
+// that is not a mapping reports false with ParseFields' error.
+func FlowMapping(raw []byte, rule Rule) (bool, error) {
+	root, err := unmarshal(raw, rule)
+	if err != nil {
+		return false, err
+	}
+	if len(root.Content) == 0 {
+		return false, nil
+	}
+	m := root.Content[0]
+	if m.Kind != yaml.MappingNode {
+		return false, ErrNotMapping
+	}
+	return m.Style&yaml.FlowStyle != 0, nil
+}
+
+// documentEnd is the index of the last line the mapping can own: the line
+// before the first column-0 document marker after the mapping's first key,
+// whether it ends this document (`...`) or starts the next (`---`), with or
+// without a trailing comment; else the last line. a leading `---` sits
+// before the first key and is not an end. without this the final field's
+// span would run over the marker, and a patch of that field would delete it.
+func documentEnd(lines []string, first int) int {
+	for i := first + 1; i < len(lines); i++ {
+		line := strings.TrimSuffix(lines[i], "\r")
+		if marker(line, "...") || marker(line, "---") {
+			return i - 1
+		}
+	}
+	return len(lines) - 1
+}
+
 // SequenceEntry is a string entry and its one-based source line.
 type SequenceEntry struct {
 	Value string
 	Line  int
 }
 
-// ParseSequence reads a top-level string list in block or flow form. block
-// entries occupy one line each. a blank or comment-only document is empty.
-func ParseSequence(raw []byte) (entries []SequenceEntry, flow bool, err error) {
-	var root yaml.Node
-	if err := yaml.Unmarshal(raw, &root); err != nil {
+// ParseSequence reads a top-level string list in block or flow form under
+// rule. block entries occupy one line each. a blank or comment-only document
+// is empty.
+func ParseSequence(raw []byte, rule Rule) (entries []SequenceEntry, flow bool, err error) {
+	root, err := unmarshal(raw, rule)
+	if err != nil {
 		return nil, false, err
 	}
 	if len(root.Content) == 0 {

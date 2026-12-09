@@ -130,6 +130,8 @@ func runV2Capture(root, editor, title string) error {
 		fmt.Printf("title reduces to an empty slug; pick a directory name and move it by hand: %s\n", fin.TempPath)
 	case v2.Collision:
 		fmt.Printf("%s already exists; draft kept at %s\n", fin.DestPath, fin.TempPath)
+	case v2.Refused:
+		fmt.Printf("draft kept at %s: %s\n", fin.TempPath, fin.Reason)
 	}
 	return nil
 }

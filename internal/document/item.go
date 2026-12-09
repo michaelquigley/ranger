@@ -102,7 +102,7 @@ func ParseItem(raw []byte) *ItemDoc {
 	d.bodyStart = fenceClose + 1
 
 	yamlText := strings.Join(d.lines[1:fenceClose], "\n")
-	entries, err := parseMapping(yamlText)
+	entries, err := parseMapping(yamlText, ResolveAliases)
 	if err != nil {
 		d.flaw(fmt.Sprintf("frontmatter does not parse: %v", err))
 		return d

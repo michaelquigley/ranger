@@ -73,11 +73,57 @@ type Item struct {
 	Checklist   Checklist
 	BodyTargets []string
 	Diagnostics []string
+	// Document is set when the frontmatter cannot be read as a mapping at
+	// all; FieldErrors names each editor field present but unreadable.
+	Document    *DocumentError
+	FieldErrors []FieldError
 
 	HasDesign bool
 	Plan      *Plan
 	PlanError string
 	Stages    map[string]Stage
+}
+
+// DocumentReason sorts a frontmatter that cannot be read as a mapping.
+type DocumentReason string
+
+const (
+	// Fence is a missing opening fence or one never closed.
+	Fence DocumentReason = "fence"
+	// Syntax is YAML that does not parse.
+	Syntax DocumentReason = "syntax"
+	// NotMapping is YAML whose root is not a mapping.
+	NotMapping DocumentReason = "not_mapping"
+	// Alias is YAML refused for an anchor or alias.
+	Alias DocumentReason = "alias"
+)
+
+type DocumentError struct {
+	Reason  DocumentReason
+	Message string
+}
+
+// FieldError is one present but unreadable field. Source is display
+// context: the field's lines as written, or the key's one line when that
+// line does not begin with the plain key (a flow mapping or a quoted key).
+type FieldError struct {
+	Field   string
+	Source  string
+	Message string
+}
+
+// Suggestion is one of a project's suggestion lists. an undeclared list
+// differs from a declared empty one.
+type Suggestion struct {
+	Declared bool
+	Values   []string
+}
+
+// Vocabulary is a project's suggested values for the item editor.
+type Vocabulary struct {
+	Tags       Suggestion
+	Subsystems Suggestion
+	Milestones Suggestion
 }
 
 func (i Item) Lane() State {

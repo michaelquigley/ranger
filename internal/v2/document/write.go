@@ -21,7 +21,7 @@ func SetState(raw []byte, state model.State, today string) (out []byte, changed 
 	if err != nil {
 		return nil, false, err
 	}
-	fields, err := shared.ParseFields(front, []string{"state", "since"})
+	fields, err := shared.ParseFields(front, []string{"state", "since"}, shared.DirectValues)
 	if err != nil {
 		return nil, false, fmt.Errorf("frontmatter does not parse: %w", err)
 	}
@@ -34,6 +34,16 @@ func SetState(raw []byte, state model.State, today string) (out []byte, changed 
 	}
 	if current, ok := stateField.Value.(string); ok && current == string(state) {
 		return raw, false, nil
+	}
+	// a key on its own line inside a `{ ... }` root still sits between
+	// commas and braces that a line patch would drop, so the root's style
+	// is judged, not each key's line.
+	flow, err := shared.FlowMapping(front, shared.DirectValues)
+	if err != nil {
+		return nil, false, fmt.Errorf("frontmatter does not parse: %w", err)
+	}
+	if flow {
+		return nil, false, fmt.Errorf("frontmatter is a flow mapping ({ ... }); edit the file by hand")
 	}
 	sinceField, err := patchable(front, fields, "since")
 	if err != nil {

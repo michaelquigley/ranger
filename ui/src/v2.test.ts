@@ -44,6 +44,8 @@ function item(over: Partial<V2Item> = {}): V2Item {
     hasDesign: false,
     stages: {},
     files: [],
+    fieldDiagnostics: [],
+    suggestions: {},
     ...over,
   };
 }

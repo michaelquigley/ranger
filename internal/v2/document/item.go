@@ -1,6 +1,7 @@
 package document
 
 import (
+	"errors"
 	"fmt"
 
 	shared "github.com/michaelquigley/ranger/internal/document"
@@ -10,6 +11,23 @@ import (
 var itemFields = []string{
 	"title", "state", "created", "since", "kind", "tags", "subsystems", "source",
 	"milestone", "log", "includes", "requires", "blocked_on", "needs",
+}
+
+// editorFields are the optional fields the structured editor offers; each
+// present but unreadable one is reported with its source for raw repair.
+var editorFields = []string{"kind", "tags", "subsystems", "milestone"}
+
+// documentReason sorts a frontmatter mapping that could not be read.
+func documentReason(err error) model.DocumentReason {
+	var refused *shared.AliasError
+	switch {
+	case errors.As(err, &refused):
+		return model.Alias
+	case errors.Is(err, shared.ErrNotMapping):
+		return model.NotMapping
+	default:
+		return model.Syntax
+	}
 }
 
 type itemSchema struct {
@@ -37,12 +55,18 @@ func ParseItem(raw []byte, slug string) (model.Item, string) {
 	item := model.Item{Checklist: checklist, BodyTargets: targets}
 	if err != nil {
 		item.Diagnostics = []string{err.Error()}
+		item.Document = &model.DocumentError{Reason: model.Fence, Message: err.Error()}
 		return item, body
 	}
 
 	var schema itemSchema
-	readable, diagnostics := bindFields(front, &schema, itemFields, []string{"title", "state", "created"})
-	item.Diagnostics = diagnostics
+	b := bindFields(front, &schema, itemFields, []string{"title", "state", "created"})
+	item.Diagnostics = b.diagnostics
+	if b.err != nil {
+		item.Document = &model.DocumentError{Reason: documentReason(b.err), Message: b.diagnostics[0]}
+		return item, body
+	}
+	readable := b.readable
 	item.Title, item.TitleOK = schema.Title, readable["title"]
 	item.Tags, item.Subsystems = schema.Tags, schema.Subsystems
 	item.Source, item.Milestone = schema.Source, schema.Milestone
@@ -57,9 +81,16 @@ func ParseItem(raw []byte, slug string) (model.Item, string) {
 	if readable["kind"] {
 		kind, ok := model.ParseKind(schema.Kind)
 		if !ok {
-			item.Diagnostics = append(item.Diagnostics, fmt.Sprintf("invalid kind: %q", schema.Kind))
+			diagnostic := fmt.Sprintf("invalid kind: %q", schema.Kind)
+			item.Diagnostics = append(item.Diagnostics, diagnostic)
+			b.problems["kind"] = diagnostic
 		}
 		item.Kind = kind
+	}
+	for _, field := range editorFields {
+		if problem, ok := b.problems[field]; ok {
+			item.FieldErrors = append(item.FieldErrors, model.FieldError{Field: field, Source: b.sources[field], Message: problem})
+		}
 	}
 	if readable["created"] {
 		item.Created = itemDate(&item, "created", schema.Created)

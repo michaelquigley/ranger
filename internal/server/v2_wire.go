@@ -124,3 +124,20 @@ func optText(text string) api.OptString {
 	}
 	return api.NewOptString(text)
 }
+
+// wireV2Suggestions keeps an undeclared list absent and a declared empty
+// one present, which the encoder tells apart by nil.
+func wireV2Suggestions(vocabulary model.Vocabulary, err error) api.V2Suggestions {
+	if err != nil {
+		return api.V2Suggestions{Error: api.NewOptString(err.Error())}
+	}
+	list := func(suggestion model.Suggestion) []string {
+		if !suggestion.Declared {
+			return nil
+		}
+		return append([]string{}, suggestion.Values...)
+	}
+	return api.V2Suggestions{
+		Tags: list(vocabulary.Tags), Subsystems: list(vocabulary.Subsystems), Milestones: list(vocabulary.Milestones),
+	}
+}

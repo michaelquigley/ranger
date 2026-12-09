@@ -207,6 +207,11 @@ func SaveContent(root, slug string, content []byte, expectedHash string) error {
 	if _, err := snap.verifyItem(root, slug, expectedHash); err != nil {
 		return err
 	}
+	// only the anchor rule is checked: a clean replacement repairs a refused
+	// file, and other malformed content lands as it always has.
+	if err := document.CheckDirect(content); err != nil {
+		return &Refusal{Msg: fmt.Sprintf("%s: %v", indexPath(root, slug), err)}
+	}
 	return shared.CompareAndWrite(indexPath(root, slug), expectedHash, content)
 }
 
@@ -269,6 +274,9 @@ const (
 	// Collision means the directory already exists; the draft is kept and
 	// both paths are reported.
 	Collision
+	// Refused means the draft's frontmatter uses a YAML anchor or alias;
+	// the draft is kept and Reason says why.
+	Refused
 )
 
 // Finalization reports how a capture ended. TempPath is always set, and the
@@ -278,6 +286,7 @@ type Finalization struct {
 	Slug     string
 	TempPath string
 	DestPath string
+	Reason   string
 }
 
 // CreateDraft writes a capture draft with v1's skeleton into .ranger/,
@@ -318,6 +327,9 @@ func FinalizeDraft(root, tempPath string) (*Finalization, error) {
 		return nil, fmt.Errorf("capture draft: %w", err)
 	}
 	item, _ := document.ParseItem(raw, "")
+	if item.Document != nil && item.Document.Reason == model.Alias {
+		return &Finalization{Outcome: Refused, TempPath: tempPath, Reason: item.Document.Message}, nil
+	}
 	if !item.TitleOK || item.Title == "" {
 		return &Finalization{Outcome: EmptyTitle, TempPath: tempPath}, nil
 	}

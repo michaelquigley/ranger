@@ -13,6 +13,8 @@ version: 2
 
 A `.ranger/` directory at that location requires a readable version marker with value `2`. With that marker in place, `docs/future/roadmap/` is treated like any other item directory. Without `docs/future/.ranger/`, the project uses v1.
 
+Write every YAML value directly. Ranger refuses YAML anchors (`&name`) and aliases (`*name`) anywhere in the YAML it reads, including an unused anchor or one under a field ranger does not claim. The rule covers item, plan and stage frontmatter, and `version.yaml`, `roadmap.yaml`, `queue.yaml` and `metadata.yaml` under `.ranger/`. Markdown prose, comments and quoted strings can hold the same characters as ordinary text. Each of these files holds one YAML document. Ranger accepts empty trailing documents and refuses a later document containing data. `...` ends the current document, a trailing `--- # note` can start an empty one, and a leading `---` is fine. `metadata.yaml` forbids a `---` document-start marker. In a block-style view list, omit document markers after the final slug. A refusal names the file and the anchor or alias, and asks for the value to be written directly. A refused version marker fails the project, a refused view fails that view, and a refused plan or stage is reported like any unreadable one. A refused item stays available by its directory name, and a raw edit that replaces the anchor and its references with literal values repairs it. V1 still resolves aliases.
+
 Ranger follows no symlink in a v2 project. A symlink at `docs/`, `docs/future/`, `.ranger/` or `version.yaml` is a project error that names the link. A symlinked view file fails its view. Ranger skips symlinked item directories and treats symlinked files and directories inside an item as missing.
 
 ## Items
@@ -53,6 +55,20 @@ Ranger reads inline Markdown links throughout `index.md`, including in supportin
 An absent, empty or comment-only file represents an empty list. Ranger reads bracketed lists as well. If a view fails to read, the other view and item details remain available.
 
 The roadmap lists its lanes in lifecycle order: Inbox, Horizon, Pending, Building, Evaluating. The queue lists them most active first, with the Inbox last: Building, Pending, Evaluating, Horizon, Inbox. Inbox appears in both views, sorted by `created` with undated items last. The other lanes show only members of that view. Horizon and Pending use the list order. Building and Evaluating put the items that need you first, then sort by `since`, newest first with undated items last. An item needs you when it or one of its stages has a `needs` line, or one of its stages is `built` without `accepted`. Dates tie by directory name. The first occurrence of each slug sets its position. Returning an item to Inbox leaves its lines in the view files so a later triage can reuse their positions.
+
+## Project suggestions
+
+A project can suggest tags, subsystems and milestones for the item editor in an optional, hand-edited `.ranger/metadata.yaml`. Write the keys together as one mapping. Each key is optional, and suggestions appear in file order.
+
+```yaml
+tags: [spike, documentation]
+subsystems: [cli, ui]
+milestones: [v0.1.x]
+```
+
+A key left out declares no list for that field. An empty list such as `tags: []` declares a list with nothing in it. Without the file, no list is declared. The file only suggests values. Items keep their own `tags`, `subsystems` and singular `milestone` fields, and an item can carry a value the project does not list.
+
+A YAML document-start marker (`---`) anywhere in the file, including the first line, makes the vocabulary unreadable. Ranger names the file and the marker, which you remove to repair it. A final document-end marker (`...`) may be followed only by blank lines and comments. A key after it lies outside the mapping, and ranger says so. Any problem with the file withholds all three lists and leaves items readable and editable.
 
 ## Designs, plans and stages
 

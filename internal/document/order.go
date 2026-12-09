@@ -53,7 +53,7 @@ func ParseOrder(raw []byte) (*OrderDoc, error) {
 		lane:  map[model.State]*laneInfo{},
 	}
 
-	entries, err := parseMapping(string(raw))
+	entries, err := parseMapping(string(raw), ResolveAliases)
 	if err != nil {
 		return nil, fmt.Errorf("order document does not parse: %w", err)
 	}

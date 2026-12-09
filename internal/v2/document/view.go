@@ -11,7 +11,7 @@ type View struct {
 }
 
 func ParseView(raw []byte) (View, error) {
-	entries, flow, err := shared.ParseSequence(raw)
+	entries, flow, err := shared.ParseSequence(raw, shared.DirectValues)
 	if err != nil {
 		return View{}, err
 	}
