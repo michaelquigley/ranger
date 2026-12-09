@@ -134,6 +134,49 @@ func (s *Server) SaveV2Content(_ context.Context, req *api.SaveV2ContentReq, par
 	return freshV2Project(project.Root(), params.Project)
 }
 
+func (s *Server) PatchV2Fields(_ context.Context, req *api.PatchV2FieldsReq, params api.PatchV2FieldsParams) (api.PatchV2FieldsRes, error) {
+	project, notFound, wrong, err := s.resolve(params.Project, v2.V2)
+	if err != nil {
+		return nil, err
+	}
+	if notFound != nil {
+		return (*api.PatchV2FieldsNotFound)(notFound), nil
+	}
+	if wrong != nil {
+		return &api.PatchV2FieldsBadRequest{Message: wrong.Message}, nil
+	}
+	err = v2.SaveFields(project.Root(), params.Slug, fieldEdits(req), req.ExpectedHash)
+	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
+		return conflict, nil
+	} else if refusal != "" {
+		return &api.PatchV2FieldsBadRequest{Message: refusal}, nil
+	} else if fault != nil {
+		return nil, fault
+	}
+	return freshV2Project(project.Root(), params.Project)
+}
+
+// fieldEdits maps the sparse request onto the patch: an omitted field stays
+// nil, and the decoder leaves an omitted list nil and a sent `[]` empty.
+func fieldEdits(req *api.PatchV2FieldsReq) document.FieldEdits {
+	optional := func(value api.OptString) *string {
+		if v, ok := value.Get(); ok {
+			return &v
+		}
+		return nil
+	}
+	list := func(values []string) *[]string {
+		if values == nil {
+			return nil
+		}
+		return &values
+	}
+	return document.FieldEdits{
+		Title: optional(req.Title), Kind: optional(req.Kind), Milestone: optional(req.Milestone),
+		Tags: list(req.Tags), Subsystems: list(req.Subsystems), Body: optional(req.Body),
+	}
+}
+
 func (s *Server) DeleteV2Item(_ context.Context, req *api.DeleteV2ItemReq, params api.DeleteV2ItemParams) (api.DeleteV2ItemRes, error) {
 	project, notFound, wrong, err := s.resolve(params.Project, v2.V2)
 	if err != nil {

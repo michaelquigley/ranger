@@ -1,0 +1,123 @@
+package workspace
+
+import (
+	"errors"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	shared "github.com/michaelquigley/ranger/internal/document"
+	"github.com/michaelquigley/ranger/internal/v2/document"
+)
+
+func ptr[T any](v T) *T { return &v }
+
+// a hand-authored item with a design, a plan, a stage, a sidecar and lines
+// in both views: a milestone-only save changes one line of index.md and
+// nothing else in the tree.
+const handItem = `---
+title: agent MCP score creation from a local file
+kind: story
+state: building   # since the audition
+since: 2026-11-16
+created: 2026-11-15
+tags:
+  - spike   # first look
+  # docs came later
+  - docs
+x-owner: michael
+source: ../baabhive/sessions/2026-11-15-velvet-brick-spine/README.md
+milestone: v0.1.x
+---
+
+Let an agent create or replace a complete score from a local file. See the [design](design.md).
+
+- [ ] audition the create call
+
+## why
+
+Undo and redo stay available for the audition.
+
+## background
+
+The [plan](plan.md) has the stages.
+`
+
+func TestMilestoneSaveChangesOneLineInTheTree(t *testing.T) {
+	root, _, _ := gestureFixture(t, "baab")
+	writeFixtureFile(t, filepath.Join(root, index(score)), handItem)
+	writeFixtureFile(t, filepath.Join(root, "docs/future", score, "sketch.png"), "\x89PNG")
+	snap, before := reload(t, root)
+
+	err := SaveFields(root, score, document.FieldEdits{Milestone: ptr("v0.2.x")}, snap.Items[score].Hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertTree(t, root, before, map[string]string{
+		index(score): strings.Replace(handItem, "milestone: v0.1.x\n", "milestone: v0.2.x\n", 1),
+	})
+	after, _ := reload(t, root)
+	if item := after.Items[score]; item.Milestone != "v0.2.x" || len(item.Diagnostics) != 0 || len(after.Project.Items[score].Flags) != 0 {
+		t.Errorf("read back %+v, flags %+v", item.Item, after.Project.Items[score].Flags)
+	}
+}
+
+// a title edit keeps the directory name, and a value no suggestion list
+// holds saves as typed.
+func TestTitleAndUnlistedValuesSaveInPlace(t *testing.T) {
+	root, _, _ := gestureFixture(t, "baab")
+	writeFixtureFile(t, filepath.Join(root, metadataRel), "subsystems: [cli, ui]\nmilestones: [v0.1.x]\n")
+	snap, before := reload(t, root)
+	raw := before[index(score)]
+	err := SaveFields(root, score, document.FieldEdits{
+		Title: ptr("Scores from local files"), Subsystems: ptr([]string{"cli", "daemon"}), Milestone: ptr("v9"),
+	}, snap.Items[score].Hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Replace(raw, "title: agent MCP score creation from a local file", "title: Scores from local files", 1)
+	want = strings.Replace(want, "source: ../baabhive/sessions/2026-11-15-velvet-brick-spine/README.md\n",
+		"source: ../baabhive/sessions/2026-11-15-velvet-brick-spine/README.md\nsubsystems:\n  - cli\n  - daemon\nmilestone: v9\n", 1)
+	assertTree(t, root, before, map[string]string{index(score): want})
+}
+
+func TestFieldSaveGuardsWriteNothing(t *testing.T) {
+	root, _, _ := gestureFixture(t, "screeningroom")
+	writeFixtureFile(t, filepath.Join(root, index("flow")), "---\n{\n  title: A,\n  state: inbox,\n  milestone: v1,\n  created: 2026-12-02\n}\n---\nbody\n")
+	writeFixtureFile(t, filepath.Join(root, index("unfenced")), "---\ntitle: A\nbody with no closing fence\n")
+	writeFixtureFile(t, filepath.Join(root, index("invalid")), "---\ntitle: [unterminated\n---\nbody\n")
+	writeFixtureFile(t, filepath.Join(root, index("sequence")), "---\n- a\n- b\n---\nbody\n")
+	writeFixtureFile(t, filepath.Join(root, index("task")), "---\ntitle: A\nstate: inbox\ncreated: 2026-12-02\nkind: task\n---\nbody\n")
+	snap, before := reload(t, root)
+	hash := func(slug string) string { return snap.Items[slug].Hash }
+	body := document.FieldEdits{Body: ptr("new body\n")}
+
+	var conflict *shared.ConflictError
+	if err := SaveFields(root, fullscreen, document.FieldEdits{Milestone: ptr("v2")}, "stale"); !errors.As(err, &conflict) {
+		t.Errorf("stale hash = %v, want a conflict", err)
+	}
+	for name, save := range map[string]func() error{
+		"flow mapping key": func() error {
+			return SaveFields(root, "flow", document.FieldEdits{Milestone: ptr("v2"), Body: ptr("new\n")}, hash("flow"))
+		},
+		"broken fence, body only":  func() error { return SaveFields(root, "unfenced", body, hash("unfenced")) },
+		"invalid yaml, body only":  func() error { return SaveFields(root, "invalid", body, hash("invalid")) },
+		"sequence root, body only": func() error { return SaveFields(root, "sequence", body, hash("sequence")) },
+		"clearing a malformed kind": func() error {
+			return SaveFields(root, "task", document.FieldEdits{Title: ptr("B"), Kind: ptr("")}, hash("task"))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var refusal *Refusal
+			err := save()
+			if !errors.As(err, &refusal) || !strings.Contains(err.Error(), "edit the raw Markdown") || !strings.Contains(err.Error(), "index.md") {
+				t.Fatalf("err = %v, want a refusal pointing to raw editing", err)
+			}
+			assertTree(t, root, before, nil)
+		})
+	}
+	if err := SaveFields(root, fullscreen, document.FieldEdits{Kind: ptr("story"), Subsystems: ptr([]string{})}, hash(fullscreen)); err != nil {
+		t.Errorf("no-op = %v", err)
+	}
+	assertTree(t, root, before, nil)
+}

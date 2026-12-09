@@ -83,6 +83,18 @@ type Invoker interface {
 	//
 	// GET /projects/{project}/v2/project
 	GetV2Project(ctx context.Context, params GetV2ProjectParams) (GetV2ProjectRes, error)
+	// PatchV2Fields invokes patchV2Fields operation.
+	//
+	// A sparse save. an omitted field is untouched. an empty kind or milestone, or an empty tags or
+	// subsystems list, removes that key. a supplied body, the empty string included, replaces the text
+	// after the closing fence. only the changed keys and the body are patched, and every other byte is
+	// kept. a save the line patch cannot express is a 400 naming why, with the file untouched:
+	// frontmatter that cannot be read as a mapping, a field the item read reports as unreadable, a
+	// changed key in a flow mapping ({ ... }), or a patch that would read back differently. each points
+	// to raw editing.
+	//
+	// PATCH /projects/{project}/v2/items/{slug}/fields
+	PatchV2Fields(ctx context.Context, request *PatchV2FieldsReq, params PatchV2FieldsParams) (PatchV2FieldsRes, error)
 	// PlaceV2Item invokes placeV2Item operation.
 	//
 	// Put an item's line in a view at an anchor, moving a line the view already holds.
@@ -1090,6 +1102,127 @@ func (c *Client) sendGetV2Project(ctx context.Context, params GetV2ProjectParams
 
 	stage = "DecodeResponse"
 	result, err := decodeGetV2ProjectResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// PatchV2Fields invokes patchV2Fields operation.
+//
+// A sparse save. an omitted field is untouched. an empty kind or milestone, or an empty tags or
+// subsystems list, removes that key. a supplied body, the empty string included, replaces the text
+// after the closing fence. only the changed keys and the body are patched, and every other byte is
+// kept. a save the line patch cannot express is a 400 naming why, with the file untouched:
+// frontmatter that cannot be read as a mapping, a field the item read reports as unreadable, a
+// changed key in a flow mapping ({ ... }), or a patch that would read back differently. each points
+// to raw editing.
+//
+// PATCH /projects/{project}/v2/items/{slug}/fields
+func (c *Client) PatchV2Fields(ctx context.Context, request *PatchV2FieldsReq, params PatchV2FieldsParams) (PatchV2FieldsRes, error) {
+	res, err := c.sendPatchV2Fields(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendPatchV2Fields(ctx context.Context, request *PatchV2FieldsReq, params PatchV2FieldsParams) (res PatchV2FieldsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("patchV2Fields"),
+		semconv.HTTPRequestMethodKey.String("PATCH"),
+		semconv.URLTemplateKey.String("/projects/{project}/v2/items/{slug}/fields"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, PatchV2FieldsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.Project))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/v2/items/"
+	{
+		// Encode "slug" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "slug",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.Slug))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	pathParts[4] = "/fields"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PATCH", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodePatchV2FieldsRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodePatchV2FieldsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

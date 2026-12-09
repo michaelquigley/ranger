@@ -66,6 +66,20 @@ func encodeDeleteV2ItemRequest(
 	return nil
 }
 
+func encodePatchV2FieldsRequest(
+	req *PatchV2FieldsReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodePlaceV2ItemRequest(
 	req *PlaceV2ItemReq,
 	r *http.Request,

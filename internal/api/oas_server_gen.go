@@ -64,6 +64,18 @@ type Handler interface {
 	//
 	// GET /projects/{project}/v2/project
 	GetV2Project(ctx context.Context, params GetV2ProjectParams) (GetV2ProjectRes, error)
+	// PatchV2Fields implements patchV2Fields operation.
+	//
+	// A sparse save. an omitted field is untouched. an empty kind or milestone, or an empty tags or
+	// subsystems list, removes that key. a supplied body, the empty string included, replaces the text
+	// after the closing fence. only the changed keys and the body are patched, and every other byte is
+	// kept. a save the line patch cannot express is a 400 naming why, with the file untouched:
+	// frontmatter that cannot be read as a mapping, a field the item read reports as unreadable, a
+	// changed key in a flow mapping ({ ... }), or a patch that would read back differently. each points
+	// to raw editing.
+	//
+	// PATCH /projects/{project}/v2/items/{slug}/fields
+	PatchV2Fields(ctx context.Context, req *PatchV2FieldsReq, params PatchV2FieldsParams) (PatchV2FieldsRes, error)
 	// PlaceV2Item implements placeV2Item operation.
 	//
 	// Put an item's line in a view at an anchor, moving a line the view already holds.

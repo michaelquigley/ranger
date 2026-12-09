@@ -337,6 +337,7 @@ func (*Conflict) captureV2ItemRes()  {}
 func (*Conflict) createItemRes()     {}
 func (*Conflict) deleteItemRes()     {}
 func (*Conflict) deleteV2ItemRes()   {}
+func (*Conflict) patchV2FieldsRes()  {}
 func (*Conflict) placeV2ItemRes()    {}
 func (*Conflict) removeV2ItemRes()   {}
 func (*Conflict) renameToSlugRes()   {}
@@ -1450,6 +1451,96 @@ func (o OptV2Verdict) Or(d V2Verdict) V2Verdict {
 		return v
 	}
 	return d
+}
+
+type PatchV2FieldsBadRequest ErrorResponse
+
+func (*PatchV2FieldsBadRequest) patchV2FieldsRes() {}
+
+type PatchV2FieldsNotFound ErrorResponse
+
+func (*PatchV2FieldsNotFound) patchV2FieldsRes() {}
+
+type PatchV2FieldsReq struct {
+	ExpectedHash string `json:"expectedHash"`
+	// Must not be blank when supplied.
+	Title OptString `json:"title"`
+	// Epic, story, defect or punchlist; empty removes the key.
+	Kind       OptString `json:"kind"`
+	Tags       []string  `json:"tags"`
+	Subsystems []string  `json:"subsystems"`
+	Milestone  OptString `json:"milestone"`
+	Body       OptString `json:"body"`
+}
+
+// GetExpectedHash returns the value of ExpectedHash.
+func (s *PatchV2FieldsReq) GetExpectedHash() string {
+	return s.ExpectedHash
+}
+
+// GetTitle returns the value of Title.
+func (s *PatchV2FieldsReq) GetTitle() OptString {
+	return s.Title
+}
+
+// GetKind returns the value of Kind.
+func (s *PatchV2FieldsReq) GetKind() OptString {
+	return s.Kind
+}
+
+// GetTags returns the value of Tags.
+func (s *PatchV2FieldsReq) GetTags() []string {
+	return s.Tags
+}
+
+// GetSubsystems returns the value of Subsystems.
+func (s *PatchV2FieldsReq) GetSubsystems() []string {
+	return s.Subsystems
+}
+
+// GetMilestone returns the value of Milestone.
+func (s *PatchV2FieldsReq) GetMilestone() OptString {
+	return s.Milestone
+}
+
+// GetBody returns the value of Body.
+func (s *PatchV2FieldsReq) GetBody() OptString {
+	return s.Body
+}
+
+// SetExpectedHash sets the value of ExpectedHash.
+func (s *PatchV2FieldsReq) SetExpectedHash(val string) {
+	s.ExpectedHash = val
+}
+
+// SetTitle sets the value of Title.
+func (s *PatchV2FieldsReq) SetTitle(val OptString) {
+	s.Title = val
+}
+
+// SetKind sets the value of Kind.
+func (s *PatchV2FieldsReq) SetKind(val OptString) {
+	s.Kind = val
+}
+
+// SetTags sets the value of Tags.
+func (s *PatchV2FieldsReq) SetTags(val []string) {
+	s.Tags = val
+}
+
+// SetSubsystems sets the value of Subsystems.
+func (s *PatchV2FieldsReq) SetSubsystems(val []string) {
+	s.Subsystems = val
+}
+
+// SetMilestone sets the value of Milestone.
+func (s *PatchV2FieldsReq) SetMilestone(val OptString) {
+	s.Milestone = val
+}
+
+// SetBody sets the value of Body.
+func (s *PatchV2FieldsReq) SetBody(val OptString) {
+	s.Body = val
 }
 
 type PlaceV2ItemBadRequest ErrorResponse
@@ -3556,6 +3647,7 @@ func (s *V2Project) SetFlags(val []V2Flag) {
 
 func (*V2Project) deleteV2ItemRes()  {}
 func (*V2Project) getV2ProjectRes()  {}
+func (*V2Project) patchV2FieldsRes() {}
 func (*V2Project) placeV2ItemRes()   {}
 func (*V2Project) removeV2ItemRes()  {}
 func (*V2Project) saveV2ContentRes() {}

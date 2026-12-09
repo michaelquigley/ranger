@@ -27,7 +27,7 @@ func SetState(raw []byte, state model.State, today string) (out []byte, changed 
 	}
 	stateField, err := patchable(front, fields, "state")
 	if err != nil {
-		return nil, false, err
+		return nil, false, fmt.Errorf("%w; edit the file by hand", err)
 	}
 	if stateField == nil {
 		return nil, false, fmt.Errorf("no state: field to patch")
@@ -47,7 +47,7 @@ func SetState(raw []byte, state model.State, today string) (out []byte, changed 
 	}
 	sinceField, err := patchable(front, fields, "since")
 	if err != nil {
-		return nil, false, err
+		return nil, false, fmt.Errorf("%w; edit the file by hand", err)
 	}
 
 	// spans count lines of the frontmatter; the opening fence is the file's
@@ -93,7 +93,7 @@ func patchable(front []byte, fields []shared.Field, name string) (*shared.Field,
 	}
 	lines := strings.Split(string(front), "\n")
 	if found.Span.Start >= len(lines) || !strings.HasPrefix(strings.TrimLeft(lines[found.Span.Start], " \t"), name+":") {
-		return nil, fmt.Errorf("%s: is not on a line of its own; edit the file by hand", name)
+		return nil, fmt.Errorf("%s: is not on a line of its own", name)
 	}
 	return found, nil
 }

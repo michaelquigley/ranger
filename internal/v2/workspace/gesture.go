@@ -215,6 +215,30 @@ func SaveContent(root, slug string, content []byte, expectedHash string) error {
 	return shared.CompareAndWrite(indexPath(root, slug), expectedHash, content)
 }
 
+// SaveFields lands a structured save under index.md's hash: the changed
+// fields and a supplied body, patched into the guarded bytes and written
+// once, or not at all when nothing changes. a save the patch cannot express
+// is refused whole, naming why, with the file untouched. the view files are
+// not touched.
+func SaveFields(root, slug string, edits document.FieldEdits, expectedHash string) error {
+	snap, err := Load(root)
+	if err != nil {
+		return err
+	}
+	item, err := snap.verifyItem(root, slug, expectedHash)
+	if err != nil {
+		return err
+	}
+	out, changed, err := document.PatchFields(item.Raw, edits)
+	if err != nil {
+		return &Refusal{Msg: fmt.Sprintf("%s: %v", indexPath(root, slug), err)}
+	}
+	if !changed {
+		return nil
+	}
+	return shared.CompareAndWrite(indexPath(root, slug), expectedHash, out)
+}
+
 // Delete removes the item's directory, everything in it included, and its
 // lines in both view files. the guards are index.md's hash and both view
 // versions, and nothing more: other files in the directory are not hashed.

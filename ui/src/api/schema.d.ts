@@ -335,6 +335,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project}/v2/items/{slug}/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * patch the fields and body a structured save changed into index.md, under its hash
+         * @description a sparse save. an omitted field is untouched. an empty kind or milestone, or an empty tags or subsystems list, removes that key. a supplied body, the empty string included, replaces the text after the closing fence. only the changed keys and the body are patched, and every other byte is kept. a save the line patch cannot express is a 400 naming why, with the file untouched: frontmatter that cannot be read as a mapping, a field the item read reports as unreadable, a changed key in a flow mapping ({ ... }), or a patch that would read back differently. each points to raw editing.
+         */
+        patch: operations["patchV2Fields"];
+        trace?: never;
+    };
     "/projects/{project}/v2/items/{slug}/delete": {
         parameters: {
             query?: never;
@@ -1226,6 +1249,39 @@ export interface operations {
                 "application/json": {
                     content: string;
                     expectedHash: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["freshV2Project"];
+            400: components["responses"]["validationError"];
+            404: components["responses"]["notFound"];
+            409: components["responses"]["conflict"];
+            default: components["responses"]["serverError"];
+        };
+    };
+    patchV2Fields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedHash: string;
+                    /** @description must not be blank when supplied. */
+                    title?: string;
+                    /** @description epic, story, defect or punchlist; empty removes the key. */
+                    kind?: string;
+                    tags?: string[];
+                    subsystems?: string[];
+                    milestone?: string;
+                    body?: string;
                 };
             };
         };

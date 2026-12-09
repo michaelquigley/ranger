@@ -33,6 +33,10 @@ type GetV2ProjectRes interface {
 	getV2ProjectRes()
 }
 
+type PatchV2FieldsRes interface {
+	patchV2FieldsRes()
+}
+
 type PlaceV2ItemRes interface {
 	placeV2ItemRes()
 }

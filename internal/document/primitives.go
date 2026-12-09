@@ -33,6 +33,17 @@ type Field struct {
 // before binding; with DirectValues, any anchor or alias in the document is
 // an *AliasError, checked before the root's shape.
 func ParseFields(raw []byte, claimed []string, rule Rule) ([]Field, error) {
+	return parseFields(raw, func(name string) bool { return slices.Contains(claimed, name) }, rule)
+}
+
+// AllFields reads every top-level entry of a YAML mapping under rule, as
+// ParseFields reads claimed ones. an entry whose key is not a scalar has an
+// empty name.
+func AllFields(raw []byte, rule Rule) ([]Field, error) {
+	return parseFields(raw, func(string) bool { return true }, rule)
+}
+
+func parseFields(raw []byte, keep func(string) bool, rule Rule) ([]Field, error) {
 	entries, err := parseMapping(string(raw), rule)
 	if err != nil {
 		return nil, err
@@ -45,7 +56,7 @@ func ParseFields(raw []byte, claimed []string, rule Rule) ([]Field, error) {
 	spans := scanSpans(lines, entries, -1, documentEnd(lines, first))
 	var fields []Field
 	for i, entry := range entries {
-		if !slices.Contains(claimed, entry.name) {
+		if !keep(entry.name) {
 			continue
 		}
 		value, err := nodeToPlain(entry.val, 0)

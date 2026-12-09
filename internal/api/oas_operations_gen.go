@@ -15,6 +15,7 @@ const (
 	GetProjectsOperation    OperationName = "GetProjects"
 	GetV2ItemOperation      OperationName = "GetV2Item"
 	GetV2ProjectOperation   OperationName = "GetV2Project"
+	PatchV2FieldsOperation  OperationName = "PatchV2Fields"
 	PlaceV2ItemOperation    OperationName = "PlaceV2Item"
 	RemoveV2ItemOperation   OperationName = "RemoveV2Item"
 	RenameToSlugOperation   OperationName = "RenameToSlug"

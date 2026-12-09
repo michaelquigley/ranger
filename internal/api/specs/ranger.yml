@@ -546,6 +546,63 @@ paths:
         default:
           $ref: "#/components/responses/serverError"
 
+  /projects/{project}/v2/items/{slug}/fields:
+    parameters:
+      - $ref: "#/components/parameters/project"
+      - $ref: "#/components/parameters/slug"
+    patch:
+      operationId: patchV2Fields
+      summary: patch the fields and body a structured save changed into index.md, under its hash
+      description: >
+        a sparse save. an omitted field is untouched. an empty kind or
+        milestone, or an empty tags or subsystems list, removes that key. a
+        supplied body, the empty string included, replaces the text after
+        the closing fence. only the changed keys and the body are patched,
+        and every other byte is kept. a save the line patch cannot express is
+        a 400 naming why, with the file untouched: frontmatter that cannot be
+        read as a mapping, a field the item read reports as unreadable, a
+        changed key in a flow mapping ({ ... }), or a patch that would read
+        back differently. each points to raw editing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedHash]
+              properties:
+                expectedHash:
+                  type: string
+                title:
+                  type: string
+                  description: must not be blank when supplied.
+                kind:
+                  type: string
+                  description: epic, story, defect or punchlist; empty removes the key.
+                tags:
+                  type: array
+                  items:
+                    type: string
+                subsystems:
+                  type: array
+                  items:
+                    type: string
+                milestone:
+                  type: string
+                body:
+                  type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/freshV2Project"
+        "400":
+          $ref: "#/components/responses/validationError"
+        "404":
+          $ref: "#/components/responses/notFound"
+        "409":
+          $ref: "#/components/responses/conflict"
+        default:
+          $ref: "#/components/responses/serverError"
+
   /projects/{project}/v2/items/{slug}/delete:
     parameters:
       - $ref: "#/components/parameters/project"
