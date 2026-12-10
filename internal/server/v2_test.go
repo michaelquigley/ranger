@@ -71,14 +71,14 @@ func TestV2ReadsOverHTTP(t *testing.T) {
 		t.Fatalf("project = %+v", project)
 	}
 	// each view carries its own lane order: the roadmap's columns in
-	// lifecycle order, the queue's rows most active lane first, the Inbox last.
+	// lifecycle order, the queue's rows with Evaluating first and Inbox last.
 	for _, tt := range []struct {
 		view     api.V2View
 		want     []api.V2State
 		building int
 	}{
 		{project.Roadmap, []api.V2State{api.V2StateInbox, api.V2StateHorizon, api.V2StatePending, api.V2StateBuilding, api.V2StateEvaluating}, 3},
-		{project.Queue, []api.V2State{api.V2StateBuilding, api.V2StatePending, api.V2StateEvaluating, api.V2StateHorizon, api.V2StateInbox}, 0},
+		{project.Queue, []api.V2State{api.V2StateEvaluating, api.V2StateBuilding, api.V2StatePending, api.V2StateHorizon, api.V2StateInbox}, 1},
 	} {
 		var got []api.V2State
 		for _, lane := range tt.view.Lanes {

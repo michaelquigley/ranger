@@ -54,11 +54,9 @@ func TestViewOrder(t *testing.T) {
 			inbox, {"horizon-b", "horizon-a"}, {"pending-b", "pending-a"},
 			{"building-asks", "building-stage", "building-a", "building-z", "building-old", "building-undated"},
 			{"evaluating-built", "evaluating-new", "evaluating-old", "evaluating-done"}}},
-		// the queue is read top down, so it lists its lanes most active first,
-		// with the Inbox last.
-		{Queue, project.Queue, []State{Building, Pending, Evaluating, Horizon, Inbox}, [][]string{
-			{"building-asks", "building-a", "building-z"}, {"pending-a", "pending-b"},
-			{"evaluating-built", "evaluating-old"}, {"horizon-a", "horizon-b"}, inbox}},
+		{Queue, project.Queue, []State{Evaluating, Building, Pending, Horizon, Inbox}, [][]string{
+			{"evaluating-built", "evaluating-old"}, {"building-asks", "building-a", "building-z"},
+			{"pending-a", "pending-b"}, {"horizon-a", "horizon-b"}, inbox}},
 	} {
 		t.Run(string(tt.name), func(t *testing.T) {
 			if len(tt.lanes) != len(tt.states) {

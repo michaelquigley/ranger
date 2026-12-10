@@ -32,11 +32,10 @@ type Lane struct {
 
 // viewLaneOrder is each view's lane order. the roadmap is a board whose
 // lanes are columns in lifecycle order. the queue is a table read top
-// down, so it lists its lanes most active first, with the Inbox last:
-// untriaged capture waits below the work already taken up.
+// down, with work awaiting evaluation first and untriaged capture last.
 var viewLaneOrder = map[ViewName][]State{
 	Roadmap: {Inbox, Horizon, Pending, Building, Evaluating},
-	Queue:   {Building, Pending, Evaluating, Horizon, Inbox},
+	Queue:   {Evaluating, Building, Pending, Horizon, Inbox},
 }
 
 type FlagKind string

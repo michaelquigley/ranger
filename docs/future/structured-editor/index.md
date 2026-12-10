@@ -1,8 +1,9 @@
 ---
 title: structured editor
-state: building
-since: 2026-11-30
+state: evaluating
+since: 2026-12-10
 created: 2026-11-30
+kind: story
 ---
 
 rather than just showing raw yaml frontmatter in the capture interface and the item editor... it would be really helpful if we could offer a structured editor interface... dropdowns for `kind`, etc.
