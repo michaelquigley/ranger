@@ -83,3 +83,49 @@ export function CloseIcon({ onClick }: { onClick: () => void }) {
     />
   );
 }
+
+// the view glyphs, drawn here: three columns for the roadmap, and three
+// rows behind a narrow first column for the queue.
+const viewBlocks: Record<"roadmap" | "queue", [x: number, y: number, width: number, height: number][]> = {
+  roadmap: [
+    [2, 3, 5.6, 18],
+    [9.2, 3, 5.6, 18],
+    [16.4, 3, 5.6, 18],
+  ],
+  queue: [
+    [2, 3, 4.6, 5],
+    [8.2, 3, 13.8, 5],
+    [2, 9.5, 4.6, 5],
+    [8.2, 9.5, 13.8, 5],
+    [2, 16, 4.6, 5],
+    [8.2, 16, 13.8, 5],
+  ],
+};
+
+// ViewGlyph draws a view's blocks solid for membership and hollow for
+// absence. the hollow stroke is inset by half its width, so both states
+// cover the same area.
+export function ViewGlyph({ view, filled }: { view: "roadmap" | "queue"; filled: boolean }) {
+  const stroke = 1.5;
+  return (
+    <svg viewBox="0 0 24 24" width="1.15em" height="1.15em" aria-hidden="true">
+      {viewBlocks[view].map(([x, y, width, height]) =>
+        filled ? (
+          <rect key={`${x},${y}`} x={x} y={y} width={width} height={height} rx={1} fill="currentColor" />
+        ) : (
+          <rect
+            key={`${x},${y}`}
+            x={x + stroke / 2}
+            y={y + stroke / 2}
+            width={width - stroke}
+            height={height - stroke}
+            rx={0.5}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={stroke}
+          />
+        ),
+      )}
+    </svg>
+  );
+}

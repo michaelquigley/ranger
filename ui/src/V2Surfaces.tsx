@@ -1,6 +1,7 @@
 import { DndContext, DragOverlay, MeasuringStrategy, closestCorners } from "@dnd-kit/core";
 import { SortableContext } from "@dnd-kit/sortable";
 import type { V2ItemSummary, V2Lane, V2Project, V2View } from "./api";
+import { ViewGlyph } from "./icons";
 import { labelColor, sortedTags } from "./labels";
 import { followLink } from "./nav";
 import { itemPath } from "./route";
@@ -104,31 +105,30 @@ function CardFace({ slug, item }: { slug: string; item: V2ItemSummary }) {
   );
 }
 
-// ViewToggles is the view control: one chip per view, "roadmap ×" for a
-// view that lists the item, which takes its line out, and "+ queue" for
-// one that does not, which adds a line at the end. an Inbox item shows in
-// both views whatever the files say, and an unreadable view has no
-// version to guard a write with, so neither gets a chip.
-export function ViewToggles({
-  slug,
-  item,
-  data,
-  actions,
-}: {
-  slug: string;
-  item: V2ItemSummary;
-  data: V2Project;
-  actions: V2Actions;
-}) {
+type ToggleProps = { slug: string; item: V2ItemSummary; data: V2Project; actions: V2Actions };
+
+// viewMemberships is what the view control shows: each view, in its fixed
+// order, with whether it lists the item. an Inbox item shows in both views
+// whatever the files say, and an unreadable view has no version to guard a
+// write with, so both read undefined and get no control.
+function viewMemberships({ slug, item, data }: ToggleProps): { view: ViewName; member: boolean | undefined }[] {
   const views: ViewName[] = ["roadmap", "queue"];
-  const chips = views
-    .map((view) => ({ view, member: inView(data[view], slug, item.state) }))
-    .filter((c): c is { view: ViewName; member: boolean } => c.member !== undefined);
+  return views.map((view) => ({ view, member: inView(data[view], slug, item.state) }));
+}
+
+// toggleView takes the item's line out of a view that lists it, and adds
+// one at the end of a view that does not.
+async function toggleView({ slug, data, actions }: ToggleProps, view: ViewName, member: boolean) {
+  const version = data[view].version ?? "";
+  actions.apply(member ? await actions.api.remove(view, slug, version) : await actions.api.place(view, slug, {}, version));
+}
+
+// ViewToggles is the view control in words, on a card and the item page:
+// one chip per view, "roadmap ×" for a view that lists the item and
+// "+ queue" for one that does not.
+export function ViewToggles(props: ToggleProps) {
+  const chips = viewMemberships(props).filter((c): c is { view: ViewName; member: boolean } => c.member !== undefined);
   if (chips.length === 0) return null;
-  const toggle = async (view: ViewName, member: boolean) => {
-    const version = data[view].version ?? "";
-    actions.apply(member ? await actions.api.remove(view, slug, version) : await actions.api.place(view, slug, {}, version));
-  };
   return (
     <div className="view-toggles">
       {chips.map(({ view, member }) => (
@@ -141,10 +141,38 @@ export function ViewToggles({
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            void toggle(view, member);
+            void toggleView(props, view, member);
           }}
         >
           {member ? `${view} ×` : `+ ${view}`}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// QueueToggles is the view control in a queue row: one glyph per view,
+// filled when the view lists the item. each view keeps its slot when it
+// has no control, so a lone glyph stays in its own place.
+function QueueToggles(props: ToggleProps) {
+  return (
+    <div className="queue-toggles">
+      {viewMemberships(props).map(({ view, member }) => (
+        <span key={view} className="queue-toggle-slot">
+          {member !== undefined && (
+            <button
+              type="button"
+              className="queue-toggle"
+              title={member ? `Remove from ${view}` : `Add to ${view}`}
+              aria-label={view === "roadmap" ? "Roadmap" : "Queue"}
+              aria-pressed={member}
+              // the row drags from a pointer down anywhere in it but here.
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => void toggleView(props, view, member)}
+            >
+              <ViewGlyph view={view} filled={member} />
+            </button>
+          )}
         </span>
       ))}
     </div>
@@ -271,6 +299,7 @@ export function QueueView({ data, actions }: { data: V2Project; actions: V2Actio
                   <th>verdict</th>
                   <th>requires / blocked on</th>
                   <th>needs you</th>
+                  <th>views</th>
                 </tr>
               </thead>
               {lanes.map((lane) => (
@@ -296,7 +325,7 @@ function QueueLane({ lane, data, actions }: { lane: V2Lane; data: V2Project; act
   return (
     <tbody ref={ref}>
       <tr className="table-lane">
-        <th colSpan={6}>
+        <th colSpan={7}>
           {lane.state} <span className="count">{lane.items.length}</span>
         </th>
       </tr>
@@ -326,7 +355,6 @@ function QueueRow({ slug, data, actions }: { slug: string; data: V2Project; acti
       <td>
         <ItemLink project={data.project} slug={slug} data={data} />
         <Marks item={marks} />
-        <ViewToggles slug={slug} item={item} data={data} actions={actions} />
       </td>
       <td>
         {item.kind && (
@@ -348,6 +376,9 @@ function QueueRow({ slug, data, actions }: { slug: string; data: V2Project; acti
             {needText(n)}
           </div>
         ))}
+      </td>
+      <td className="queue-views">
+        <QueueToggles slug={slug} item={item} data={data} actions={actions} />
       </td>
     </tr>
   );

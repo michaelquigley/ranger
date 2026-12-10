@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+CHANGE: a v2 queue row shows its view control as two small glyph buttons in a narrow final column headed views, columns for the roadmap and a list for the queue. A filled glyph means the view lists the item and an outlined one means it does not. Clicking a glyph, or pressing Enter or Space on it, adds or removes that membership. An Inbox row's cell there is empty. The row under the pointer or holding keyboard focus is tinted across its full width, so a title can be followed to its glyphs. Roadmap cards and the item page keep their text controls.
+
 CHANGE: saving or deleting a v2 item returns to the view that opened it. An item opened from Needs you returns there even after following a link to another item.
 
 CHANGE: the v2 queue opens with Evaluating, followed by Building, Pending, Horizon and Inbox. The queue page and `ranger queue` both put work ready for evaluation first.

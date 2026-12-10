@@ -8,8 +8,6 @@ kind: story
 
 rather than just showing raw yaml frontmatter in the capture interface and the item editor... it would be really helpful if we could offer a structured editor interface... dropdowns for `kind`, etc.
 
-see [improved-capture (metadata)](../improved-capture-metadata/index.md)
-
 ## Editing an item
 
 The pencil on the item page opens the structured editor. From there, “Edit raw Markdown” opens the full `index.md`, including its frontmatter and body.
