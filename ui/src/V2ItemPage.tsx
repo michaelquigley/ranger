@@ -9,7 +9,7 @@ import { bodyOf } from "./ItemModal";
 import { labelColor, sortedTags, subsystemColor } from "./labels";
 import { freshest } from "./live";
 import { makeFutureUrl, stageAnchor } from "./markdown";
-import { followLink, navigate } from "./nav";
+import { followLink, itemReturnSurface, navigate } from "./nav";
 import { itemPath, routePath } from "./route";
 import {
   deleteWarning,
@@ -79,8 +79,12 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
     }
   }, [api, slug]);
 
+  // A write can finish after the operator has left for another item.
+  const active = useRef(false);
   useEffect(() => {
+    active.current = true;
     void load();
+    return () => { active.current = false; };
   }, [load]);
   const tick = useCallback(() => {
     if (!held.current) void load();
@@ -115,6 +119,13 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
     void load();
   };
 
+  const finishSave = () => {
+    if (!active.current) return;
+    const surface = itemReturnSurface();
+    if (surface) navigate(routePath({ project, surface }));
+    else closeEditor();
+  };
+
   // the pencil opens the form on the loaded detail, or raw mode on the same
   // response when its frontmatter cannot be read as a mapping.
   const openEditor = () => {
@@ -125,7 +136,9 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
   const doDelete = async () => {
     setConfirmingDelete(false);
     const outcome = await api.deleteItem(slug, item.hash, data.roadmap.version ?? "", data.queue.version ?? "");
-    if (actions.apply(outcome)) navigate(routePath({ project, surface: "roadmap" }));
+    if (actions.apply(outcome) && active.current) {
+      navigate(routePath({ project, surface: itemReturnSurface() ?? "roadmap" }));
+    }
   };
 
   return (
@@ -161,7 +174,7 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
             item={mode.item}
             base={mode.base}
             actions={actions}
-            onSaved={closeEditor}
+            onSaved={finishSave}
             onCancel={() => setMode({ kind: "view" })}
             onOpenRaw={(raw) => setMode({ kind: "raw", raw })}
             onClosedWithError={(message) => {
@@ -170,7 +183,7 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
             }}
           />
         ) : mode.kind === "raw" ? (
-          <RawEditor slug={slug} raw={mode.raw} actions={actions} onDone={closeEditor} />
+          <RawEditor slug={slug} raw={mode.raw} actions={actions} onSaved={finishSave} onCancel={closeEditor} />
         ) : (
           <>
             {summary.needs.length > 0 && (
@@ -443,7 +456,7 @@ function TargetsField({ label, targets, data }: { label: string; targets: string
 // an in-app link navigates in place; anything else is an ordinary anchor.
 const anchors: Components = {
   a: ({ node: _, href, children, ...rest }) =>
-    href?.startsWith("/p/") ? (
+    href?.startsWith("/p/") || href?.startsWith("#") ? (
       <a href={href} onClick={followLink} {...rest}>
         {children}
       </a>

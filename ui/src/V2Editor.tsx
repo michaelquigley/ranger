@@ -364,18 +364,19 @@ function Malformed({ diagnostic, onRaw, busy }: { diagnostic: V2FieldDiagnostic;
 }
 
 // RawEditor is "edit raw markdown": the whole index.md, saved verbatim under
-// the hash it opened with. a refusal keeps the draft open; a save or a
-// cancel returns to the item page.
+// the hash it opened with. a refusal keeps the draft open.
 export function RawEditor({
   slug,
   raw,
   actions,
-  onDone,
+  onSaved,
+  onCancel,
 }: {
   slug: string;
   raw: RawDraft;
   actions: V2Actions;
-  onDone: () => void;
+  onSaved: () => void;
+  onCancel: () => void;
 }) {
   const [text, setText] = useState(raw.text);
   const [message, setMessage] = useState<string | null>(null);
@@ -391,7 +392,7 @@ export function RawEditor({
           return;
         }
         actions.apply(outcome);
-        onDone();
+        onSaved();
       } catch (err) {
         setMessage(messageOf(err));
       }
@@ -416,7 +417,7 @@ export function RawEditor({
         <button disabled={busy} onClick={() => void save()}>
           {busy ? "saving…" : "save"}
         </button>
-        <button disabled={busy} onClick={onDone}>
+        <button disabled={busy} onClick={onCancel}>
           cancel
         </button>
       </div>
