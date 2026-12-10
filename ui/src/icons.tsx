@@ -52,10 +52,12 @@ export function CaptureIcon({ onClick }: { onClick: () => void }) {
   return <Icon label="capture" onClick={onClick} d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />;
 }
 
-export function EditIcon({ onClick }: { onClick: () => void }) {
+// EditIcon is v1's raw edit by default; the v2 item page labels it as the
+// structured editor it opens.
+export function EditIcon({ onClick, label = "edit raw content" }: { onClick: () => void; label?: string }) {
   return (
     <Icon
-      label="edit raw content"
+      label={label}
       onClick={onClick}
       d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a.9959.9959 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"
     />

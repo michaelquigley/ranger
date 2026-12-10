@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import type { V2Item, V2Link, V2Project, V2Stage } from "./api";
 import { useLiveClock } from "./clock";
 import { DeleteIcon, EditIcon } from "./icons";
+import { baselineOf, type Baseline } from "./editor";
 import { bodyOf } from "./ItemModal";
 import { labelColor, sortedTags, subsystemColor } from "./labels";
 import { freshest } from "./live";
@@ -24,6 +25,7 @@ import {
   verdictText,
   type StageRow,
 } from "./v2";
+import { RawEditor, rawDraftOf, StructuredEditor, type RawDraft } from "./V2Editor";
 import { ItemLink, Marks, Target, ViewToggles } from "./V2Surfaces";
 import type { V2Actions } from "./V2Shell";
 
@@ -34,23 +36,36 @@ type Loaded = {
   texts: Record<string, string | null>;
 };
 
+// Mode is what sits below the title: the page, the structured form with
+// the detail response it opened from, or raw mode with its own text and
+// hash. an open draft owns its baseline; later reads never move it.
+type Mode = { kind: "view" } | { kind: "form"; item: V2Item; base: Baseline } | { kind: "raw"; raw: RawDraft };
+
 // ItemPage is one item: the prompt and its supporting sections, the
 // fields, links out and in, the design, the plan with each stage's facts
 // and text, the files, and the flags. it re-reads the detail and every
 // file's text on each tick of the clock, because a stage or plan can
-// change while index.md does not. its gestures are the view control, a
-// raw edit of index.md, and delete. an open raw edit or delete confirm
-// holds the re-read off, as v1's modal does, so the operator's own input
-// is never stomped; the hash guard owns any conflict at save.
+// change while index.md does not. its gestures are the view control, the
+// pencil's structured editor and its raw mode, and delete. an open editor
+// or delete confirm holds the re-read off, as v1's modal does, so the
+// operator's own input is never stomped; the hash guard owns any conflict
+// at save. while a draft is open a failed read shows beside it rather than
+// in place of it, and the shell is told so it does the same.
 export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: string; data: V2Project }) {
   const api = actions.api;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [content, setContent] = useState("");
+  const [mode, setMode] = useState<Mode>({ kind: "view" });
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const editing = mode.kind !== "view";
   const held = useRef(false);
   held.current = editing || confirmingDelete;
+
+  const holdDraft = actions.holdDraft;
+  useEffect(() => {
+    holdDraft(editing);
+    return () => holdDraft(false);
+  }, [editing, holdDraft]);
 
   const load = useCallback(async () => {
     try {
@@ -80,7 +95,7 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
     document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView();
   }, [ready]);
 
-  if (error) {
+  if (error && !editing) {
     return (
       <div className="board-error">
         <p>{error}</p>
@@ -94,11 +109,17 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
   const project = data.project;
   const isItem = (name: string) => itemOf(data.items, name) !== undefined;
 
-  const save = async () => {
-    if (actions.apply(await api.saveContent(slug, content, item.hash))) {
-      setEditing(false);
-      void load();
-    }
+  // closeEditor returns to the page and reads it fresh.
+  const closeEditor = () => {
+    setMode({ kind: "view" });
+    void load();
+  };
+
+  // the pencil opens the form on the loaded detail, or raw mode on the same
+  // response when its frontmatter cannot be read as a mapping.
+  const openEditor = () => {
+    if (item.document) setMode({ kind: "raw", raw: rawDraftOf(item) });
+    else setMode({ kind: "form", item, base: baselineOf(item) });
   };
 
   const doDelete = async () => {
@@ -116,12 +137,7 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
             {!editing && (
               <div className="head-actions">
                 <DeleteIcon onClick={() => setConfirmingDelete(true)} />
-                <EditIcon
-                  onClick={() => {
-                    setContent(item.content);
-                    setEditing(true);
-                  }}
-                />
+                <EditIcon label="edit" onClick={openEditor} />
               </div>
             )}
           </div>
@@ -138,19 +154,23 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
           </p>
         )}
 
-        {editing ? (
-          <>
-            <textarea
-              className="raw-editor page-editor"
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              spellCheck={false}
-            />
-            <div className="panel-row">
-              <button onClick={() => void save()}>save</button>
-              <button onClick={() => setEditing(false)}>cancel</button>
-            </div>
-          </>
+        {editing && error && <p className="local-notice">{error}</p>}
+        {mode.kind === "form" ? (
+          <StructuredEditor
+            slug={slug}
+            item={mode.item}
+            base={mode.base}
+            actions={actions}
+            onSaved={closeEditor}
+            onCancel={() => setMode({ kind: "view" })}
+            onOpenRaw={(raw) => setMode({ kind: "raw", raw })}
+            onClosedWithError={(message) => {
+              setMode({ kind: "view" });
+              setError(message);
+            }}
+          />
+        ) : mode.kind === "raw" ? (
+          <RawEditor slug={slug} raw={mode.raw} actions={actions} onDone={closeEditor} />
         ) : (
           <>
             {summary.needs.length > 0 && (

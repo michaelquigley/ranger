@@ -990,3 +990,107 @@ a.v2-card {
 .page-editor {
   min-height: 60vh;
 }
+
+/* the structured editor: a labeled grid like the fields block, the body
+   below it, and the raw switch at the end of the button row */
+.editor-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.editor-fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 1.4rem;
+  row-gap: 0.6rem;
+  align-items: baseline;
+  padding: 0.6rem 0.8rem;
+  background: var(--lane);
+  border: 1px solid var(--card-edge);
+  border-radius: 6px;
+}
+
+.editor-fields select {
+  justify-self: start;
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.editor-value {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.entry-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.entry-remove {
+  padding: 0 0.3rem;
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+
+.entry-input {
+  flex: 1;
+  min-width: 10rem;
+  font-size: 0.85rem;
+}
+
+.item-only {
+  color: var(--dim);
+  font-size: 0.68rem;
+  font-style: italic;
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.suggestion {
+  font-size: 0.72rem;
+  padding: 0.05rem 0.45rem;
+  color: var(--dim);
+}
+
+.field-malformed {
+  align-items: flex-start;
+}
+
+.field-source {
+  margin: 0;
+  font-family: "Source Code Pro Variable", monospace;
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+}
+
+.form-body {
+  min-height: 40vh;
+}
+
+.raw-switch {
+  margin-left: auto;
+}
+
+/* a refresh that failed while the page stays up: the last good read is
+   still showing, and this says why it is not fresh */
+.refresh-error {
+  margin: 0 1rem 0.5rem;
+  padding: 0.4rem 0.7rem;
+  background: #fbe4e4;
+  border: 1px solid #d99a9a;
+  border-radius: 4px;
+}

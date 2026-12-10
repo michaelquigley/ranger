@@ -1,5 +1,8 @@
 ---
 title: Put the editor on the item page
+status: built
+terminus: clean e7face5588de
+accepted: 2026-12-10
 ---
 
 # Stage 3

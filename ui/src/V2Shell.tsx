@@ -11,10 +11,17 @@ import { FlagsView, NeedsView, QueueView, RoadmapView } from "./V2Surfaces";
 import { ItemPage } from "./V2ItemPage";
 
 // V2Actions is what a surface needs to write: the project-bound API and
-// the one outcome path every gesture resolves through.
+// the shell's outcome path. drag, the view control and delete resolve
+// every outcome through apply. capture keeps a validation refusal or a
+// collision in its modal and passes the rest. the item page's two editors
+// pass it only a successful save; on a conflict or refusal the editor shows
+// the message inline and keeps the draft open. holdDraft is the item page
+// saying an editor is open, so a failed refresh shows beside it instead of
+// unmounting it.
 export type V2Actions = {
   api: V2Api;
   apply: (outcome: V2Outcome) => boolean;
+  holdDraft: (held: boolean) => void;
 };
 
 // V2Shell carries a v2 project's five surfaces and the operator's
@@ -24,21 +31,29 @@ export type V2Actions = {
 // quiet clock; an item page runs its own poll with the same interval and
 // visibility rule, not in step with this one. every write is one of the
 // API's v2 gestures, and its fresh project payload replaces the shell's.
+// once the index has loaded, a failed index read keeps the last list in
+// the selector and shows its error until a read succeeds; a failed project
+// read replaces the surface, unless an editor is open, when the error shows
+// above the surface and the draft stays mounted.
 export function V2Shell({ project }: { project: string }) {
   const api = useMemo(() => makeV2Api(project), [project]);
   const pathname = usePathname();
   const route: Route = routeFromPath(pathname) ?? { project, surface: "roadmap" };
   const [index, setIndex] = useState<ProjectIndex | null>(null);
-  const [indexFatal, setIndexFatal] = useState<string | null>(null);
+  const [indexError, setIndexError] = useState<string | null>(null);
   const [data, setData] = useState<V2Project | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [draftOpen, setDraftOpen] = useState(false);
 
   const refreshIndex = useCallback(() => {
     fetchProjects().then(
-      (idx) => setIndex((prev) => freshest(prev, idx)),
-      (err) => setIndexFatal(err instanceof Error ? err.message : String(err)),
+      (idx) => {
+        setIndex((prev) => freshest(prev, idx));
+        setIndexError(null);
+      },
+      (err) => setIndexError(err instanceof Error ? err.message : String(err)),
     );
   }, []);
 
@@ -84,17 +99,17 @@ export function V2Shell({ project }: { project: string }) {
     },
     [reload, refreshIndex],
   );
-  const actions = useMemo(() => ({ api, apply }), [api, apply]);
+  const actions = useMemo(() => ({ api, apply, holdDraft: setDraftOpen }), [api, apply]);
 
   useEffect(() => {
     document.title = `${project} — ranger`;
   }, [project]);
 
-  if (indexFatal) {
+  if (!index && indexError) {
     return (
       <div className="fatal">
         <h1>ranger</h1>
-        <p>{indexFatal}</p>
+        <p>{indexError}</p>
       </div>
     );
   }
@@ -117,7 +132,11 @@ export function V2Shell({ project }: { project: string }) {
           {notice}
         </div>
       )}
-      {loadError ? (
+      {indexError && <div className="refresh-error">project list: {indexError}</div>}
+      {loadError && data && draftOpen && <div className="refresh-error">{loadError}</div>}
+      {/* Body keeps its place in the tree whether or not the error shows,
+          so an open editor is never remounted by a failed refresh. */}
+      {loadError && !(data && draftOpen) ? (
         <div className="board-error">
           <p>{loadError}</p>
         </div>

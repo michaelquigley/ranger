@@ -58,7 +58,7 @@ The roadmap lists its lanes in lifecycle order: Inbox, Horizon, Pending, Buildin
 
 ## Project suggestions
 
-A project can suggest tags, subsystems and milestones for the item editor in an optional, hand-edited `.ranger/metadata.yaml`. Write the keys together as one mapping. Each key is optional, and suggestions appear in file order.
+A project can suggest tags, subsystems and milestones for the browser's item editor in an optional, hand-edited `.ranger/metadata.yaml`. Write the keys together as one mapping. Each key is optional, and suggestions appear in file order.
 
 ```yaml
 tags: [spike, documentation]
@@ -100,7 +100,9 @@ Needs you collects item and stage requests and built stages awaiting acceptance.
 
 ## Use the CLI and the browser
 
-From inside the project, run `ranger roadmap`, `ranger queue`, `ranger needs`, `ranger show <slug>` or `ranger flags`. Each command reads the files fresh. Capture with `ranger` and a title, as in v1, and change a state with `ranger state <slug> <state>`. In the browser, `ranger serve` or the daemon also offers capture, drag between lanes and within Horizon and Pending, the view control, raw edit of `index.md`, and delete. An editor works for all of it too. In a v1 project, quote a multiword capture title that begins with a command word, for example `ranger "queue follow-up"`. A quoted reserved word on its own still invokes the command.
+From inside the project, run `ranger roadmap`, `ranger queue`, `ranger needs`, `ranger show <slug>` or `ranger flags`. Each command reads the files fresh. Capture with `ranger` and a title, as in v1, and change a state with `ranger state <slug> <state>`. In the browser, `ranger serve` or the daemon also offers capture, drag between lanes and within Horizon and Pending, the view control, the item editor, and delete. An editor works for all of it too.
+
+Browser capture takes a title and an optional body and puts the item in the Inbox. Set its other fields from the pencil on the item page. The form shows title, kind, tags, subsystems, milestone and the Markdown body, even when a field is empty. Pick a kind or leave it unset. Pick tags, subsystems and a milestone from the project's suggestions or type your own. A value typed but not yet added with Enter is still saved. A value the project's declared list lacks carries a quiet “item only” label, and the label clears once the list gains it. Saving writes only the fields you changed, and only to the item. A field ranger cannot read, such as `kind: task`, shows as written with the reason, and the form leaves it alone. Fix it with **edit raw markdown**, which opens the whole `index.md`. When the frontmatter cannot be read at all, the pencil opens the raw file directly with the reason. If the file changes on disk while you edit, the save is refused and your draft stays open. In a v1 project, quote a multiword capture title that begins with a command word, for example `ranger "queue follow-up"`. A quoted reserved word on its own still invokes the command.
 
 ## Trial project AGENTS.md paragraph
 

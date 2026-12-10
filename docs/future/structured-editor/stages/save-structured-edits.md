@@ -2,6 +2,7 @@
 title: Save structured edits
 status: built
 terminus: not_clean 3771f7ab6194
+accepted: 2026-12-09
 ---
 
 # Stage 2

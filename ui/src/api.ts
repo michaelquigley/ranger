@@ -21,6 +21,16 @@ export type V2GitMark = components["schemas"]["v2GitMark"];
 export type V2Item = components["schemas"]["v2Item"];
 export type V2Link = components["schemas"]["v2Link"];
 export type V2Stage = components["schemas"]["v2Stage"];
+export type V2Suggestions = components["schemas"]["v2Suggestions"];
+export type V2DocumentDiagnostic = components["schemas"]["v2DocumentDiagnostic"];
+export type V2FieldDiagnostic = components["schemas"]["v2FieldDiagnostic"];
+
+// V2FieldEdits is a structured save's sparse body without its guard: an
+// omitted field is untouched.
+export type V2FieldEdits = Omit<
+  NonNullable<paths["/projects/{project}/v2/items/{slug}/fields"]["patch"]["requestBody"]>["content"]["application/json"],
+  "expectedHash"
+>;
 
 export const client = createClient<paths>({ baseUrl: "/api/v1" });
 
@@ -193,7 +203,7 @@ export function makeApi(project: string) {
 export type Api = ReturnType<typeof makeApi>;
 
 // makeV2Api is makeApi's sibling for a v2 project: the two reads and the
-// stage 4 gestures, bound to the project, plus the item files' text
+// v2 gestures, bound to the project, plus the item files' text
 // through the read-only /future/ route. that route sends no cache
 // directive, so its text is fetched with the browser cache bypassed — a
 // stage file can change while index.md does not, and a cached copy would
@@ -282,6 +292,17 @@ export function makeV2Api(project: string) {
       const { data, error, response } = await client.PUT("/projects/{project}/v2/items/{slug}/content", {
         params: { path: { project, slug } },
         body: { content, expectedHash },
+      });
+      if (data) return { kind: "ok", project: data };
+      return failure(response.status, error);
+    },
+
+    // patchFields is the structured save: only the fields named in edits,
+    // under the hash the form opened with.
+    async patchFields(slug: string, edits: V2FieldEdits, expectedHash: string): Promise<V2Outcome> {
+      const { data, error, response } = await client.PATCH("/projects/{project}/v2/items/{slug}/fields", {
+        params: { path: { project, slug } },
+        body: { ...edits, expectedHash },
       });
       if (data) return { kind: "ok", project: data };
       return failure(response.status, error);
