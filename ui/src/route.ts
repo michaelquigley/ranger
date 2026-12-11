@@ -1,10 +1,10 @@
 // a v2 project's surface lives in the URL beside its name, with no router
 // library: /p/{name} is the roadmap, then /p/{name}/queue,
-// /p/{name}/needs, /p/{name}/flags and /p/{name}/i/{slug}. the project
+// /p/{name}/needs, /p/{name}/flags, /p/{name}/search and /p/{name}/i/{slug}. the project
 // segment is taken verbatim, as v1 takes it; the item segment is the
 // item's directory name, encoded because a hand-made directory need not
 // be slug-shaped.
-export type Surface = "roadmap" | "queue" | "needs" | "flags" | "item";
+export type Surface = "roadmap" | "queue" | "needs" | "flags" | "search" | "item";
 
 export type Route = {
   project: string;
@@ -17,7 +17,7 @@ export function routeFromPath(pathname: string): Route | null {
   if (!m) return null;
   const project = m[1];
   const rest = m[2].replace(/\/$/, "");
-  if (rest === "queue" || rest === "needs" || rest === "flags") {
+  if (rest === "queue" || rest === "needs" || rest === "flags" || rest === "search") {
     return { project, surface: rest };
   }
   const item = rest.match(/^i\/([^/]+)$/);

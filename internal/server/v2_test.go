@@ -60,6 +60,27 @@ func readV2Item(t *testing.T, client *api.Client, name, slug string) *api.V2Item
 	return nil
 }
 
+func TestV2ProjectCarriesSearchFieldsForUnplacedItems(t *testing.T) {
+	root := t.TempDir()
+	writeFuture(t, root, ".ranger/version.yaml", "version: 2\n")
+	writeFuture(t, root, "unplaced/index.md", "---\ntitle: Unplaced\nstate: pending\ncreated: 2026-12-10\n"+
+		"kind: defect\ntags: [hand-entered]\nsubsystems: [reader]\nmilestone: beta\n---\nBody words here.\n")
+	client := v2FixtureClient(t, config.ProjectRef{Root: root, Name: "trial"})
+	project := readV2Project(t, client, "trial")
+	for _, view := range []api.V2View{project.Roadmap, project.Queue} {
+		for _, lane := range view.Lanes {
+			if slices.Contains(lane.Items, "unplaced") {
+				t.Fatal("unplaced item unexpectedly belongs to a view")
+			}
+		}
+	}
+	item, fields := project.Items["unplaced"], project.Search["unplaced"]
+	if item.Title != "Unplaced" || item.Kind.Value != api.V2ItemSummaryKindDefect || !slices.Equal(item.Tags, []string{"hand-entered"}) ||
+		fields.Body != "Body words here.\n" || !slices.Equal(fields.Subsystems, []string{"reader"}) || fields.Milestone.Value != "beta" {
+		t.Fatalf("unplaced item = %+v, search fields = %+v", item, fields)
+	}
+}
+
 func TestV2ReadsOverHTTP(t *testing.T) {
 	baab, screen := copyRehearsal(t, "baab"), copyRehearsal(t, "screeningroom")
 	client := v2FixtureClient(t, config.ProjectRef{Root: baab, Name: "baab"}, config.ProjectRef{Root: screen, Name: "screen"})

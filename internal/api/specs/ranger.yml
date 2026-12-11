@@ -972,7 +972,7 @@ components:
 
     v2Project:
       type: object
-      required: [project, roadmap, queue, items, needs, flags]
+      required: [project, roadmap, queue, items, search, needs, flags]
       properties:
         project:
           type: string
@@ -982,9 +982,14 @@ components:
           $ref: "#/components/schemas/v2View"
         items:
           type: object
-          description: item summaries keyed by directory slug.
+          description: all current items keyed by directory slug, including items in neither view.
           additionalProperties:
             $ref: "#/components/schemas/v2ItemSummary"
+        search:
+          type: object
+          description: additional search fields keyed by the same item slugs as items.
+          additionalProperties:
+            $ref: "#/components/schemas/v2SearchFields"
         needs:
           type: array
           items:
@@ -993,6 +998,20 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/v2Flag"
+
+    v2SearchFields:
+      type: object
+      required: [body, subsystems]
+      properties:
+        body:
+          type: string
+          description: the Markdown body returned by the v2 item reader.
+        subsystems:
+          type: array
+          items:
+            type: string
+        milestone:
+          type: string
 
     v2View:
       type: object

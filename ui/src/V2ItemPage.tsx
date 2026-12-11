@@ -9,7 +9,7 @@ import { bodyOf } from "./ItemModal";
 import { labelColor, sortedTags, subsystemColor } from "./labels";
 import { freshest } from "./live";
 import { makeFutureUrl, stageAnchor } from "./markdown";
-import { followLink, itemReturnSurface, navigate } from "./nav";
+import { followLink, itemReturnUrl, navigate } from "./nav";
 import { itemPath, routePath } from "./route";
 import {
   deleteWarning,
@@ -121,8 +121,8 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
 
   const finishSave = () => {
     if (!active.current) return;
-    const surface = itemReturnSurface();
-    if (surface) navigate(routePath({ project, surface }));
+    const returnTo = itemReturnUrl(project);
+    if (returnTo) navigate(returnTo);
     else closeEditor();
   };
 
@@ -137,7 +137,7 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
     setConfirmingDelete(false);
     const outcome = await api.deleteItem(slug, item.hash, data.roadmap.version ?? "", data.queue.version ?? "");
     if (actions.apply(outcome) && active.current) {
-      navigate(routePath({ project, surface: itemReturnSurface() ?? "roadmap" }));
+      navigate(itemReturnUrl(project) ?? routePath({ project, surface: "roadmap" }));
     }
   };
 

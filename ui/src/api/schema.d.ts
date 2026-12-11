@@ -506,12 +506,22 @@ export interface components {
             project: string;
             roadmap: components["schemas"]["v2View"];
             queue: components["schemas"]["v2View"];
-            /** @description item summaries keyed by directory slug. */
+            /** @description all current items keyed by directory slug, including items in neither view. */
             items: {
                 [key: string]: components["schemas"]["v2ItemSummary"];
             };
+            /** @description additional search fields keyed by the same item slugs as items. */
+            search: {
+                [key: string]: components["schemas"]["v2SearchFields"];
+            };
             needs: components["schemas"]["v2Need"][];
             flags: components["schemas"]["v2Flag"][];
+        };
+        v2SearchFields: {
+            /** @description the Markdown body returned by the v2 item reader. */
+            body: string;
+            subsystems: string[];
+            milestone?: string;
         };
         v2View: {
             lanes: components["schemas"]["v2Lane"][];

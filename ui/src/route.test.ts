@@ -7,10 +7,11 @@ describe("routeFromPath", () => {
     expect(routeFromPath("/p/baab/")).toEqual({ project: "baab", surface: "roadmap" });
   });
 
-  it("reads the queue, needs and flags surfaces", () => {
+  it("reads the queue, needs, flags and search surfaces", () => {
     expect(routeFromPath("/p/baab/queue")).toEqual({ project: "baab", surface: "queue" });
     expect(routeFromPath("/p/baab/needs/")).toEqual({ project: "baab", surface: "needs" });
     expect(routeFromPath("/p/baab/flags")).toEqual({ project: "baab", surface: "flags" });
+    expect(routeFromPath("/p/baab/search")).toEqual({ project: "baab", surface: "search" });
   });
 
   it("reads an item page with its directory name", () => {
@@ -31,7 +32,7 @@ describe("routeFromPath", () => {
 
 describe("routePath", () => {
   it("is routeFromPath's dual", () => {
-    for (const path of ["/p/baab", "/p/baab/queue", "/p/baab/needs", "/p/baab/flags", "/p/baab/i/score-calls"]) {
+    for (const path of ["/p/baab", "/p/baab/queue", "/p/baab/needs", "/p/baab/flags", "/p/baab/search", "/p/baab/i/score-calls"]) {
       expect(routePath(routeFromPath(path)!)).toBe(path);
     }
   });

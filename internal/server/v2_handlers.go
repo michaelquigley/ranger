@@ -37,11 +37,15 @@ func freshV2Project(root, name string) (*api.V2Project, error) {
 		Roadmap: wireV2View(snap.Roadmap, snap.Project.Roadmap, git, model.Roadmap),
 		Queue:   wireV2View(snap.Queue, snap.Project.Queue, git, model.Queue),
 		Items:   make(api.V2ProjectItems, len(snap.Items)),
+		Search:  make(api.V2ProjectSearch, len(snap.Items)),
 		Needs:   wireV2Needs(snap.Project.Needs),
 		Flags:   wireV2Flags(snap.Project.Flags),
 	}
 	for slug, item := range snap.Items {
 		out.Items[slug] = wireV2Summary(item, snap.Project.Items[slug], wireV2Git(git.Known, git.Items[slug]))
+		out.Search[slug] = api.V2SearchFields{
+			Body: item.Body, Subsystems: append([]string{}, item.Subsystems...), Milestone: optText(item.Milestone),
+		}
 	}
 	return out, nil
 }

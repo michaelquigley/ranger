@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchProjects, makeV2Api, type Conflict, type ProjectIndex, type V2Api, type V2Outcome, type V2Project } from "./api";
 import { CaptureModal } from "./CaptureModal";
 import { useLiveClock } from "./clock";
 import { CaptureIcon, RangerMark } from "./icons";
 import { freshest } from "./live";
-import { followLink, usePathname } from "./nav";
+import { followLink, usePathAndQuery } from "./nav";
 import { ProjectSelector } from "./ProjectSelector";
 import { routeFromPath, routePath, type Route, type Surface } from "./route";
 import { FlagsView, NeedsView, QueueView, RoadmapView } from "./V2Surfaces";
 import { ItemPage } from "./V2ItemPage";
+import { SearchPage } from "./V2Search";
 
 // V2Actions is what a surface needs to write: the project-bound API and
 // the shell's outcome path. drag, the view control and delete resolve
@@ -24,7 +25,7 @@ export type V2Actions = {
   holdDraft: (held: boolean) => void;
 };
 
-// V2Shell carries a v2 project's five surfaces and the operator's
+// V2Shell carries a v2 project's surfaces and the operator's
 // gestures on them. the surface is in the URL beside the project, and
 // moving between surfaces is a history push, so nothing reloads and the
 // back button walks them. the project payload and the index ride v1's
@@ -37,8 +38,8 @@ export type V2Actions = {
 // above the surface and the draft stays mounted.
 export function V2Shell({ project }: { project: string }) {
   const api = useMemo(() => makeV2Api(project), [project]);
-  const pathname = usePathname();
-  const route: Route = routeFromPath(pathname) ?? { project, surface: "roadmap" };
+  const location = new URL(usePathAndQuery(), window.location.href);
+  const route: Route = routeFromPath(location.pathname) ?? { project, surface: "roadmap" };
   const [index, setIndex] = useState<ProjectIndex | null>(null);
   const [indexError, setIndexError] = useState<string | null>(null);
   const [data, setData] = useState<V2Project | null>(null);
@@ -46,6 +47,8 @@ export function V2Shell({ project }: { project: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [draftOpen, setDraftOpen] = useState(false);
+  // A poll already in flight must not overwrite a fresh mutation response.
+  const writes = useRef(0);
 
   const refreshIndex = useCallback(() => {
     fetchProjects().then(
@@ -58,13 +61,15 @@ export function V2Shell({ project }: { project: string }) {
   }, []);
 
   const reload = useCallback(async () => {
+    const version = writes.current;
     refreshIndex();
     try {
       const fresh = await api.fetchProject();
+      if (version !== writes.current) return;
       setData((prev) => freshest(prev, fresh));
       setLoadError(null);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : String(err));
+      if (version === writes.current) setLoadError(err instanceof Error ? err.message : String(err));
     }
   }, [api, refreshIndex]);
 
@@ -81,6 +86,7 @@ export function V2Shell({ project }: { project: string }) {
     (outcome: V2Outcome): boolean => {
       switch (outcome.kind) {
         case "ok":
+          writes.current++;
           setData(outcome.project);
           setLoadError(null);
           setNotice(null);
@@ -143,7 +149,7 @@ export function V2Shell({ project }: { project: string }) {
       ) : !data ? (
         <div className="board-error dim">loading…</div>
       ) : (
-        <Body route={route} data={data} actions={actions} />
+        <Body route={route} query={location.search} data={data} actions={actions} />
       )}
       {captureOpen && <CaptureModal capture={api.capture} onOutcome={apply} onClose={() => setCaptureOpen(false)} />}
     </div>
@@ -157,7 +163,7 @@ function conflictNotice(conflict: Conflict): string {
   return conflict.message;
 }
 
-function Body({ route, data, actions }: { route: Route; data: V2Project; actions: V2Actions }) {
+function Body({ route, query, data, actions }: { route: Route; query: string; data: V2Project; actions: V2Actions }) {
   switch (route.surface) {
     case "roadmap":
       return <RoadmapView data={data} actions={actions} />;
@@ -167,6 +173,8 @@ function Body({ route, data, actions }: { route: Route; data: V2Project; actions
       return <NeedsView data={data} />;
     case "flags":
       return <FlagsView data={data} />;
+    case "search":
+      return <SearchPage data={data} query={query} />;
     case "item":
       return <ItemPage key={route.slug} actions={actions} slug={route.slug ?? ""} data={data} />;
   }
@@ -177,6 +185,7 @@ const surfaces: { surface: Surface; label: string }[] = [
   { surface: "queue", label: "queue" },
   { surface: "needs", label: "needs you" },
   { surface: "flags", label: "flags" },
+  { surface: "search", label: "search" },
 ];
 
 function SurfaceNav({ project, current, data }: { project: string; current: Surface; data: V2Project | null }) {
@@ -195,6 +204,7 @@ function SurfaceNav({ project, current, data }: { project: string; current: Surf
             key={surface}
             href={routePath({ project, surface })}
             className={surface === current ? "surface-link surface-current" : "surface-link"}
+            aria-current={surface === current ? "page" : undefined}
             onClick={followLink}
           >
             {label}

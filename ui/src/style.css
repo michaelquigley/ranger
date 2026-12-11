@@ -660,7 +660,7 @@ textarea {
   padding-bottom: 0.2rem;
 }
 
-/* v2: the five surfaces. labels and chrome are bold lowercase,
+/* v2 surfaces: labels and chrome are bold lowercase,
    as the board's lane headers are. */
 .surface-nav {
   display: flex;
@@ -694,6 +694,81 @@ textarea {
   flex: 1;
   overflow: auto;
   padding: 0 1rem 1rem;
+}
+
+.project-search {
+  max-width: 52rem;
+  margin: 0.5rem auto 0;
+}
+
+.project-search h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+}
+
+.search-controls label {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--dim);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.search-controls input,
+.search-controls select {
+  width: 100%;
+  min-height: 2rem;
+  padding: 0.25rem 0.5rem;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--card-edge);
+  border-radius: 4px;
+  font: 400 0.9rem/1.5 "Source Serif 4 Variable", serif;
+}
+
+.search-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 0.65rem;
+  margin-top: 0.65rem;
+}
+
+.search-count {
+  margin: 1rem 0 0.4rem;
+  color: var(--dim);
+  font-size: 0.85rem;
+}
+
+.search-results {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.search-results li {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--card-edge);
+  border-radius: 6px;
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+
+.search-results li + li {
+  margin-top: 0.35rem;
+}
+
+.search-results .item-link {
+  font-weight: 600;
+}
+
+.search-results p {
+  margin: 0.3rem 0 0;
+  font-size: 0.85rem;
+}
+
+.search-results mark {
+  color: inherit;
+  background: #dbe6fd;
 }
 
 a.v2-card {

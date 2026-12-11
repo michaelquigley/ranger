@@ -3579,10 +3579,12 @@ type V2Project struct {
 	Project string `json:"project"`
 	Roadmap V2View `json:"roadmap"`
 	Queue   V2View `json:"queue"`
-	// Item summaries keyed by directory slug.
+	// All current items keyed by directory slug, including items in neither view.
 	Items V2ProjectItems `json:"items"`
-	Needs []V2Need       `json:"needs"`
-	Flags []V2Flag       `json:"flags"`
+	// Additional search fields keyed by the same item slugs as items.
+	Search V2ProjectSearch `json:"search"`
+	Needs  []V2Need        `json:"needs"`
+	Flags  []V2Flag        `json:"flags"`
 }
 
 // GetProject returns the value of Project.
@@ -3603,6 +3605,11 @@ func (s *V2Project) GetQueue() V2View {
 // GetItems returns the value of Items.
 func (s *V2Project) GetItems() V2ProjectItems {
 	return s.Items
+}
+
+// GetSearch returns the value of Search.
+func (s *V2Project) GetSearch() V2ProjectSearch {
+	return s.Search
 }
 
 // GetNeeds returns the value of Needs.
@@ -3635,6 +3642,11 @@ func (s *V2Project) SetItems(val V2ProjectItems) {
 	s.Items = val
 }
 
+// SetSearch sets the value of Search.
+func (s *V2Project) SetSearch(val V2ProjectSearch) {
+	s.Search = val
+}
+
 // SetNeeds sets the value of Needs.
 func (s *V2Project) SetNeeds(val []V2Need) {
 	s.Needs = val
@@ -3653,13 +3665,25 @@ func (*V2Project) removeV2ItemRes()  {}
 func (*V2Project) saveV2ContentRes() {}
 func (*V2Project) setV2StateRes()    {}
 
-// Item summaries keyed by directory slug.
+// All current items keyed by directory slug, including items in neither view.
 type V2ProjectItems map[string]V2ItemSummary
 
 func (s *V2ProjectItems) init() V2ProjectItems {
 	m := *s
 	if m == nil {
 		m = map[string]V2ItemSummary{}
+		*s = m
+	}
+	return m
+}
+
+// Additional search fields keyed by the same item slugs as items.
+type V2ProjectSearch map[string]V2SearchFields
+
+func (s *V2ProjectSearch) init() V2ProjectSearch {
+	m := *s
+	if m == nil {
+		m = map[string]V2SearchFields{}
 		*s = m
 	}
 	return m
@@ -3719,6 +3743,44 @@ func (s *V2Relation) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Ref: #/components/schemas/v2SearchFields
+type V2SearchFields struct {
+	// The Markdown body returned by the v2 item reader.
+	Body       string    `json:"body"`
+	Subsystems []string  `json:"subsystems"`
+	Milestone  OptString `json:"milestone"`
+}
+
+// GetBody returns the value of Body.
+func (s *V2SearchFields) GetBody() string {
+	return s.Body
+}
+
+// GetSubsystems returns the value of Subsystems.
+func (s *V2SearchFields) GetSubsystems() []string {
+	return s.Subsystems
+}
+
+// GetMilestone returns the value of Milestone.
+func (s *V2SearchFields) GetMilestone() OptString {
+	return s.Milestone
+}
+
+// SetBody sets the value of Body.
+func (s *V2SearchFields) SetBody(val string) {
+	s.Body = val
+}
+
+// SetSubsystems sets the value of Subsystems.
+func (s *V2SearchFields) SetSubsystems(val []string) {
+	s.Subsystems = val
+}
+
+// SetMilestone sets the value of Milestone.
+func (s *V2SearchFields) SetMilestone(val OptString) {
+	s.Milestone = val
 }
 
 // Ref: #/components/schemas/v2Stage
