@@ -17,7 +17,7 @@ import (
 )
 
 func main() {
-	dl.Init(dl.DefaultOptions().SetTrimPrefix("github.com/michaelquigley/"))
+	dl.Init(logOptions(false))
 	if err := newRootCmd().Execute(); err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
@@ -34,7 +34,7 @@ func newRootCmd() *cobra.Command {
 		SilenceErrors: true,
 		PersistentPreRun: func(_ *cobra.Command, _ []string) {
 			if verbose {
-				dl.Init(dl.DefaultOptions().SetTrimPrefix("github.com/michaelquigley/").SetLevel(slog.LevelDebug))
+				dl.Init(logOptions(true))
 			}
 		},
 		RunE: func(_ *cobra.Command, args []string) error {
@@ -45,6 +45,16 @@ func newRootCmd() *cobra.Command {
 	cmd.AddCommand(newServeCmd(), newDaemonCmd(), newDesktopCmd(), newListCmd(), newStateCmd(), build.NewVersionCmd("ranger"))
 	cmd.AddCommand(v2Commands()...)
 	return cmd
+}
+
+// logOptions is every command's logging setup; serve --announce-json
+// redirects its output to stderr.
+func logOptions(verbose bool) *dl.Options {
+	opts := dl.DefaultOptions().SetTrimPrefix("github.com/michaelquigley/")
+	if verbose {
+		opts.SetLevel(slog.LevelDebug)
+	}
+	return opts
 }
 
 // discovered builds a workspace over the root discovered from the working

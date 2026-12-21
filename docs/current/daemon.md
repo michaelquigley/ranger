@@ -52,6 +52,8 @@ Recorded deliberately; a failure handled at the wrong tier is a review finding.
 
 `--project` and `--config` are mutually exclusive, but only when `--project` is on the command line; its default never conflicts. An explicit `--port` overrides the config's `port:` in config mode, as it does for the daemon.
 
+`--announce-json`, in either mode, is for a host that launches serve as a child process and needs the address it bound. Once the listener has bound, serve writes exactly one newline-terminated line to stdout, a compact JSON object: `url` is the listener's `http://127.0.0.1:{port}`, and `build` is `push/build`'s version string, `v0.1.x [developer build]` for an unstamped build. The keys come out sorted, so `build` precedes `url`. Stdout carries nothing else for the life of the process. Logging, verbose output and the shutdown line go to stderr, as does the error from a failed startup, which exits nonzero with no announcement. The announcement means the listener is bound, not that every project is available; a host reads the project index for that. The logger takes its format from whether stdout is a terminal, so with stdout piped to a host, the stderr logs default to JSON lines unless `DL_USE_JSON` overrides it. Without the flag, serve logs to stdout as it always has.
+
 Port collision between a running daemon and an ad-hoc serve is handled by nobody: the bind fails, the error says so plainly, the operator picks another port. No single-instance enforcement, no port scanning.
 
 ## deliberately not

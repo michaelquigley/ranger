@@ -1,8 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -11,7 +14,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/michaelquigley/df/dd"
 	"github.com/michaelquigley/df/dl"
+	"github.com/michaelquigley/push/build"
 	"github.com/michaelquigley/ranger/internal/api"
 	"github.com/michaelquigley/ranger/internal/config"
 	"github.com/michaelquigley/ranger/internal/server"
@@ -24,14 +29,22 @@ import (
 // tray, over one project discovered upward from --project or over every
 // project in a --config file. one project fails fast on a bad repository;
 // a config's projects degrade per request, as the daemon's do.
+// --announce-json is for a host that launches serve as a child: stdout
+// carries one JSON line once the listener has bound, and nothing else.
 func newServeCmd() *cobra.Command {
 	var port int
 	var project, configPath string
+	var announce bool
 	cmd := &cobra.Command{
 		Use:   "serve",
 		Short: "run a localhost server for one discovered project or a config's projects",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if announce {
+				// before anything can log: dl writes to stdout by default.
+				verbose, _ := cmd.Flags().GetBool("verbose")
+				dl.Init(logOptions(verbose).SetOutput(os.Stderr))
+			}
 			// an empty value, often an unset shell variable, would
 			// otherwise fall back to the working directory.
 			for name, value := range map[string]string{"project": project, "config": configPath} {
@@ -43,12 +56,13 @@ func newServeCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return listen(bound, mux, banner)
+			return listen(bound, mux, banner, announce)
 		},
 	}
 	cmd.Flags().IntVar(&port, "port", config.DefaultPort, "listen port on 127.0.0.1 (overrides a config's port)")
 	cmd.Flags().StringVar(&project, "project", ".", "directory to discover the project from, upward")
 	cmd.Flags().StringVar(&configPath, "config", "", "serve every project in this config file, in the daemon's format")
+	cmd.Flags().BoolVar(&announce, "announce-json", false, "after binding, print one JSON line with the url and build to stdout; logs go to stderr")
 	// cobra counts only flags set on the command line, so the default
 	// --project never conflicts with --config.
 	cmd.MarkFlagsMutuallyExclusive("project", "config")
@@ -136,14 +150,23 @@ func buildMux(projects *server.Projects) (http.Handler, error) {
 // listen binds 127.0.0.1:port, announces the bound address and serves
 // until a signal lands; the bind error surfaces plainly — nobody retries
 // or scans. the banner names the listener's address, so --port 0 prints
-// the port the system chose.
-func listen(port int, handler http.Handler, banner string) error {
+// the port the system chose. with announce, the same url also goes to
+// stdout as the one JSON line a host waits for; a failed bind returns
+// before it.
+func listen(port int, handler http.Handler, banner string, announce bool) error {
 	listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", fmt.Sprintf("%d", port)))
 	if err != nil {
 		return err
 	}
+	url := "http://" + listener.Addr().String()
 	httpServer := &http.Server{Handler: handler}
-	dl.Infof("%s at http://%s", banner, listener.Addr())
+	dl.Infof("%s at %s", banner, url)
+	if announce {
+		if err := announceJSON(os.Stdout, url); err != nil {
+			listener.Close()
+			return err
+		}
+	}
 
 	errCh := make(chan error, 1)
 	go func() {
@@ -161,4 +184,27 @@ func listen(port int, handler http.Handler, banner string) error {
 		defer cancel()
 		return httpServer.Shutdown(ctx)
 	}
+}
+
+// announcement is the one line serve --announce-json writes to stdout.
+type announcement struct {
+	URL   string `dd:"url"`
+	Build string `dd:"build"`
+}
+
+// announceJSON writes the announcement as a single newline-terminated
+// line. dd indents its JSON, so the bytes are compacted onto one line;
+// its keys come out sorted, build before url.
+func announceJSON(w io.Writer, url string) error {
+	data, err := dd.UnbindJSON(announcement{URL: url, Build: build.String()})
+	if err != nil {
+		return err
+	}
+	var line bytes.Buffer
+	if err := json.Compact(&line, data); err != nil {
+		return err
+	}
+	line.WriteByte('\n')
+	_, err = w.Write(line.Bytes())
+	return err
 }

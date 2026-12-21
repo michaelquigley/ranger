@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/michaelquigley/push/build"
 	"github.com/michaelquigley/ranger/internal/config"
 	"github.com/michaelquigley/ranger/internal/server"
 )
@@ -240,5 +242,25 @@ func TestServePlanProject(t *testing.T) {
 	}
 	if _, _, _, err := servePlan(t.TempDir(), "", 4300, false); err == nil || !strings.Contains(err.Error(), "roadmap directory") {
 		t.Errorf("a bad repository must refuse at startup: %v", err)
+	}
+}
+
+// TestAnnounceJSONIsOneLine holds the shape a host parses: exactly one
+// newline-terminated JSON object carrying the url and the build string.
+func TestAnnounceJSONIsOneLine(t *testing.T) {
+	var out bytes.Buffer
+	if err := announceJSON(&out, "http://127.0.0.1:43127"); err != nil {
+		t.Fatal(err)
+	}
+	line := out.String()
+	if strings.Count(line, "\n") != 1 || !strings.HasSuffix(line, "\n") {
+		t.Fatalf("announcement must be one newline-terminated line: %q", line)
+	}
+	var got map[string]string
+	if err := json.Unmarshal([]byte(line), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got["url"] != "http://127.0.0.1:43127" || got["build"] != build.String() {
+		t.Fatalf("announcement = %v", got)
 	}
 }
