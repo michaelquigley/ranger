@@ -11,6 +11,7 @@ import { searchPath } from "./search";
 import { FlagsView, NeedsView, QueueView, RoadmapView } from "./V2Surfaces";
 import { ItemPage } from "./V2ItemPage";
 import { SearchPage } from "./V2Search";
+import { addressOf, embedded } from "./where";
 
 // V2Actions is what a surface needs to write: the project-bound API and
 // the shell's outcome path. drag, the view control, delete and saved
@@ -36,10 +37,11 @@ export type V2Actions = {
 // once the index has loaded, a failed index read keeps the last list in
 // the selector and shows its error until a read succeeds; a failed project
 // read replaces the surface, unless an editor is open, when the error shows
-// above the surface and the draft stays mounted.
+// above the surface and the draft stays mounted. embedded, the host has the
+// project and the tab: no mark, no selector, no index and no title.
 export function V2Shell({ project }: { project: string }) {
   const api = useMemo(() => makeV2Api(project), [project]);
-  const location = new URL(usePathAndQuery(), window.location.href);
+  const location = new URL(usePathAndQuery(), "http://route.invalid");
   const route: Route = routeFromPath(location.pathname) ?? { project, surface: "roadmap" };
   const [index, setIndex] = useState<ProjectIndex | null>(null);
   const [indexError, setIndexError] = useState<string | null>(null);
@@ -53,6 +55,7 @@ export function V2Shell({ project }: { project: string }) {
   const writes = useRef(0);
 
   const refreshIndex = useCallback(() => {
+    if (embedded()) return;
     fetchProjects().then(
       (idx) => {
         setIndex((prev) => freshest(prev, idx));
@@ -123,10 +126,10 @@ export function V2Shell({ project }: { project: string }) {
   };
 
   useEffect(() => {
-    document.title = `${project} — ranger`;
+    if (!embedded()) document.title = `${project} — ranger`;
   }, [project]);
 
-  if (!index && indexError) {
+  if (!embedded() && !index && indexError) {
     return (
       <div className="fatal">
         <h1>ranger</h1>
@@ -134,17 +137,19 @@ export function V2Shell({ project }: { project: string }) {
       </div>
     );
   }
-  if (!index) {
+  if (!embedded() && !index) {
     return <div className="fatal">loading…</div>;
   }
 
   return (
     <div className="app">
       <header className="v2-header">
-        <span className="mark" title="ranger">
-          <RangerMark />
-        </span>
-        <ProjectSelector index={index} current={project} />
+        {!embedded() && (
+          <span className="mark" title="ranger">
+            <RangerMark />
+          </span>
+        )}
+        {index && <ProjectSelector index={index} current={project} />}
         <SurfaceNav project={project} current={route.surface} data={data} />
         <CaptureIcon onClick={() => setCaptureOpen(true)} />
         {searches && searches.entries.length > 0 && (
@@ -153,7 +158,7 @@ export function V2Shell({ project }: { project: string }) {
               const label = `Remove saved search ${name}`;
               return (
                 <span key={name} className="saved-pill">
-                  <a href={searchPath(project, criteria)} onClick={followLink}>{name}</a>
+                  <a href={addressOf(searchPath(project, criteria))} onClick={followLink}>{name}</a>
                   <button
                     type="button"
                     className="saved-delete"
@@ -239,7 +244,7 @@ function SurfaceNav({ project, current, data }: { project: string; current: Surf
         return (
           <a
             key={surface}
-            href={routePath({ project, surface })}
+            href={addressOf(routePath({ project, surface }))}
             className={surface === current ? "surface-link surface-current" : "surface-link"}
             aria-current={surface === current ? "page" : undefined}
             onClick={followLink}

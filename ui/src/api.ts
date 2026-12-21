@@ -1,5 +1,6 @@
 import createClient from "openapi-fetch";
 import type { components, paths } from "./api/schema";
+import { send, server } from "./where";
 
 export type Board = components["schemas"]["board"];
 export type Lane = components["schemas"]["lane"];
@@ -33,7 +34,9 @@ export type V2FieldEdits = Omit<
   "expectedHash"
 >;
 
-export const client = createClient<paths>({ baseUrl: "/api/v1" });
+// every API request goes through send: the browser's fetch standalone,
+// the host's embedded.
+export const client = createClient<paths>({ baseUrl: `${server}api/v1`, fetch: send });
 
 // every mutation resolves to one of four outcomes the board knows how to
 // handle: a fresh board (with the landing filename for the rename family),
@@ -75,6 +78,22 @@ export async function fetchProjects(): Promise<ProjectIndex> {
   if (data) return data;
   const body = error as { message?: string } | undefined;
   throw new Error(body?.message ?? `project index failed (${response.status})`);
+}
+
+// conventionForView picks the shell for an embedded view, which never
+// reads the index, by asking the project alone. the v2 read answers a v2
+// project with a 200 and refuses a v1 project with the 400 the contract
+// defines as a convention mismatch. any other answer leaves the
+// convention unknown and throws, as a rejected fetch does, so the view
+// shows the failure and offers a retry rather than guess.
+export async function conventionForView(project: string): Promise<number> {
+  const { error, response } = await client.GET("/projects/{project}/v2/project", {
+    params: { path: { project } },
+  });
+  if (response.status === 200) return 2;
+  if (response.status === 400) return 1;
+  const body = error as { message?: string } | undefined;
+  throw new Error(body?.message ?? `project read failed (${response.status})`);
 }
 
 // makeApi binds every operation to one project — the one UI seam. call
@@ -254,7 +273,7 @@ export function makeV2Api(project: string) {
     // route has nothing to serve.
     async fetchText(slug: string, path: string): Promise<string | null> {
       const segments = [slug, ...path.split("/")].map(encodeURIComponent).join("/");
-      const response = await fetch(`/future/${project}/${segments}`, { cache: "no-store" });
+      const response = await send(new Request(`${server}future/${project}/${segments}`, { cache: "no-store" }));
       if (!response.ok) return null;
       return response.text();
     },

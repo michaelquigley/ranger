@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { V2Item, V2Link, V2Project, V2Stage } from "./api";
@@ -28,6 +28,7 @@ import {
 import { RawEditor, rawDraftOf, StructuredEditor, type RawDraft } from "./V2Editor";
 import { ItemLink, Marks, Target, ViewToggles } from "./V2Surfaces";
 import type { V2Actions } from "./V2Shell";
+import { addressOf, find, here, server } from "./where";
 
 type Loaded = {
   item: V2Item;
@@ -95,8 +96,9 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
   // page's text is in.
   const ready = loaded !== null;
   useEffect(() => {
-    if (!ready || !window.location.hash) return;
-    document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView();
+    const hash = here()?.hash;
+    if (!ready || !hash) return;
+    find(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
   }, [ready]);
 
   if (error && !editing) {
@@ -111,6 +113,7 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
   const { item, texts } = loaded;
   const summary = item.summary;
   const project = data.project;
+  const page = itemPath(project, slug);
   const isItem = (name: string) => itemOf(data.items, name) !== undefined;
 
   // closeEditor returns to the page and reads it fresh.
@@ -194,7 +197,7 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
                     <li key={i}>
                       {line.stage && (
                         <>
-                          <a className="meta-mono" href={`${itemPath(project, slug)}#${stageAnchor(line.stage)}`} onClick={followLink}>
+                          <a className="meta-mono" href={addressOf(`${page}#${stageAnchor(line.stage)}`)} onClick={followLink}>
                             {line.stage}
                           </a>
                           :{" "}
@@ -207,7 +210,7 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
               </section>
             )}
 
-            <FileText text={item.content} project={project} dir={`${slug}/`} isItem={isItem} prompt />
+            <FileText text={item.content} project={project} page={page} dir={`${slug}/`} isItem={isItem} prompt />
 
             <div className="meta-block">
               <Field label="state">{summary.state}</Field>
@@ -292,7 +295,7 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
             {item.hasDesign && (
               <section className="v2-section" id="design">
                 <h3>design</h3>
-                <FileText text={texts["design.md"]} project={project} dir={`${slug}/`} isItem={isItem} />
+                <FileText text={texts["design.md"]} project={project} page={page} dir={`${slug}/`} isItem={isItem} />
               </section>
             )}
 
@@ -308,7 +311,7 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
                   {item.planError && <span className="flag flag-unreadable-plan">{item.planError}</span>}
                 </div>
                 {!item.plan && !item.planError && <p className="dim">no plan.md.</p>}
-                <FileText text={texts["plan.md"]} project={project} dir={`${slug}/`} isItem={isItem} />
+                <FileText text={texts["plan.md"]} project={project} page={page} dir={`${slug}/`} isItem={isItem} />
                 {stageRows(item).map((row) => (
                   <StageSection
                     key={row.name}
@@ -331,7 +334,7 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
                 <ul className="file-list">
                   {item.files.map((f) => (
                     <li key={f}>
-                      <a href={`/future/${project}/${[slug, ...f.split("/")].map(encodeURIComponent).join("/")}`} target="_blank" rel="noreferrer">
+                      <a href={`${server}future/${project}/${[slug, ...f.split("/")].map(encodeURIComponent).join("/")}`} target="_blank" rel="noreferrer">
                         {f}
                       </a>
                     </li>
@@ -410,7 +413,7 @@ function StageSection({
           ))}
         </div>
       )}
-      {stage && <FileText text={text} project={project} dir={`${slug}/stages/`} isItem={isItem} />}
+      {stage && <FileText text={text} project={project} page={itemPath(project, slug)} dir={`${slug}/stages/`} isItem={isItem} />}
     </div>
   );
 }
@@ -453,19 +456,24 @@ function TargetsField({ label, targets, data }: { label: string; targets: string
   );
 }
 
-// an in-app link navigates in place; anything else is an ordinary anchor.
-const anchors: Components = {
-  a: ({ node: _, href, children, ...rest }) =>
-    href?.startsWith("/p/") || href?.startsWith("#") ? (
-      <a href={href} onClick={followLink} {...rest}>
-        {children}
-      </a>
-    ) : (
-      <a href={href} {...rest}>
-        {children}
-      </a>
-    ),
-};
+// an in-app link navigates in place, a fragment-only one within the
+// page; anything else is an ordinary anchor.
+function anchorsOn(page: string): Components {
+  return {
+    a: ({ node: _, href, children, ...rest }) => {
+      const route = href?.startsWith("#") ? page + href : href;
+      return route?.startsWith("/p/") ? (
+        <a href={addressOf(route)} onClick={followLink} {...rest}>
+          {children}
+        </a>
+      ) : (
+        <a href={href} {...rest}>
+          {children}
+        </a>
+      );
+    },
+  };
+}
 
 // FileText renders one file's body as markdown, its relative urls
 // resolved from the file's own directory. the prompt keeps v1's two
@@ -473,16 +481,19 @@ const anchors: Components = {
 function FileText({
   text,
   project,
+  page,
   dir,
   isItem,
   prompt,
 }: {
   text: string | null | undefined;
   project: string;
+  page: string;
   dir: string;
   isItem: (name: string) => boolean;
   prompt?: boolean;
 }) {
+  const anchors = useMemo(() => anchorsOn(page), [page]);
   if (text === undefined) return null;
   if (text === null) return <p className="dim">this file could not be read.</p>;
   const body = bodyOf(text);

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>embed host</title>
+    <link rel="icon" href="data:," />
+    <style>
+      /* a host in mega's shape: the nine variables an embedded Ranger reads,
+         in a light and a dark palette */
+      :root {
+        color-scheme: light;
+        --bg: #fbfaf7;
+        --panel: #efece4;
+        --text: #1d1b16;
+        --muted: #6b6658;
+        --line: #d8d2c4;
+        --accent: #8a4b08;
+        --error: #b3261e;
+        --serif: Georgia, serif;
+        --mono: "DejaVu Sans Mono", monospace;
+      }
+      :root.dark {
+        color-scheme: dark;
+        --bg: #17181b;
+        --panel: #202227;
+        --text: #e6e3da;
+        --muted: #9a968b;
+        --line: #34373d;
+        --accent: #e0a458;
+        --error: #f2766b;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font: 16px/1.4 var(--serif);
+      }
+      /* the host's own rules, on class and element names Ranger also uses */
+      .app {
+        display: grid;
+        grid-template-columns: 14rem 1fr;
+        height: 100vh;
+      }
+      header {
+        text-transform: uppercase;
+      }
+      h2 {
+        text-transform: uppercase;
+        color: magenta;
+      }
+      button {
+        background: lime;
+      }
+      .card {
+        border: 5px solid orange;
+      }
+      .side {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        padding: 0.5rem;
+        border-right: 1px solid var(--line);
+      }
+      main {
+        min-width: 0;
+        overflow: hidden;
+      }
+      .pane {
+        height: 100%;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <nav class="side">
+        <header>host</header>
+        <button id="to-conversation" type="button">conversation</button>
+        <button data-open="bravo" type="button">Ranger for bravo</button>
+        <button data-open="charlie" type="button">Ranger for charlie</button>
+        <button id="palette" type="button">palette</button>
+        <div class="card" id="host-card">a host card</div>
+      </nav>
+      <main>
+        <section id="conversation">
+          <h2>conversation</h2>
+          <textarea id="reply" aria-label="reply"></textarea>
+        </section>
+        <div class="pane" id="pane-bravo" hidden></div>
+        <div class="pane" id="pane-charlie" hidden></div>
+      </main>
+    </div>
+    <script type="module">
+      // each project's mega-style id, its address prefix and its own module
+      // URL under /ranger/{id}/, which the check's proxy maps to Ranger.
+      const ids = { bravo: "7", charlie: "9" };
+      const prefix = (project) => `#/r/${ids[project]}`;
+      const places = {};
+      const views = {};
+
+      // the census: what the host's fetch carried, and for each kind of
+      // window and document listener, adds less removes. a remove of the
+      // wrong callback still counts, so it is a balance, not a live count.
+      const host = (window.host = { log: [], listeners: {}, mounted: [], failing: {} });
+      for (const [target, name] of [
+        [window, "window"],
+        [document, "document"],
+      ]) {
+        const add = target.addEventListener.bind(target);
+        const remove = target.removeEventListener.bind(target);
+        const key = (type) => `${name}:${type}`;
+        target.addEventListener = (type, listener, options) => {
+          host.listeners[key(type)] = (host.listeners[key(type)] ?? 0) + 1;
+          return add(type, listener, options);
+        };
+        target.removeEventListener = (type, listener, options) => {
+          host.listeners[key(type)] = (host.listeners[key(type)] ?? 0) - 1;
+          return remove(type, listener, options);
+        };
+      }
+
+      // the supplied fetch: the proxy refuses an API request without the
+      // header this adds, so a request that bypassed it would fail. a
+      // function the check puts in host.failing answers in its place, as
+      // an unavailable environment would.
+      const transport = (project) => (request) => {
+        const url = new URL(request.url);
+        host.log.push({ project, method: request.method, path: url.pathname + url.search, at: performance.now() });
+        if (host.failing[project]) return host.failing[project](request);
+        const headers = new Headers(request.headers);
+        headers.set("x-host-fetch", project);
+        return fetch(new Request(request, { headers }));
+      };
+
+      const owner = (hash) =>
+        Object.keys(ids).find((p) => hash === prefix(p) || hash.startsWith(prefix(p) + "/") || hash.startsWith(prefix(p) + "?"));
+
+      async function open(project) {
+        const base = `/ranger/${ids[project]}/`;
+        const manifest = await (await fetch(`${base}embed/manifest.json`, { cache: "no-store" })).json();
+        const module = await import(`${base}embed/${manifest["src/embed.tsx"].file}`);
+        views[project] = await module.mount(document.getElementById(`pane-${project}`), {
+          project,
+          hashPrefix: prefix(project),
+          fetch: transport(project),
+        });
+        host.mounted.push(project);
+      }
+
+      function route() {
+        const shown = owner(location.hash);
+        if (shown) places[shown] = location.hash;
+        document.getElementById("conversation").hidden = Boolean(shown);
+        for (const project of Object.keys(ids)) {
+          document.getElementById(`pane-${project}`).hidden = project !== shown;
+        }
+        // a hash move fires popstate and hashchange both; open once.
+        if (shown && !(shown in views)) {
+          views[shown] = null;
+          void open(shown);
+        }
+      }
+
+      host.unmount = (project) => {
+        views[project].unmount();
+        delete views[project];
+      };
+      host.remount = (project) => {
+        views[project] = null;
+        return open(project);
+      };
+
+      window.addEventListener("hashchange", route);
+      window.addEventListener("popstate", route);
+      document.getElementById("to-conversation").onclick = () => {
+        location.hash = "#/c/1";
+      };
+      for (const button of document.querySelectorAll("[data-open]")) {
+        const project = button.dataset.open;
+        button.onclick = () => {
+          location.hash = places[project] ?? prefix(project);
+        };
+      }
+      document.getElementById("palette").onclick = () => document.documentElement.classList.toggle("dark");
+      host.baseline = { ...host.listeners };
+      route();
+    </script>
+  </body>
+</html>

@@ -1,12 +1,13 @@
 import { defaultUrlTransform } from "react-markdown";
 import { itemPath } from "./route";
+import { server } from "./where";
 
 // relative urls in item bodies resolve against the current project's
 // roadmap directory — the reading obsidian and github give them — via the
-// server's read-only /roadmap/{project}/ route. absolute urls,
-// root-relative paths, and fragments pass through untouched;
-// react-markdown's default transform keeps its dangerous-protocol
-// sanitization either way.
+// server's read-only /roadmap/{project}/ route, under where.ts's server.
+// absolute urls, root-relative paths, and fragments pass through
+// untouched; react-markdown's default transform keeps its
+// dangerous-protocol sanitization either way.
 //
 // containment is a resolved-path check, never a spelling scan: the
 // candidate resolves through real URL semantics, and the result must sit
@@ -14,7 +15,7 @@ import { itemPath } from "./route";
 // backslash separators, and percent-encoded dot segments alike before the
 // request ever leaves, which no route-side check can see.
 export function makeRoadmapUrl(project: string): (url: string) => string {
-  const prefix = `/roadmap/${project}/`;
+  const prefix = `${server}roadmap/${project}/`;
   return resolveRelativeUrlWithinPrefix(prefix, prefix);
 }
 
@@ -56,7 +57,7 @@ export function makeFutureUrl(
   dir: string,
   isItem: (name: string) => boolean,
 ): (url: string, key?: string) => string {
-  const prefix = `/future/${project}/`;
+  const prefix = `${server}future/${project}/`;
   const encodedDir = dir.split("/").map(encodeURIComponent).join("/");
   const confined = resolveRelativeUrlWithinPrefix(prefix, prefix + encodedDir);
   return (url: string, key?: string) => {

@@ -1,0 +1,9 @@
+{
+  "name": "ranger-checks",
+  "private": true,
+  "description": "browser checks for ranger's embedded module, run by make checks",
+  "type": "module",
+  "devDependencies": {
+    "playwright": "1.65.0"
+  }
+}

@@ -4,6 +4,7 @@ import type { V2ItemSummary, V2Lane, V2Project, V2View } from "./api";
 import { ViewGlyph } from "./icons";
 import { labelColor, sortedTags } from "./labels";
 import { followLink } from "./nav";
+import { addressOf } from "./where";
 import { itemPath } from "./route";
 import {
   checklistText,
@@ -84,7 +85,7 @@ function V2Card({ slug, data, actions }: { slug: string; data: V2Project; action
       {...sortable.props}
       draggable={false}
       className={dirty ? "card v2-card card-dirty" : "card v2-card"}
-      href={itemPath(data.project, slug)}
+      href={addressOf(itemPath(data.project, slug))}
       onClick={followLink}
     >
       <CardFace slug={slug} item={item} />
@@ -258,7 +259,7 @@ export function ItemLink({ project, slug, data }: { project: string; slug: strin
   const item = itemOf(data.items, slug);
   if (!item) return <span className="meta-mono missing-target">{slug}</span>;
   return (
-    <a className="item-link" href={itemPath(project, slug)} onClick={followLink} draggable={false}>
+    <a className="item-link" href={addressOf(itemPath(project, slug))} onClick={followLink} draggable={false}>
       {item.title || slug}
     </a>
   );

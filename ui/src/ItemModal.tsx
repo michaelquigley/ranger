@@ -6,6 +6,7 @@ import { makeRoadmapUrl } from "./markdown";
 import { type Api, type Conflict, type ItemDetail, type Outcome } from "./api";
 import { CloseIcon, DeleteIcon, EditIcon } from "./icons";
 import { labelColor, sortedTags, subsystemColor } from "./labels";
+import { shown } from "./where";
 
 // the item modal renders the body as markdown by default; the raw-edit
 // gesture lives behind an explicit edit mode, where the operator's own
@@ -74,9 +75,11 @@ export function ItemModal({
     }
   }, [item, editing, editingTitle, confirmingDelete, local, boardHash, load]);
 
+  // embedded, the window's keys are the host's too: an Escape pressed
+  // while the host shows something else leaves the modal and its edit.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && shown()) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

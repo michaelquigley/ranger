@@ -10,8 +10,9 @@ import {
   type DragOverEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { fetchProjects, makeApi, type Board, type Card, type Conflict, type Outcome, type ProjectIndex, type State } from "./api";
-import { POLL_MS, freshest } from "./live";
+import { conventionForView, fetchProjects, makeApi, type Board, type Card, type Conflict, type Outcome, type ProjectIndex, type State } from "./api";
+import { useLiveClock } from "./clock";
+import { freshest } from "./live";
 import { projectFromPath } from "./project";
 import { ProjectSelector } from "./ProjectSelector";
 import { anchorFor, positionAfterDrop, rankedAfterDrop } from "./reorder";
@@ -38,6 +39,7 @@ import { CaptureModal } from "./CaptureModal";
 import { V2Shell } from "./V2Shell";
 import { CaptureIcon, RangerMark } from "./icons";
 import { labelColor, subsystemColor } from "./labels";
+import { embedded } from "./where";
 
 // the project comes from the URL; the bare / consults the project index
 // and lands on the default.
@@ -51,15 +53,38 @@ export default function App() {
 // not, whose load error then shows in the shell's body region. v1's
 // board, as it always rendered, takes everything else: a v1 project, an
 // unknown one, one whose convention could not be detected, and an index
-// that fails.
-function ProjectRoute({ project }: { project: string }) {
+// that fails. embedded, it asks the project itself rather than the index,
+// so every request stays inside the one project, and a read that settles
+// neither convention shows its failure with a retry instead of a shell.
+export function ProjectRoute({ project }: { project: string }) {
   const [convention, setConvention] = useState<number | null | undefined>(undefined);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    fetchProjects().then(
-      (idx) => setConvention(idx.projects.find((p) => p.name === project)?.convention ?? null),
-      () => setConvention(null),
+    if (embedded()) {
+      conventionForView(project).then(setConvention, (err) => setFailure(err instanceof Error ? err.message : String(err)));
+      return;
+    }
+    fetchProjects()
+      .then((idx) => idx.projects.find((p) => p.name === project)?.convention ?? null)
+      .then(setConvention, () => setConvention(null));
+  }, [project, attempt]);
+  if (failure) {
+    const retry = () => {
+      setFailure(null);
+      setAttempt((n) => n + 1);
+    };
+    return (
+      <div className="fatal">
+        <p>
+          ranger could not open {project}: {failure}
+        </p>
+        <button type="button" onClick={retry}>
+          retry
+        </button>
+      </div>
     );
-  }, [project]);
+  }
   if (convention === undefined) return <div className="fatal">loading…</div>;
   return convention === 2 ? <V2Shell project={project} /> : <ProjectBoard project={project} />;
 }
@@ -114,7 +139,9 @@ function ProjectBoard({ project }: { project: string }) {
   // the index rides along with board loads and gesture outcomes — not
   // every optimistic repaint — so the selector's dirty markers and
   // availability stay as fresh as the board without a drag-hover storm.
+  // embedded, the host has the project and there is no selector.
   const refreshIndex = useCallback(() => {
+    if (embedded()) return;
     fetchProjects().then(
       (idx) => setIndex((prev) => freshest(prev, idx)),
       (err) => setIndexFatal(err instanceof Error ? err.message : String(err)),
@@ -139,25 +166,17 @@ function ProjectBoard({ project }: { project: string }) {
   }, [reload]);
 
   // live reload: the same fresh reads a manual refresh runs, on a quiet
-  // clock. visibility-gated — a hidden tab is silent, and coming back is
-  // an immediate tick, exactly the moment manual refresh used to serve —
-  // and never mid-drag. an unchanged read keeps its identity through
-  // freshest, so a quiet tick repaints nothing.
-  useEffect(() => {
-    const tick = () => {
-      if (document.visibilityState !== "visible" || dragActive.current) return;
-      void reload();
-    };
-    const timer = setInterval(tick, POLL_MS);
-    document.addEventListener("visibilitychange", tick);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", tick);
-    };
+  // clock. silent while Ranger is not shown — coming back is an immediate
+  // tick, exactly the moment manual refresh used to serve — and never
+  // mid-drag. an unchanged read keeps its identity through freshest, so a
+  // quiet tick repaints nothing.
+  const tick = useCallback(() => {
+    if (!dragActive.current) void reload();
   }, [reload]);
+  useLiveClock(tick);
 
   useEffect(() => {
-    if (board?.project) {
+    if (board?.project && !embedded()) {
       document.title = `${board.project} — ranger`;
     }
   }, [board?.project]);
@@ -361,7 +380,7 @@ function ProjectBoard({ project }: { project: string }) {
   // failure renders in the body region under a live header instead, so a
   // broken or unknown project never strands the operator away from the
   // healthy ones.
-  if (indexFatal) {
+  if (!embedded() && indexFatal) {
     return (
       <div className="fatal">
         <h1>ranger</h1>
@@ -369,7 +388,7 @@ function ProjectBoard({ project }: { project: string }) {
       </div>
     );
   }
-  if (!index) {
+  if (!embedded() && !index) {
     return <div className="fatal">loading…</div>;
   }
 
@@ -383,10 +402,12 @@ function ProjectBoard({ project }: { project: string }) {
   return (
     <div className="app">
       <header>
-        <span className="mark" title="ranger">
-          <RangerMark />
-        </span>
-        <ProjectSelector index={index} current={project} />
+        {!embedded() && (
+          <span className="mark" title="ranger">
+            <RangerMark />
+          </span>
+        )}
+        {index && <ProjectSelector index={index} current={project} />}
         <input
           className="search-box"
           placeholder="search"

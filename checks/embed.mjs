@@ -1,0 +1,653 @@
+// browser check: Ranger's embedded module in a small test host.
+//
+//   make checks                 builds the frontend, then runs this
+//   node checks/embed.mjs       with ui/dist already built
+//
+// it builds a scratch binary from this tree (go build, never go install),
+// makes three disposable git checkouts, alpha (v1, the server's default),
+// bravo (v2) and charlie (v1), and runs `ranger daemon` over them with its
+// config and runtime file in scratch and no D-Bus, so no tray appears. a
+// small Node server plays mega: it serves checks/host.html and maps
+// /ranger/{id}/ onto Ranger, giving each project its own module URL. it
+// passes only the embedded build, that project's API requests carrying
+// the header the host's fetch adds, and that project's files; anything
+// else is refused and counted as a violation.
+//
+// the steps: standalone first, then bravo's v2 shell and charlie's v1
+// board mounted in the host (search, filters, Back, a link in a new tab,
+// a named search, saves, conflicts, an unfinished edit hidden and shown
+// again, polling while hidden, palette and isolation, unmount and
+// remount), then standalone again. lines marked OBSERVED are
+// measurements, not pass/fail steps, and shots/ in the scratch directory
+// holds screenshots of the embedded views for a look by eye.
+//
+// RANGER_CHECK_PORT (default 18610) is Ranger's port, and the host takes
+// the next one. RANGER_CHECKS_DIR (default the system temp directory)
+// holds the run's scratch directory, which is left for inspection.
+// RANGER_CHECK_BROWSER=firefox runs the pages in Playwright's Firefox,
+// once it is installed (see checks/README.md).
+
+import { execFileSync, spawn } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium, firefox } from "playwright";
+
+const checks = path.dirname(fileURLToPath(import.meta.url));
+const repo = path.resolve(checks, "..");
+const rangerPort = Number(process.env.RANGER_CHECK_PORT ?? 18610);
+const hostPort = rangerPort + 1;
+const ranger = `http://127.0.0.1:${rangerPort}`;
+const hostOrigin = `http://127.0.0.1:${hostPort}`;
+const scratchRoot = process.env.RANGER_CHECKS_DIR ?? os.tmpdir();
+fs.mkdirSync(scratchRoot, { recursive: true });
+const scratch = fs.mkdtempSync(path.join(scratchRoot, "ranger-embed-"));
+
+let passed = 0;
+let failed = 0;
+function check(name, ok, detail) {
+  if (ok) {
+    passed++;
+    console.log(`ok        ${name}`);
+  } else {
+    failed++;
+    const said = detail === undefined ? "" : ` — ${typeof detail === "string" ? detail : JSON.stringify(detail)}`;
+    console.log(`FAIL      ${name}${said}`);
+  }
+}
+const observed = (name, value) => console.log(`OBSERVED  ${name}: ${value}`);
+const shots = path.join(scratch, "shots");
+const shot = (page, name) => page.screenshot({ path: path.join(shots, `${name}.png`) });
+
+// fixtures
+
+const created = "2026-12-01";
+const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+const git = (root, ...args) =>
+  execFileSync("git", ["-C", root, "-c", "user.name=check", "-c", "user.email=check@example.invalid", ...args], {
+    encoding: "utf8",
+    env: gitEnv,
+  });
+
+function project(name, files) {
+  const root = path.join(scratch, "projects", name);
+  for (const [rel, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), content);
+  }
+  git(root, "init", "-q");
+  git(root, "add", "-A");
+  git(root, "commit", "-qm", "fixture");
+  return root;
+}
+
+const tagsLine = (tags) => (tags.length ? `tags: [${tags.join(", ")}]\n` : "");
+const v1 = (title, state, tags, body) => `---\ntitle: ${title}\nstate: ${state}\ncreated: ${created}\n${tagsLine(tags)}---\n\n${body}\n`;
+const v2 = (title, state, kind, tags, body) =>
+  `---\ntitle: ${title}\nstate: ${state}\ncreated: ${created}\nsince: ${created}\nkind: ${kind}\n${tagsLine(tags)}---\n\n${body}\n`;
+
+const roadmap = "docs/future/roadmap/";
+const alpha = project("alpha", {
+  [`${roadmap}alpha-only-card.md`]: v1("Alpha only card", "horizon", [], "Only the default project has this card."),
+});
+const bravoSlugs = ["lantern-beacon-one", "lantern-beacon-two", "lantern-without-beacon", "compass-rose", "staged-work"];
+const bravo = project("bravo", {
+  "docs/future/.ranger/version.yaml": "version: 2\n",
+  "docs/future/.ranger/roadmap.yaml": bravoSlugs.map((s) => `- ${s}\n`).join(""),
+  "docs/future/.ranger/queue.yaml": bravoSlugs.map((s) => `- ${s}\n`).join(""),
+  "docs/future/lantern-beacon-one/index.md": v2("Lantern beacon one", "pending", "story", ["beacon"], "The first lantern."),
+  "docs/future/lantern-beacon-two/index.md": v2("Lantern beacon two", "pending", "story", ["beacon"], "A second lantern, also a beacon."),
+  "docs/future/lantern-without-beacon/index.md": v2("Lantern without beacon", "pending", "story", ["other"], "A lantern that is no beacon."),
+  "docs/future/compass-rose/index.md": v2("Compass rose", "horizon", "story", ["needle"], "No light here."),
+  "docs/future/staged-work/index.md": v2("Staged work", "building", "epic", [], "Work with a plan."),
+  "docs/future/staged-work/plan.md": "---\nstages:\n  - one\n---\n\nThe plan's own words.\n",
+  "docs/future/staged-work/stages/one.md": "---\nstatus: built\n---\n\nStage one text from the stage file.\n",
+});
+const charlie = project("charlie", {
+  [`${roadmap}charlie-lantern.md`]: v1("Charlie lantern", "horizon", ["beacon"], "A lantern on the charlie board."),
+  [`${roadmap}charlie-compass.md`]: v1("Charlie compass", "horizon", ["needle"], "A compass on the charlie board."),
+  [`${roadmap}charlie-map.md`]: v1("Charlie map", "inbox", [], "A map on the charlie board."),
+});
+// status is git's porcelain lines, sorted.
+const status = (root) => git(root, "status", "--porcelain").split("\n").filter(Boolean).sort().join("\n");
+const read = (root, rel) => fs.readFileSync(path.join(root, rel), "utf8");
+const alphaBefore = read(alpha, `${roadmap}alpha-only-card.md`);
+
+// Ranger: a scratch binary, the daemon over the three checkouts
+
+const manifest = path.join(repo, "ui/dist/embed/manifest.json");
+if (!fs.existsSync(manifest)) {
+  console.error(`${manifest} is missing: run make frontend first`);
+  process.exit(2);
+}
+const bin = path.join(scratch, "ranger");
+execFileSync("go", ["build", "-o", bin, "./cmd/ranger"], { cwd: repo, stdio: "inherit" });
+const config = path.join(scratch, "config");
+fs.mkdirSync(path.join(config, "ranger"), { recursive: true });
+fs.mkdirSync(path.join(scratch, "home"), { recursive: true });
+fs.writeFileSync(
+  path.join(config, "ranger/config.yaml"),
+  `projects:\n${[alpha, bravo, charlie].map((root) => `  - root: ${root}\n`).join("")}default: alpha\nport: ${rangerPort}\n`,
+);
+const daemonLog = fs.openSync(path.join(scratch, "daemon.log"), "w");
+const daemon = spawn(bin, ["daemon"], {
+  env: {
+    PATH: process.env.PATH,
+    HOME: path.join(scratch, "home"),
+    XDG_CONFIG_HOME: config,
+    DBUS_SESSION_BUS_ADDRESS: "unix:path=/nonexistent",
+  },
+  stdio: ["ignore", daemonLog, daemonLog],
+});
+
+// the host: host.html, and /ranger/{id}/ mapped onto Ranger for one project
+
+const projectOf = { 7: "bravo", 9: "charlie" };
+const proxied = [];
+const violations = [];
+const host = http.createServer((req, res) => {
+  const url = new URL(req.url, hostOrigin);
+  if (url.pathname === "/") {
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+    res.end(fs.readFileSync(path.join(checks, "host.html")));
+    return;
+  }
+  const m = url.pathname.match(/^\/ranger\/([^/]+)\/(.*)$/);
+  const name = m && projectOf[m[1]];
+  if (!name) {
+    violations.push({ method: req.method, path: url.pathname + url.search });
+    res.writeHead(404).end();
+    return;
+  }
+  const rest = m[2];
+  const via = req.headers["x-host-fetch"];
+  const allowed =
+    rest.startsWith("embed/") ||
+    (rest.startsWith(`api/v1/projects/${name}/`) && via === name) ||
+    rest.startsWith(`future/${name}/`) ||
+    rest.startsWith(`roadmap/${name}/`);
+  const record = { project: name, method: req.method, path: `/${rest}${url.search}`, viaFetch: via === name };
+  proxied.push(record);
+  if (!allowed) {
+    violations.push(record);
+    res.writeHead(403).end();
+    return;
+  }
+  const upstream = http.request(
+    { host: "127.0.0.1", port: rangerPort, method: req.method, path: `/${rest}${url.search}`, headers: { ...req.headers, host: `127.0.0.1:${rangerPort}` } },
+    (answer) => {
+      res.writeHead(answer.statusCode ?? 502, answer.headers);
+      answer.pipe(res);
+    },
+  );
+  upstream.on("error", () => res.writeHead(502).end());
+  req.pipe(upstream);
+});
+await new Promise((resolve) => host.listen(hostPort, "127.0.0.1", resolve));
+
+const browserType = process.env.RANGER_CHECK_BROWSER === "firefox" ? firefox : chromium;
+let browser;
+
+async function main() {
+  for (let i = 0; ; i++) {
+    try {
+      if ((await fetch(`${ranger}/api/v1/projects`)).ok) break;
+    } catch {
+      // not listening yet
+    }
+    if (i > 100) throw new Error("ranger daemon did not answer; see daemon.log");
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  browser = await browserType.launch();
+  observed("browser", `${browserType.name()} ${browser.version()}`);
+  observed("scratch", scratch);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+
+  await standalone(page, "before");
+  await embeddedV2(context, page);
+  await embeddedV1(page);
+  await lifecycle(page);
+  await detection(page);
+  await standalone(page, "after");
+
+  check("the host refused no request", violations.length === 0, violations);
+  const api = proxied.filter((r) => r.path.startsWith("/api/"));
+  check("every API request the proxy saw came through the supplied fetch", api.length > 0 && api.every((r) => r.viaFetch));
+  check("the proxy saw no project index read", !proxied.some((r) => r.path.startsWith("/api/v1/projects?") || r.path === "/api/v1/projects"));
+  check("each project loaded its module from its own URL", ["bravo", "charlie"].every((p) => proxied.some((r) => r.project === p && /^\/embed\/embed-.*\.js$/.test(r.path))));
+  check("alpha, the default, is untouched", status(alpha) === "" && read(alpha, `${roadmap}alpha-only-card.md`) === alphaBefore);
+}
+
+// standalone Ranger, before and after the embedded steps
+async function standalone(page, when) {
+  await page.goto(`${ranger}/`);
+  await page.waitForURL(`${ranger}/p/alpha`);
+  await page.getByText("Alpha only card").waitFor();
+  check(`standalone ${when}: the bare / opens the default project`, (await page.title()) === "alpha — ranger");
+  check(`standalone ${when}: the selector and mark are there`, (await page.locator(".project-selector").count()) === 1 && (await page.locator(".mark").count()) === 1);
+  check(
+    `standalone ${when}: the house face still loads`,
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      const faces = await document.fonts.load('16px "Source Serif 4 Variable"');
+      return getComputedStyle(document.body).fontFamily.includes("Source Serif 4 Variable") && faces.length > 0;
+    }),
+  );
+  await page.goto(`${ranger}/p/bravo/search?q=lantern`);
+  await page.locator(".search-count", { hasText: "3 items" }).waitFor();
+  await page.locator(".search-results").getByRole("link", { name: "Lantern beacon one" }).click();
+  await page.waitForURL(`${ranger}/p/bravo/i/lantern-beacon-one`);
+  await page.locator(".item-title-row h2", { hasText: "Lantern beacon one" }).waitFor();
+  await page.goBack();
+  await page.waitForURL(`${ranger}/p/bravo/search?q=lantern`);
+  check(`standalone ${when}: search, an item and Back`, (await page.getByLabel("Words in title or body").inputValue()) === "lantern");
+  check(`standalone ${when}: the tab title is Ranger's`, (await page.title()) === "bravo — ranger");
+}
+
+const hashIs = (page, hash) => page.waitForFunction((h) => location.hash === h, hash);
+const logLength = (page) => page.evaluate(() => window.host.log.length);
+const logSince = (page, n) => page.evaluate((n) => window.host.log.slice(n), n);
+async function quiet(page, project, ms) {
+  const from = await logLength(page);
+  await page.waitForTimeout(ms);
+  return (await logSince(page, from)).filter((e) => e.project === project);
+}
+const listeners = (page) =>
+  page.evaluate(() => {
+    const kinds = ["window:popstate", "window:hashchange", "window:keydown", "document:visibilitychange", "document:selectionchange"];
+    return Object.fromEntries(kinds.map((k) => [k, window.host.listeners[k] ?? 0]));
+  });
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const minus = (a, b) => Object.fromEntries(Object.entries(a).map(([k, n]) => [k, n - (b[k] ?? 0)]));
+// bravo's listener balance on its roadmap, measured at its first mount.
+let bravoListeners = null;
+const lane = (pane, state) => pane.locator(".lane", { has: pane.page().locator("h2", { hasText: state }) });
+
+// drag moves a card with the pointer, as dnd-kit needs: press, a small
+// move past its activation distance, then on to the target and release.
+// dnd-kit swallows every click on the document for 50 ms after a drag
+// ends, the host's included, so it waits that out as a hand would.
+async function drag(page, source, target) {
+  const a = await source.boundingBox();
+  const b = await target.boundingBox();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 8, a.y + a.height / 2 + 8, { steps: 4 });
+  await page.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height / 2, 90), { steps: 15 });
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+}
+
+async function until(test, ms = 5000) {
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) {
+    if (test()) return true;
+  }
+  return test();
+}
+
+async function embeddedV2(context, page) {
+  await page.goto(`${hostOrigin}/#/c/1`);
+  const pageShape = await page.evaluate(() => ({
+    styles: document.querySelectorAll("style, link[rel=stylesheet]").length,
+    head: document.head.children.length,
+    body: document.body.children.length,
+  }));
+  const pane = page.locator("#pane-bravo");
+  const beforeBravo = await listeners(page);
+  await page.getByRole("button", { name: "Ranger for bravo" }).click();
+  await pane.locator("a.v2-card", { hasText: "Lantern beacon one" }).waitFor();
+  bravoListeners = minus(await listeners(page), beforeBravo);
+  observed("bravo's listener balance on its roadmap", JSON.stringify(bravoListeners));
+  check("bravo: mounts the named project, not the server's default", (await pane.getByText("Alpha only card").count()) === 0);
+  check("bravo: no mark, selector or index in the embedded header", (await pane.locator(".mark, .project-selector").count()) === 0);
+  check("bravo: the host keeps its tab title", (await page.title()) === "embed host");
+
+  // search, filter, an item and Back, all inside the prefix
+  await pane.getByRole("link", { name: "search", exact: true }).click();
+  await hashIs(page, "#/r/7/search");
+  await pane.getByLabel("Words in title or body").fill("lantern");
+  await hashIs(page, "#/r/7/search?q=lantern");
+  await pane.locator(".search-count", { hasText: "3 items" }).waitFor();
+  await pane.getByLabel("Tag", { exact: true }).selectOption("beacon");
+  await hashIs(page, "#/r/7/search?q=lantern&tag=beacon");
+  await pane.locator(".search-count", { hasText: "2 items" }).waitFor();
+  const resultHref = await pane.locator(".search-results").getByRole("link", { name: "Lantern beacon one" }).getAttribute("href");
+  check("bravo: a result's href is a host address", resultHref === "/#/r/7/i/lantern-beacon-one", resultHref);
+  await pane.locator(".search-results").getByRole("link", { name: "Lantern beacon two" }).click();
+  await hashIs(page, "#/r/7/i/lantern-beacon-two");
+  await pane.locator(".item-title-row h2", { hasText: "Lantern beacon two" }).waitFor();
+  await page.goBack();
+  await hashIs(page, "#/r/7/search?q=lantern&tag=beacon");
+  await pane.locator(".search-count", { hasText: "2 items" }).waitFor();
+  check(
+    "bravo: Back restores the query and the filter",
+    (await pane.getByLabel("Words in title or body").inputValue()) === "lantern" && (await pane.getByLabel("Tag", { exact: true }).inputValue()) === "beacon",
+  );
+
+  // the same link opened in another tab
+  const tab = await context.newPage();
+  await tab.goto(hostOrigin + resultHref);
+  await tab.locator("#pane-bravo .item-title-row h2", { hasText: "Lantern beacon one" }).waitFor();
+  check("bravo: the link opens the item in another tab", true);
+  await tab.close();
+
+  // a named search, saved and reopened
+  await pane.getByRole("button", { name: "Save search" }).click();
+  await pane.getByLabel("Search name").fill("beacons");
+  await pane.getByRole("button", { name: "Save", exact: true }).click();
+  const shortcut = pane.getByRole("navigation", { name: "Saved searches" }).getByRole("link", { name: "beacons" });
+  await shortcut.waitFor();
+  check("bravo: the named search is in bravo's searches.yaml", read(bravo, "docs/future/.ranger/searches.yaml").includes("beacons"));
+  await pane.getByRole("link", { name: "roadmap", exact: true }).click();
+  await hashIs(page, "#/r/7");
+  await shortcut.click();
+  await hashIs(page, "#/r/7/search?q=lantern&tag=beacon");
+  await pane.locator(".search-count", { hasText: "2 items" }).waitFor();
+  check("bravo: the shortcut reopens the search", (await pane.getByLabel("Words in title or body").inputValue()) === "lantern");
+
+  // a stage section link and a stage file read through the host's fetch
+  await page.evaluate(() => (location.hash = "#/r/7/i/staged-work"));
+  await pane.getByText("Stage one text from the stage file.").waitFor();
+  const stageLink = pane.locator(".needs-block a", { hasText: "one" });
+  check("bravo: a section link keeps its fragment inside the route", (await stageLink.getAttribute("href")) === "/#/r/7/i/staged-work#stage-one");
+  await stageLink.click();
+  await hashIs(page, "#/r/7/i/staged-work#stage-one");
+  const texts = (await page.evaluate(() => window.host.log)).filter((e) => e.path.includes("/future/bravo/staged-work/"));
+  check("bravo: the plan and stage text came through the supplied fetch", texts.some((e) => e.path.endsWith("/stages/one.md")) && texts.some((e) => e.path.endsWith("/plan.md")));
+
+  // an edit saved through the supplied fetch
+  await page.evaluate(() => (location.hash = "#/r/7"));
+  await pane.locator("a.v2-card", { hasText: "Compass rose" }).click();
+  await hashIs(page, "#/r/7/i/compass-rose");
+  await pane.getByRole("button", { name: "edit", exact: true }).click();
+  await pane.locator("#editor-body").fill("No light here. Edited in the embed.");
+  await pane.getByRole("button", { name: "save", exact: true }).click();
+  await hashIs(page, "#/r/7");
+  const saved = read(bravo, "docs/future/compass-rose/index.md");
+  check("bravo: the save landed", saved.includes("Edited in the embed.") && saved.includes("title: Compass rose"));
+  check("bravo: the save went through the supplied fetch", (await page.evaluate(() => window.host.log)).some((e) => e.method === "PATCH" && e.path.endsWith("/v2/items/compass-rose/fields")));
+  check(
+    "bravo: only bravo's intended files changed",
+    status(bravo) === [" M docs/future/compass-rose/index.md", "?? docs/future/.ranger/searches.yaml"].sort().join("\n"),
+    status(bravo),
+  );
+  check("bravo: alpha and charlie are clean", status(alpha) === "" && status(charlie) === "");
+
+  // a conflicting edit is refused
+  await pane.locator("a.v2-card", { hasText: "Lantern without beacon" }).click();
+  await hashIs(page, "#/r/7/i/lantern-without-beacon");
+  await pane.getByRole("button", { name: "edit", exact: true }).click();
+  const elsewhere = v2("Lantern without beacon", "pending", "story", ["other"], "Changed by another hand.");
+  fs.writeFileSync(path.join(bravo, "docs/future/lantern-without-beacon/index.md"), elsewhere);
+  await pane.locator("#editor-body").fill("Changed in the embed.");
+  await pane.getByRole("button", { name: "save", exact: true }).click();
+  await pane.getByText("The file changed on disk. Your unsaved draft is still open.").waitFor();
+  check("bravo: a conflicting save is refused and the other hand's bytes stay", read(bravo, "docs/future/lantern-without-beacon/index.md") === elsewhere);
+  check("bravo: the refused draft is still open", (await pane.locator("#editor-body").inputValue()) === "Changed in the embed.");
+  await pane.getByRole("button", { name: "cancel", exact: true }).click();
+
+  // polling while shown, hidden and shown again, on an item page
+  await page.evaluate(() => (location.hash = "#/r/7/i/lantern-beacon-one"));
+  await pane.locator(".item-title-row h2", { hasText: "Lantern beacon one" }).waitFor();
+  const shownReads = await quiet(page, "bravo", 4500);
+  const projectReads = (reads) => reads.filter((e) => e.path.endsWith("/v2/project")).length;
+  const itemReads = (reads) => reads.filter((e) => e.path.endsWith("/v2/items/lantern-beacon-one")).length;
+  observed("bravo reads in 4.5 s shown", `${projectReads(shownReads)} project, ${itemReads(shownReads)} item`);
+  check("bravo: the project and the item poll while shown", projectReads(shownReads) >= 2 && itemReads(shownReads) >= 2);
+  await page.getByRole("button", { name: "conversation" }).click();
+  await hashIs(page, "#/c/1");
+  const hiddenReads = await quiet(page, "bravo", 5000);
+  check("bravo: nothing is read while the host shows something else", hiddenReads.length === 0, hiddenReads);
+  const back = await logLength(page);
+  await page.getByRole("button", { name: "Ranger for bravo" }).click();
+  await hashIs(page, "#/r/7/i/lantern-beacon-one");
+  await page.waitForTimeout(600);
+  const resumed = (await logSince(page, back)).filter((e) => e.project === "bravo");
+  check("bravo: coming back reads the project and the item at once", projectReads(resumed) >= 1 && itemReads(resumed) >= 1, resumed);
+
+  // an unfinished edit, hidden and shown again
+  await pane.getByRole("button", { name: "edit", exact: true }).click();
+  await pane.locator("#editor-body").fill("Unsaved words, half written");
+  await page.getByRole("button", { name: "conversation" }).click();
+  await page.getByLabel("reply").fill("a reply in the host");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(2500);
+  await page.getByRole("button", { name: "Ranger for bravo" }).click();
+  await hashIs(page, "#/r/7/i/lantern-beacon-one");
+  check("bravo: the unfinished edit is still there", (await pane.locator("#editor-body").inputValue()) === "Unsaved words, half written");
+  check("bravo: the host's draft is still there", (await page.getByLabel("reply").inputValue()) === "a reply in the host");
+  await pane.getByRole("button", { name: "cancel", exact: true }).click();
+
+  // palette and isolation
+  await page.evaluate(() => (location.hash = "#/r/7"));
+  await pane.locator("a.v2-card", { hasText: "Lantern beacon one" }).waitFor();
+  const paint = () =>
+    page.evaluate(() => {
+      const shadow = document.getElementById("pane-bravo").shadowRoot;
+      const style = (selector) => getComputedStyle(shadow.querySelector(selector));
+      return {
+        bg: style(".embedded").backgroundColor,
+        text: style(".embedded").color,
+        font: style(".embedded").fontFamily,
+        card: style(".v2-card").backgroundColor,
+        lane: style(".lane").backgroundColor,
+      };
+    });
+  const light = await paint();
+  await shot(page, "bravo-roadmap-light");
+  check(
+    "palette: Ranger takes the host's light palette and face",
+    light.bg === "rgb(251, 250, 247)" && light.text === "rgb(29, 27, 22)" && light.card === "rgb(251, 250, 247)" && light.lane === "rgb(239, 236, 228)" && light.font.includes("Georgia"),
+    light,
+  );
+  await page.getByRole("button", { name: "palette" }).click();
+  const dark = await paint();
+  await shot(page, "bravo-roadmap-dark");
+  await page.evaluate(() => (location.hash = "#/r/7/i/staged-work"));
+  await pane.getByText("Stage one text from the stage file.").waitFor();
+  await shot(page, "bravo-item-dark");
+  await pane.getByRole("button", { name: "edit", exact: true }).click();
+  await shot(page, "bravo-editor-dark");
+  await pane.getByRole("button", { name: "cancel", exact: true }).click();
+  await page.evaluate(() => (location.hash = "#/r/7/queue"));
+  await pane.locator(".queue-row", { hasText: "Lantern beacon two" }).hover();
+  await shot(page, "bravo-queue-dark");
+  await page.evaluate(() => (location.hash = "#/r/7/search?q=beacon"));
+  await pane.locator(".search-count", { hasText: "3 items" }).waitFor();
+  await shot(page, "bravo-search-dark");
+  await page.evaluate(() => (location.hash = "#/r/7"));
+  await pane.locator("a.v2-card", { hasText: "Lantern beacon one" }).waitFor();
+  check("palette: and follows the host to its dark palette", dark.bg === "rgb(23, 24, 27)" && dark.text === "rgb(230, 227, 218)" && dark.lane === "rgb(32, 34, 39)", dark);
+  await page.getByRole("button", { name: "palette" }).click();
+  const isolation = await page.evaluate(() => {
+    const shadow = document.getElementById("pane-bravo").shadowRoot;
+    return {
+      hostApp: getComputedStyle(document.querySelector(".app")).display,
+      hostCard: getComputedStyle(document.getElementById("host-card")).borderTopWidth,
+      rangerApp: getComputedStyle(shadow.querySelector(".app")).display,
+      rangerCard: getComputedStyle(shadow.querySelector(".v2-card")).borderTopWidth,
+      rangerButton: getComputedStyle(shadow.querySelector("header button")).backgroundColor,
+      styles: document.querySelectorAll("style, link[rel=stylesheet]").length,
+      head: document.head.children.length,
+      body: document.body.children.length,
+      adopted: document.adoptedStyleSheets.length,
+    };
+  });
+  check("isolation: Ranger's rules leave the host's elements alone", isolation.hostApp === "grid" && isolation.hostCard === "5px", isolation);
+  check("isolation: the host's rules leave Ranger's elements alone", isolation.rangerApp === "flex" && isolation.rangerCard !== "5px" && isolation.rangerButton !== "rgb(0, 255, 0)", isolation);
+  check(
+    "isolation: nothing was added to the host's document",
+    isolation.styles === pageShape.styles && isolation.head === pageShape.head && isolation.body === pageShape.body && isolation.adopted === 0,
+    { before: pageShape, after: isolation },
+  );
+
+  // a drag across lanes inside the shadow root
+  await drag(page, pane.locator("a.v2-card", { hasText: "Compass rose" }), lane(pane, "pending"));
+  const moved = await until(() => read(bravo, "docs/future/compass-rose/index.md").includes("state: pending"));
+  check("bravo: a card dragged into another lane changes its state", moved);
+  check("bravo: the drag went through the supplied fetch", (await page.evaluate(() => window.host.log)).some((e) => e.method === "POST" && e.path.endsWith("/v2/items/compass-rose/state")));
+  check("bravo: the drag stays on the roadmap", (await page.evaluate(() => location.hash)) === "#/r/7");
+}
+
+async function embeddedV1(page) {
+  const pane = page.locator("#pane-charlie");
+  await page.getByRole("button", { name: "Ranger for charlie" }).click();
+  await hashIs(page, "#/r/9");
+  await pane.locator(".card", { hasText: "Charlie lantern" }).waitFor();
+  check("charlie: the v1 board mounts the named project", (await pane.getByText("Alpha only card").count()) === 0);
+  check("charlie: no mark or selector in the embedded header", (await pane.locator(".mark, .project-selector").count()) === 0);
+  await shot(page, "charlie-board-light");
+  const bravoWhileCharlie = await quiet(page, "bravo", 4500);
+  const boardReads = (await logSince(page, 0)).filter((e) => e.project === "charlie" && e.path.endsWith("/board"));
+  check("charlie: bravo is silent while charlie is shown", bravoWhileCharlie.length === 0, bravoWhileCharlie);
+  check("charlie: the board polls through the supplied fetch", boardReads.length >= 2);
+
+  // search and a tag filter
+  await pane.locator(".search-box").fill("lantern");
+  await pane.locator(".card", { hasText: "Charlie compass" }).waitFor({ state: "detached" });
+  check("charlie: search narrows the board", (await pane.locator(".card", { hasText: "Charlie lantern" }).count()) === 1);
+  check("charlie: the search went through the supplied fetch", (await page.evaluate(() => window.host.log)).some((e) => e.path === "/ranger/9/api/v1/projects/charlie/search?q=lantern"));
+  await pane.locator(".search-box").press("Escape");
+  await pane.locator(".card", { hasText: "Charlie compass" }).waitFor();
+  await pane.locator(".card", { hasText: "Charlie lantern" }).locator(".tag-pill", { hasText: "beacon" }).click();
+  await pane.locator(".filter-bar").waitFor();
+  check("charlie: a tag filter narrows the board", (await pane.locator(".card", { hasText: "Charlie compass" }).count()) === 0);
+  await pane.getByRole("button", { name: "clear" }).click();
+
+  // the modal and an unfinished raw edit, hidden and shown again
+  await pane.locator(".card", { hasText: "Charlie compass" }).click();
+  const modal = pane.locator(".modal-item");
+  await modal.waitFor();
+  const boxes = await page.evaluate(() => {
+    const shadow = document.getElementById("pane-charlie").shadowRoot;
+    const r = (el) => el.getBoundingClientRect().toJSON();
+    return { pane: r(document.getElementById("pane-charlie")), backdrop: r(shadow.querySelector(".modal-backdrop")) };
+  });
+  check(
+    "charlie: the modal covers the view, not the host's page",
+    boxes.backdrop.left >= boxes.pane.left - 1 && boxes.backdrop.right <= boxes.pane.right + 1 && boxes.backdrop.top >= boxes.pane.top - 1,
+    boxes,
+  );
+  await shot(page, "charlie-modal-light");
+  await modal.getByRole("button", { name: "edit raw content" }).click();
+  const raw = modal.locator("textarea.raw-editor");
+  const draft = (await raw.inputValue()) + "Unsaved v1 words.\n";
+  await raw.fill(draft);
+  await page.getByRole("button", { name: "conversation" }).click();
+  await page.getByLabel("reply").click();
+  await page.keyboard.press("Escape");
+  const charlieHidden = await quiet(page, "charlie", 4500);
+  check("charlie: nothing is read while hidden", charlieHidden.length === 0, charlieHidden);
+  await page.getByRole("button", { name: "Ranger for charlie" }).click();
+  await hashIs(page, "#/r/9");
+  check("charlie: Escape in the host left the modal and its edit", (await modal.count()) === 1 && (await raw.inputValue()) === draft);
+  await modal.getByRole("button", { name: "save", exact: true }).click();
+  await modal.getByRole("button", { name: "edit raw content" }).waitFor();
+  check("charlie: the save landed", read(charlie, `${roadmap}charlie-compass.md`) === draft);
+  check("charlie: the save went through the supplied fetch", (await page.evaluate(() => window.host.log)).some((e) => e.method === "PUT" && e.path.endsWith("/items/charlie-compass.md/content")));
+  check("charlie: only the intended file changed", status(charlie) === ` M ${roadmap}charlie-compass.md`, status(charlie));
+  await page.keyboard.press("Escape");
+  await modal.waitFor({ state: "detached" });
+
+  // a conflicting v1 save
+  await pane.locator(".card", { hasText: "Charlie map" }).click();
+  await modal.getByRole("button", { name: "edit raw content" }).click();
+  const elsewhere = v1("Charlie map", "inbox", [], "Changed by another hand.");
+  fs.writeFileSync(path.join(charlie, `${roadmap}charlie-map.md`), elsewhere);
+  await raw.fill(v1("Charlie map", "inbox", [], "Changed in the embed."));
+  await modal.getByRole("button", { name: "save", exact: true }).click();
+  await pane.locator(".notice", { hasText: "changed on disk — reloaded" }).waitFor();
+  check("charlie: a conflicting save is refused and the other hand's bytes stay", read(charlie, `${roadmap}charlie-map.md`) === elsewhere);
+  await page.keyboard.press("Escape");
+  await modal.waitFor({ state: "detached" });
+
+  // a drag across lanes inside the shadow root
+  await drag(page, pane.locator(".card", { hasText: "Charlie map" }), lane(pane, "researching"));
+  const moved = await until(() => read(charlie, `${roadmap}charlie-map.md`).includes("state: researching"));
+  check("charlie: a card dragged into another lane changes its state", moved);
+  check("charlie: the drag went through the supplied fetch", (await page.evaluate(() => window.host.log)).some((e) => e.method === "POST" && e.path.endsWith("/items/charlie-map.md/state")));
+  check("charlie: the dragged card shows in its new lane", (await lane(pane, "researching").locator(".card", { hasText: "Charlie map" }).count()) === 1);
+}
+
+async function lifecycle(page) {
+  const pane = page.locator("#pane-bravo");
+  await page.getByRole("button", { name: "Ranger for bravo" }).click();
+  await hashIs(page, "#/r/7");
+  await pane.locator("a.v2-card", { hasText: "Lantern beacon one" }).waitFor();
+  await page.waitForTimeout(500);
+  const projectReads = (reads) => reads.filter((e) => e.path.endsWith("/v2/project")).length;
+  const first = projectReads(await quiet(page, "bravo", 6500));
+  const mounted = await listeners(page);
+  observed("bravo project reads in 6.5 s, first mount", first);
+
+  await page.evaluate(() => window.host.unmount("bravo"));
+  const afterUnmount = await listeners(page);
+  const gone = await quiet(page, "bravo", 4500);
+  check("unmount: the view is gone from its shadow root", await page.evaluate(() => document.getElementById("pane-bravo").shadowRoot.childElementCount === 0));
+  check("unmount: no reads after unmount", gone.length === 0, gone);
+  // React keeps the one document selectionchange listener it adds per
+  // module instance; everything else bravo added goes with it.
+  const expected = minus(mounted, { ...bravoListeners, "document:selectionchange": 0 });
+  check("unmount: bravo's listener adds and removes balance, but React's selectionchange", same(afterUnmount, expected), { expected, afterUnmount });
+
+  await page.evaluate(() => window.host.remount("bravo"));
+  await pane.locator("a.v2-card", { hasText: "Lantern beacon one" }).waitFor();
+  await page.waitForTimeout(500);
+  const second = projectReads(await quiet(page, "bravo", 6500));
+  observed("bravo project reads in 6.5 s, after remount", second);
+  check("remount: one poller, as before", second >= 2 && second <= 4 && Math.abs(second - first) <= 1, { first, second });
+  check("remount: the same listener balance as the first mount", same(await listeners(page), mounted), { mounted, now: await listeners(page) });
+  await pane.getByRole("link", { name: "queue", exact: true }).click();
+  await hashIs(page, "#/r/7/queue");
+  check("remount: navigation still works", (await pane.locator(".surface-current", { hasText: "queue" }).count()) === 1);
+}
+
+// detection: an embedded view whose convention read fails, rejected or
+// answered with neither 200 nor 400, shows the failure and a retry and
+// opens no shell, so an outage cannot open a v1 project as v2.
+async function detection(page) {
+  const pane = page.locator("#pane-charlie");
+  await page.getByRole("button", { name: "Ranger for charlie" }).click();
+  await page.waitForFunction(() => location.hash.startsWith("#/r/9"));
+  await page.evaluate(() => {
+    window.host.unmount("charlie");
+    window.host.failing.charlie = () => Promise.reject(new TypeError("the host is offline"));
+  });
+  await page.evaluate(() => window.host.remount("charlie"));
+  const retry = pane.getByRole("button", { name: "retry" });
+  await retry.waitFor();
+  const shells = () => pane.locator(".app").count();
+  check(
+    "detection: a rejected fetch shows the failure and a retry, and no shell",
+    (await pane.getByText("ranger could not open charlie: the host is offline").count()) === 1 && (await shells()) === 0,
+  );
+  await page.evaluate(() => {
+    const body = JSON.stringify({ message: "the environment is starting" });
+    window.host.failing.charlie = () => Promise.resolve(new Response(body, { status: 503, headers: { "content-type": "application/json" } }));
+  });
+  await retry.click();
+  await pane.getByText("ranger could not open charlie: the environment is starting").waitFor();
+  check("detection: a 503 on retry shows its message, and no shell", (await shells()) === 0);
+  await page.evaluate(() => delete window.host.failing.charlie);
+  await retry.click();
+  await pane.locator(".card", { hasText: "Charlie lantern" }).waitFor();
+  check("detection: a retry after the outage opens charlie's v1 board", (await pane.locator(".board").count()) === 1 && (await pane.locator(".v2-header").count()) === 0);
+}
+
+try {
+  await main();
+} catch (err) {
+  failed++;
+  console.log(`FAIL      ${err instanceof Error ? err.stack : err}`);
+} finally {
+  await browser?.close();
+  host.close();
+  daemon.kill();
+}
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);
