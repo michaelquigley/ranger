@@ -27,18 +27,18 @@ func writeConfig(t *testing.T, content string) string {
 // naming the path.
 func TestDaemonBootstrapFailFast(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "config.yaml")
-	if _, _, err := daemonBootstrap(missing); err == nil || !strings.Contains(err.Error(), missing) || !strings.Contains(err.Error(), "create") {
+	if _, _, err := configBootstrap(missing, "daemon"); err == nil || !strings.Contains(err.Error(), missing) || !strings.Contains(err.Error(), "create") {
 		t.Errorf("missing config: err = %v", err)
 	}
 	// an existing-but-broken config gets "fix", never the create hint —
 	// the create wording would point wrong when the failure is a duplicate
 	// name or a bad override.
 	invalid := writeConfig(t, "projects: [\n")
-	if _, _, err := daemonBootstrap(invalid); err == nil || !strings.Contains(err.Error(), invalid) || strings.Contains(err.Error(), "at least one project root") {
+	if _, _, err := configBootstrap(invalid, "daemon"); err == nil || !strings.Contains(err.Error(), invalid) || strings.Contains(err.Error(), "at least one project root") {
 		t.Errorf("invalid config: err = %v", err)
 	}
 	empty := writeConfig(t, "projects: []\n")
-	if _, _, err := daemonBootstrap(empty); err == nil || !strings.Contains(err.Error(), "at least one") {
+	if _, _, err := configBootstrap(empty, "daemon"); err == nil || !strings.Contains(err.Error(), "at least one") {
 		t.Errorf("empty projects: err = %v", err)
 	}
 }
@@ -51,7 +51,7 @@ func TestDaemonBootstrapDegradedRoot(t *testing.T) {
 	broken := t.TempDir() // no roadmap directory
 	path := writeConfig(t, "projects:\n  - root: "+broken+"\n    name: broken\n")
 
-	cfg, mux, err := daemonBootstrap(path)
+	cfg, mux, err := configBootstrap(path, "daemon")
 	if err != nil {
 		t.Fatalf("a broken root must not gate bootstrap: %v", err)
 	}
@@ -89,7 +89,7 @@ func TestDaemonSourceReadsFresh(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := writeConfig(t, "projects:\n  - root: "+root+"\n    name: before\n")
-	_, mux, err := daemonBootstrap(path)
+	_, mux, err := configBootstrap(path, "daemon")
 	if err != nil {
 		t.Fatal(err)
 	}

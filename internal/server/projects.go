@@ -9,8 +9,9 @@ import (
 )
 
 // Source yields the current config, consulted fresh on every resolution.
-// the daemon's source re-reads the file per call so an edit takes effect on
-// the next request; serve's returns its synthesized config constantly.
+// the file-backed source the daemon and serve --config share re-reads the
+// file per call so an edit takes effect on the next request; single-project
+// serve's returns its synthesized config constantly.
 type Source func() (*config.Config, error)
 
 // Projects resolves project names to workspaces over a config source. no

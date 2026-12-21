@@ -88,7 +88,7 @@ func TestLoadRejections(t *testing.T) {
 	}{
 		{"absent projects", "port: 4114\n", "at least one root"},
 		{"empty projects", "projects: []\n", "at least one root"},
-		{"relative root", "projects:\n  - root: repos/ranger\n", "not absolute"},
+		{"relative root", "projects:\n  - root: repos/ranger\n", "not absolute; use an absolute project root or a path starting with ~/"},
 		{"empty-slug basename", "projects:\n  - root: /repos/☂☂☂\n", "slugifies to nothing"},
 		{"non-slug name", "projects:\n  - root: /repos/ranger\n    name: My Name\n", "not slug-shaped"},
 		{"duplicate names", "projects:\n  - root: /a/ranger\n  - root: /b/ranger\n", `share the name "ranger"`},

@@ -37,7 +37,7 @@ func newDaemonCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cfg, mux, err := daemonBootstrap(path)
+			cfg, mux, err := configBootstrap(path, "daemon")
 			if err != nil {
 				return err
 			}
@@ -102,20 +102,23 @@ func daemonConfigPath() (string, error) {
 	return filepath.Join(base, "ranger", "config.yaml"), nil
 }
 
-// daemonBootstrap validates the config once — fail-fast, naming the path
+// configBootstrap validates the config once — fail-fast, naming the path
 // and the fix — then assembles the shared mux over a file-backed source
-// that re-reads per request, so an edit takes effect on the next request
-// and a mid-flight parse failure surfaces as that request's plain error.
+// that re-reads whenever a request looks up or lists projects, so an edit
+// takes effect on the next such request and a mid-flight parse failure
+// surfaces as that request's plain error. the page and /embed/ never read
+// it.
 // deliberately no per-root load gate anywhere: degradation is the point.
-func daemonBootstrap(path string) (*config.Config, http.Handler, error) {
+// the daemon and serve --config share it; subject names which one refused.
+func configBootstrap(path, subject string) (*config.Config, http.Handler, error) {
 	cfg, err := config.Load(path)
 	if err != nil {
 		// name the fix the failure actually has: a missing file needs
 		// creating; every other load error already names its own repair.
 		if _, statErr := os.Stat(path); os.IsNotExist(statErr) {
-			return nil, nil, fmt.Errorf("%v\nthe daemon starts only on a valid config: create %s naming at least one project root", err, path)
+			return nil, nil, fmt.Errorf("%v\nthe %s starts only on a valid config: create %s naming at least one project root", err, subject, path)
 		}
-		return nil, nil, fmt.Errorf("%v\nthe daemon starts only on a valid config: fix %s and restart", err, path)
+		return nil, nil, fmt.Errorf("%v\nthe %s starts only on a valid config: fix %s and restart", err, subject, path)
 	}
 	mux, err := buildMux(server.NewProjects(func() (*config.Config, error) { return config.Load(path) }))
 	if err != nil {

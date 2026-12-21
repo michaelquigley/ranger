@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -14,32 +15,85 @@ import (
 	"github.com/michaelquigley/ranger/internal/api"
 	"github.com/michaelquigley/ranger/internal/config"
 	"github.com/michaelquigley/ranger/internal/server"
+	"github.com/michaelquigley/ranger/internal/workspace"
 	"github.com/michaelquigley/ranger/ui"
 	"github.com/spf13/cobra"
 )
 
-// newServeCmd runs the localhost server for the discovered root. it
-// checks for repository-level failures using the project's convention.
+// newServeCmd runs the localhost server in the foreground, without a
+// tray, over one project discovered upward from --project or over every
+// project in a --config file. one project fails fast on a bad repository;
+// a config's projects degrade per request, as the daemon's do.
 func newServeCmd() *cobra.Command {
 	var port int
+	var project, configPath string
 	cmd := &cobra.Command{
 		Use:   "serve",
-		Short: "run a localhost server for one discovered project",
+		Short: "run a localhost server for one discovered project or a config's projects",
 		Args:  cobra.NoArgs,
-		RunE: func(_ *cobra.Command, _ []string) error {
-			w, err := discovered()
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			// an empty value, often an unset shell variable, would
+			// otherwise fall back to the working directory.
+			for name, value := range map[string]string{"project": project, "config": configPath} {
+				if cmd.Flags().Changed(name) && value == "" {
+					return fmt.Errorf("--%s is empty", name)
+				}
+			}
+			bound, mux, banner, err := servePlan(project, configPath, port, cmd.Flags().Changed("port"))
 			if err != nil {
 				return err
 			}
-			cfg, mux, err := serveBootstrap(w.Root(), port)
-			if err != nil {
-				return err
-			}
-			return listen(cfg.Port, mux, fmt.Sprintf("serving %s", w.Root()))
+			return listen(bound, mux, banner)
 		},
 	}
-	cmd.Flags().IntVar(&port, "port", config.DefaultPort, "listen port on 127.0.0.1")
+	cmd.Flags().IntVar(&port, "port", config.DefaultPort, "listen port on 127.0.0.1 (overrides a config's port)")
+	cmd.Flags().StringVar(&project, "project", ".", "directory to discover the project from, upward")
+	cmd.Flags().StringVar(&configPath, "config", "", "serve every project in this config file, in the daemon's format")
+	// cobra counts only flags set on the command line, so the default
+	// --project never conflicts with --config.
+	cmd.MarkFlagsMutuallyExclusive("project", "config")
 	return cmd
+}
+
+// servePlan resolves serve's two modes into the port to bind, the mux and
+// the banner. the port is decided here, once, from the bootstrap config:
+// a later port: edit to a config file never moves the listener.
+func servePlan(project, configPath string, port int, portChanged bool) (int, http.Handler, string, error) {
+	if configPath != "" {
+		cfg, mux, err := configBootstrap(configPath, "server")
+		if err != nil {
+			return 0, nil, "", err
+		}
+		return resolvePort(cfg, port, portChanged), mux, fmt.Sprintf("serving %d projects from %s", len(cfg.Projects), configPath), nil
+	}
+	root, err := discoverFrom(project)
+	if err != nil {
+		return 0, nil, "", err
+	}
+	cfg, mux, err := serveBootstrap(root, port)
+	if err != nil {
+		return 0, nil, "", err
+	}
+	return cfg.Port, mux, fmt.Sprintf("serving %s", root), nil
+}
+
+// discoverFrom discovers the root upward from dir, as every other command
+// does from the working directory. dir is checked as supplied, before it
+// is resolved and cleaned, so a typo such as missing/.. refuses rather
+// than collapsing to the working directory.
+func discoverFrom(dir string) (string, error) {
+	info, err := os.Stat(dir)
+	if err != nil {
+		return "", fmt.Errorf("--project %s: %w", dir, err)
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("--project %s: not a directory", dir)
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", err
+	}
+	return workspace.DiscoverRoot(abs), nil
 }
 
 // serveBootstrap synthesizes the one-project config over root and builds
@@ -79,16 +133,21 @@ func buildMux(projects *server.Projects) (http.Handler, error) {
 	return mux, nil
 }
 
-// listen binds 127.0.0.1:port and serves until a signal lands; the bind
-// error surfaces plainly — nobody retries or scans.
+// listen binds 127.0.0.1:port, announces the bound address and serves
+// until a signal lands; the bind error surfaces plainly — nobody retries
+// or scans. the banner names the listener's address, so --port 0 prints
+// the port the system chose.
 func listen(port int, handler http.Handler, banner string) error {
-	addr := net.JoinHostPort("127.0.0.1", fmt.Sprintf("%d", port))
-	httpServer := &http.Server{Addr: addr, Handler: handler}
+	listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", fmt.Sprintf("%d", port)))
+	if err != nil {
+		return err
+	}
+	httpServer := &http.Server{Handler: handler}
+	dl.Infof("%s at http://%s", banner, listener.Addr())
 
 	errCh := make(chan error, 1)
 	go func() {
-		dl.Infof("%s at http://%s", banner, addr)
-		errCh <- httpServer.ListenAndServe()
+		errCh <- httpServer.Serve(listener)
 	}()
 
 	sigCh := make(chan os.Signal, 1)

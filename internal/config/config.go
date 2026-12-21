@@ -98,7 +98,8 @@ func (cfg *Config) normalize(origin string) error {
 // expandRoot expands a leading ~ and requires the result absolute after
 // cleaning: a tray daemon's working directory is whatever the desktop
 // session felt like, so a relative root is the wrong tree waiting to be
-// selected silently.
+// selected silently. serve --config keeps the same rule, so one file
+// means the same projects under either command.
 func expandRoot(root string) (string, error) {
 	if root == "~" || strings.HasPrefix(root, "~/") {
 		home, err := os.UserHomeDir()
@@ -109,7 +110,7 @@ func expandRoot(root string) (string, error) {
 	}
 	root = filepath.Clean(root)
 	if !filepath.IsAbs(root) {
-		return "", fmt.Errorf("not absolute; the daemon has no working directory to resolve against")
+		return "", fmt.Errorf("not absolute; use an absolute project root or a path starting with ~/")
 	}
 	return root, nil
 }

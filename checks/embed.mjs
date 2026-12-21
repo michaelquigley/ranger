@@ -5,29 +5,31 @@
 //
 // it builds a scratch binary from this tree (go build, never go install),
 // makes three disposable git checkouts, alpha (v1, the server's default),
-// bravo (v2) and charlie (v1), and runs `ranger daemon` over them with its
-// config and runtime file in scratch and no D-Bus, so no tray appears. a
-// small Node server plays mega: it serves checks/host.html and maps
-// /ranger/{id}/ onto Ranger, giving each project its own module URL. it
-// passes only the embedded build, that project's API requests carrying
-// the header the host's fetch adds, and that project's files; anything
-// else is refused and counted as a violation.
+// bravo (v2) and charlie (v1), and runs `ranger serve --config` over them
+// with the config in scratch. a small Node server plays mega: it serves
+// checks/host.html and maps /ranger/{id}/ onto Ranger, giving each project
+// its own module URL. it passes only the embedded build, that project's
+// API requests carrying the header the host's fetch adds, and that
+// project's files; anything else is refused and counted as a violation.
 //
-// the steps: standalone first, then bravo's v2 shell and charlie's v1
-// board mounted in the host (search, filters, Back, a link in a new tab,
-// a named search, saves, conflicts, an unfinished edit hidden and shown
-// again, polling while hidden, palette and isolation, unmount and
-// remount), then standalone again. lines marked OBSERVED are
-// measurements, not pass/fail steps, and shots/ in the scratch directory
-// holds screenshots of the embedded views for a look by eye.
+// the steps: serve from the command line first (flag exclusivity,
+// discovery from --project, port precedence and config reload), then
+// standalone, then bravo's v2 shell and charlie's v1 board mounted in the
+// host (search, filters, Back, a link in a new tab, a named search, saves,
+// conflicts, an unfinished edit hidden and shown again, polling while
+// hidden, palette and isolation, unmount and remount), then standalone
+// again. lines marked OBSERVED are measurements, not pass/fail steps, and
+// shots/ in the scratch directory holds screenshots of the embedded views
+// for a look by eye.
 //
-// RANGER_CHECK_PORT (default 18610) is Ranger's port, and the host takes
-// the next one. RANGER_CHECKS_DIR (default the system temp directory)
-// holds the run's scratch directory, which is left for inspection.
+// RANGER_CHECK_PORT (default 18610) is Ranger's port, the host takes the
+// next one and the command-line step the two after that.
+// RANGER_CHECKS_DIR (default the system temp directory) holds the run's
+// scratch directory, which is left for inspection.
 // RANGER_CHECK_BROWSER=firefox runs the pages in Playwright's Firefox,
 // once it is installed (see checks/README.md).
 
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -115,7 +117,7 @@ const status = (root) => git(root, "status", "--porcelain").split("\n").filter(B
 const read = (root, rel) => fs.readFileSync(path.join(root, rel), "utf8");
 const alphaBefore = read(alpha, `${roadmap}alpha-only-card.md`);
 
-// Ranger: a scratch binary, the daemon over the three checkouts
+// Ranger: a scratch binary, serve --config over the three checkouts
 
 const manifest = path.join(repo, "ui/dist/embed/manifest.json");
 if (!fs.existsSync(manifest)) {
@@ -124,22 +126,21 @@ if (!fs.existsSync(manifest)) {
 }
 const bin = path.join(scratch, "ranger");
 execFileSync("go", ["build", "-o", bin, "./cmd/ranger"], { cwd: repo, stdio: "inherit" });
-const config = path.join(scratch, "config");
-fs.mkdirSync(path.join(config, "ranger"), { recursive: true });
+// the config names configPort and --port overrides it; the command-line
+// step checks that configPort applies without --port. the command-line
+// step's second servers use sparePort.
+const sparePort = rangerPort + 2;
+const configPort = rangerPort + 3;
+const config = path.join(scratch, "config.yaml");
+const configText = `projects:\n${[alpha, bravo, charlie].map((root) => `  - root: ${root}\n`).join("")}default: alpha\nport: ${configPort}\n`;
+fs.writeFileSync(config, configText);
 fs.mkdirSync(path.join(scratch, "home"), { recursive: true });
-fs.writeFileSync(
-  path.join(config, "ranger/config.yaml"),
-  `projects:\n${[alpha, bravo, charlie].map((root) => `  - root: ${root}\n`).join("")}default: alpha\nport: ${rangerPort}\n`,
-);
-const daemonLog = fs.openSync(path.join(scratch, "daemon.log"), "w");
-const daemon = spawn(bin, ["daemon"], {
-  env: {
-    PATH: process.env.PATH,
-    HOME: path.join(scratch, "home"),
-    XDG_CONFIG_HOME: config,
-    DBUS_SESSION_BUS_ADDRESS: "unix:path=/nonexistent",
-  },
-  stdio: ["ignore", daemonLog, daemonLog],
+const serveEnv = { PATH: process.env.PATH, HOME: path.join(scratch, "home"), XDG_CONFIG_HOME: path.join(scratch, "home", ".config") };
+const serveLog = fs.openSync(path.join(scratch, "serve.log"), "w");
+const server = spawn(bin, ["serve", "--config", "config.yaml", "--port", String(rangerPort)], {
+  cwd: scratch,
+  env: serveEnv,
+  stdio: ["ignore", serveLog, serveLog],
 });
 
 // the host: host.html, and /ranger/{id}/ mapped onto Ranger for one project
@@ -191,15 +192,8 @@ const browserType = process.env.RANGER_CHECK_BROWSER === "firefox" ? firefox : c
 let browser;
 
 async function main() {
-  for (let i = 0; ; i++) {
-    try {
-      if ((await fetch(`${ranger}/api/v1/projects`)).ok) break;
-    } catch {
-      // not listening yet
-    }
-    if (i > 100) throw new Error("ranger daemon did not answer; see daemon.log");
-    await new Promise((r) => setTimeout(r, 100));
-  }
+  if (!(await answers(ranger))) throw new Error("ranger serve did not answer; see serve.log");
+  await cli();
   browser = await browserType.launch();
   observed("browser", `${browserType.name()} ${browser.version()}`);
   observed("scratch", scratch);
@@ -220,6 +214,81 @@ async function main() {
   check("the proxy saw no project index read", !proxied.some((r) => r.path.startsWith("/api/v1/projects?") || r.path === "/api/v1/projects"));
   check("each project loaded its module from its own URL", ["bravo", "charlie"].every((p) => proxied.some((r) => r.project === p && /^\/embed\/embed-.*\.js$/.test(r.path))));
   check("alpha, the default, is untouched", status(alpha) === "" && read(alpha, `${roadmap}alpha-only-card.md`) === alphaBefore);
+}
+
+// answers waits for a Ranger at origin to serve its project index, and
+// returns the index, or null after about ten seconds.
+async function answers(origin) {
+  for (let i = 0; i < 100; i++) {
+    try {
+      const res = await fetch(`${origin}/api/v1/projects`);
+      if (res.ok) return await res.json();
+    } catch {
+      // not listening yet
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return null;
+}
+const names = (index) => (index?.projects ?? []).map((p) => `${p.name}:${p.available}`).sort().join(" ");
+
+// refused runs a serve that must exit before binding, and returns its output.
+function refused(args, cwd = scratch) {
+  const run = spawnSync(bin, ["serve", ...args], { cwd, env: serveEnv, encoding: "utf8", timeout: 10000 });
+  return { exited: run.status !== null && run.status !== 0, output: run.stdout + run.stderr };
+}
+
+// briefly runs a second serve on its own port and returns its index.
+async function briefly(args, port, cwd = scratch) {
+  const child = spawn(bin, ["serve", ...args], { cwd, env: serveEnv, stdio: "ignore" });
+  const exited = new Promise((r) => child.once("exit", r));
+  try {
+    return await answers(`http://127.0.0.1:${port}`);
+  } finally {
+    child.kill();
+    await exited;
+  }
+}
+
+// the serve modes from the command line, before any page opens.
+async function cli() {
+  const index = await answers(ranger);
+  check("serve --config: both conventions' checkouts are served", names(index) === "alpha:true bravo:true charlie:true", names(index));
+  check("serve --config: an explicit --port overrides the config's port", !(await fetch(`http://127.0.0.1:${configPort}/`).then(() => true, () => false)));
+
+  const both = refused(["--project", "projects/bravo", "--config", "config.yaml"]);
+  check("serve: an explicit --project with --config refuses", both.exited && both.output.includes("none of the others"), both.output);
+  for (const flag of ["--project", "--config"]) {
+    const empty = refused([`${flag}=`, "--port", String(sparePort)]);
+    check(`serve: an explicitly empty ${flag} refuses`, empty.exited && empty.output.includes(`${flag} is empty`), empty.output);
+  }
+  const missing = refused(["--project", "projects/nowhere", "--port", String(sparePort)]);
+  check("serve: a missing --project directory refuses before discovery", missing.exited && missing.output.includes("--project projects/nowhere"), missing.output);
+
+  const relative = await briefly(["--project", "bravo/docs/future/compass-rose", "--port", String(sparePort)], sparePort, path.join(scratch, "projects"));
+  check("serve --project: a relative subdirectory discovers v2 bravo upward", names(relative) === "bravo:true", names(relative));
+  const absolute = await briefly(["--project", path.join(charlie, "docs/future/roadmap"), "--port", String(sparePort)], sparePort);
+  check("serve --project: an absolute subdirectory discovers v1 charlie upward", names(absolute) === "charlie:true", names(absolute));
+  const cwd = await briefly(["--port", String(sparePort)], sparePort, path.join(alpha, "docs"));
+  check("serve: without --project it discovers from the working directory", names(cwd) === "alpha:true", names(cwd));
+  const configured = await briefly(["--config", config], configPort);
+  check("serve --config: without --port it binds the config's port", names(configured) === "alpha:true bravo:true charlie:true", names(configured));
+
+  // reload, read through the project index, which looks up the config on
+  // every request: a missing root degrades only its project, a broken file
+  // fails the index until it heals, and the listener stays where it was
+  // bound.
+  fs.writeFileSync(config, `projects:\n${[alpha, bravo, charlie, path.join(scratch, "projects", "delta")].map((root) => `  - root: ${root}\n`).join("")}default: alpha\nport: ${sparePort}\n`);
+  const grown = await answers(ranger);
+  check("reload: an added project shows in the next index, unavailable while its root is missing", names(grown) === "alpha:true bravo:true charlie:true delta:false", names(grown));
+  check("reload: a port edit does not move the listener", !(await fetch(`http://127.0.0.1:${sparePort}/`).then(() => true, () => false)));
+  fs.writeFileSync(config, "projects: [\n");
+  const broken = await fetch(`${ranger}/api/v1/projects`);
+  const brokenBody = await broken.text();
+  check("reload: a broken config fails the index plainly and the server stays up", !broken.ok && brokenBody.includes("yaml:"), brokenBody);
+  fs.writeFileSync(config, configText);
+  const healed = await answers(ranger);
+  check("reload: the next good save heals", names(healed) === "alpha:true bravo:true charlie:true", names(healed));
 }
 
 // standalone Ranger, before and after the embedded steps
@@ -647,7 +716,7 @@ try {
 } finally {
   await browser?.close();
   host.close();
-  daemon.kill();
+  server.kill();
 }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
