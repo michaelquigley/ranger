@@ -1,11 +1,9 @@
-import type { V2Project } from "./api";
+import type { SearchCriteria, V2Project } from "./api";
 import { routePath } from "./route";
 
 export const searchFilters = ["kind", "tag", "subsystem", "milestone"] as const;
 type SearchFilter = (typeof searchFilters)[number];
-type Criteria = Record<"q" | SearchFilter, string>;
-
-export function searchCriteria(query: string): Criteria {
+export function searchCriteria(query: string): SearchCriteria {
   const params = new URLSearchParams(query);
   return {
     q: params.get("q") ?? "",
@@ -16,7 +14,7 @@ export function searchCriteria(query: string): Criteria {
   };
 }
 
-export function searchPath(project: string, criteria: Criteria): string {
+export function searchPath(project: string, criteria: SearchCriteria): string {
   const params = new URLSearchParams();
   for (const field of ["q", ...searchFilters] as const) {
     if (criteria[field]) params.set(field, criteria[field]);
@@ -60,7 +58,7 @@ export function filterOptions(items: SearchItem[], filter: SearchFilter, selecte
 type Excerpt = { before: string; match: string; after: string };
 type Hit = { item: SearchItem; titleRank: number; excerpt?: Excerpt };
 
-export function searchItems(items: SearchItem[], criteria: Criteria): Hit[] {
+export function searchItems(items: SearchItem[], criteria: SearchCriteria): Hit[] {
   const words = [...new Set(criteria.q.match(/\S+/g) ?? [])];
   const terms = words.map((word) => new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "iu"));
   const hits: Hit[] = [];

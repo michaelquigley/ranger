@@ -70,6 +70,22 @@ A key left out declares no list for that field. An empty list such as `tags: []`
 
 A YAML document-start marker (`---`) anywhere in the file, including the first line, makes the vocabulary unreadable. Ranger names the file and the marker, which you remove to repair it. A final document-end marker (`...`) may be followed only by blank lines and comments. A key after it lies outside the mapping, and ranger says so. Any problem with the file withholds all three lists and leaves items readable and editable.
 
+## Named searches
+
+The browser's **Save search** writes `docs/future/.ranger/searches.yaml`. Commit the file to share the shortcuts across checkouts. It is an optional YAML block mapping in header order, with one name and its inline criteria mapping per line. Use LF or CRLF and omit the `---` document-start marker. Names are unique and case-sensitive, with no surrounding whitespace. The key for a new name must fit YAML's 1,024-character limit after quoting. Comments and blank lines can sit between entries.
+
+```yaml
+# Shortcuts used in triage
+Hover bugs: {q: hover, kind: defect}
+UI for v1: {tag: review, subsystem: ui, milestone: v1}
+```
+
+The `q` string holds the query text. The `kind`, `tag`, `subsystem` and `milestone` strings hold the selected values. An omitted key or an empty string (`""`) leaves that criterion unset. `{}` is an unfiltered search. Quote values containing YAML punctuation. A shortcut keeps its criteria even when the checkout has no matching items. Open it from the header to search that checkout.
+
+A missing, empty or comment-only file supplies no shortcuts. Ranger appends a new name after the last shortcut. Saving the same name replaces only the inline criteria mapping, including clearing omitted selections. It preserves the name's spelling, spacing outside the braces, comments and neighboring lines. The write checks the version the browser read. A malformed file withholds shortcuts and disables saving until the file is repaired, while the ordinary Search page still works. As with other v2 files, write values directly and keep the sidecar inside the project.
+
+The × beside a shortcut removes that entry's line under the same version guard. All other lines stay byte for byte, including standalone comments and any final YAML document-end marker. Removing the last shortcut can leave an empty file or just its comments and footer. The current page and Search URL stay in place.
+
 ## Designs, plans and stages
 
 Keep the design in `design.md` and the plan's shared setup in `plan.md`. The plan's frontmatter is optional. When posting a Mercurius verdict, include its session. List stages in execution order using the filenames without `.md`.
@@ -102,7 +118,7 @@ Needs you collects item and stage requests and built stages awaiting acceptance.
 
 From inside the project, run `ranger roadmap`, `ranger queue`, `ranger needs`, `ranger show <slug>` or `ranger flags`. Each command reads the files fresh. Capture with `ranger` and a title, as in v1, and change a state with `ranger state <slug> <state>`. In the browser, `ranger serve` or the daemon also offers capture, drag between lanes and within Horizon and Pending, the view control, the item editor, and delete. An editor works for all of it too.
 
-Use **Search** in the project header to look up an item by words in its title or Markdown body, or by kind, tag, subsystem and milestone. Search also finds items in neither view. The URL keeps the criteria.
+Use **Search** in the project header to look up an item by words in its title or Markdown body, or by kind, tag, subsystem and milestone. Search also finds items in neither view. The URL keeps the criteria. **Save search** names the current criteria for reuse from the header.
 
 Browser capture takes a title and an optional body and puts the item in the Inbox. Set its other fields from the pencil on the item page. The form shows title, kind, tags, subsystems, milestone and the Markdown body, even when a field is empty. Pick a kind or leave it unset. Pick tags, subsystems and a milestone from the project's suggestions or type your own. A value typed but not yet added with Enter is still saved. A value the project's declared list lacks carries a quiet “item only” label, and the label clears once the list gains it. Saving writes only the fields you changed, and only to the item. A field ranger cannot read, such as `kind: task`, shows as written with the reason, and the form leaves it alone. Fix it with **edit raw markdown**, which opens the whole `index.md`. When the frontmatter cannot be read at all, the pencil opens the raw file directly with the reason. If the file changes on disk while you edit, the save is refused and your draft stays open. In a v1 project, quote a multiword capture title that begins with a command word, for example `ranger "queue follow-up"`. A quoted reserved word on its own still invokes the command.
 

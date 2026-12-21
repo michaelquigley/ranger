@@ -662,10 +662,44 @@ textarea {
 
 /* v2 surfaces: labels and chrome are bold lowercase,
    as the board's lane headers are. */
+.v2-header,
+.surface-nav {
+  flex-wrap: wrap;
+}
+
 .surface-nav {
   display: flex;
   gap: 1rem;
   align-items: baseline;
+}
+
+.saved-search-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.saved-search-nav .saved-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.8rem;
+}
+
+.saved-search-nav a {
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.saved-search-nav a:hover {
+  color: var(--accent);
+}
+
+.saved-search-nav .saved-delete {
+  border: 0;
+  background: transparent;
+  padding: 0 0.1rem;
+  font: inherit;
 }
 
 .surface-link {
@@ -701,9 +735,26 @@ textarea {
   margin: 0.5rem auto 0;
 }
 
-.project-search h2 {
+.search-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin: 0 0 0.75rem;
+}
+
+.search-heading h2 {
+  margin: 0;
   font-size: 1.25rem;
+}
+
+.save-search-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
 }
 
 .search-controls label {

@@ -7,14 +7,15 @@ import { freshest } from "./live";
 import { followLink, usePathAndQuery } from "./nav";
 import { ProjectSelector } from "./ProjectSelector";
 import { routeFromPath, routePath, type Route, type Surface } from "./route";
+import { searchPath } from "./search";
 import { FlagsView, NeedsView, QueueView, RoadmapView } from "./V2Surfaces";
 import { ItemPage } from "./V2ItemPage";
 import { SearchPage } from "./V2Search";
 
 // V2Actions is what a surface needs to write: the project-bound API and
-// the shell's outcome path. drag, the view control and delete resolve
-// every outcome through apply. capture keeps a validation refusal or a
-// collision in its modal and passes the rest. the item page's two editors
+// the shell's outcome path. drag, the view control, delete and saved
+// searches resolve every outcome through apply. capture keeps a validation
+// refusal or collision in its modal and passes the rest. the item page's two editors
 // pass it only a successful save; on a conflict or refusal the editor shows
 // the message inline and keeps the draft open. holdDraft is the item page
 // saying an editor is open, so a failed refresh shows beside it instead of
@@ -47,6 +48,7 @@ export function V2Shell({ project }: { project: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [draftOpen, setDraftOpen] = useState(false);
+  const [removingSearch, setRemovingSearch] = useState(false);
   // A poll already in flight must not overwrite a fresh mutation response.
   const writes = useRef(0);
 
@@ -106,6 +108,19 @@ export function V2Shell({ project }: { project: string }) {
     [reload, refreshIndex],
   );
   const actions = useMemo(() => ({ api, apply, holdDraft: setDraftOpen }), [api, apply]);
+  const searches = data?.savedSearches;
+
+  const removeSearch = async (name: string) => {
+    if (!searches?.version || removingSearch) return;
+    setRemovingSearch(true);
+    try {
+      apply(await api.removeSearch(name, searches.version));
+    } catch (err) {
+      apply({ kind: "fault", message: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setRemovingSearch(false);
+    }
+  };
 
   useEffect(() => {
     document.title = `${project} — ranger`;
@@ -125,13 +140,35 @@ export function V2Shell({ project }: { project: string }) {
 
   return (
     <div className="app">
-      <header>
+      <header className="v2-header">
         <span className="mark" title="ranger">
           <RangerMark />
         </span>
         <ProjectSelector index={index} current={project} />
         <SurfaceNav project={project} current={route.surface} data={data} />
         <CaptureIcon onClick={() => setCaptureOpen(true)} />
+        {searches && searches.entries.length > 0 && (
+          <nav className="saved-search-nav" aria-label="Saved searches">
+            {searches.entries.map(({ name, criteria }) => {
+              const label = `Remove saved search ${name}`;
+              return (
+                <span key={name} className="saved-pill">
+                  <a href={searchPath(project, criteria)} onClick={followLink}>{name}</a>
+                  <button
+                    type="button"
+                    className="saved-delete"
+                    aria-label={label}
+                    title={label}
+                    disabled={removingSearch}
+                    onClick={() => void removeSearch(name)}
+                  >
+                    ×
+                  </button>
+                </span>
+              );
+            })}
+          </nav>
+        )}
       </header>
       {notice && (
         <div className="notice" onClick={() => setNotice(null)}>
@@ -157,7 +194,7 @@ export function V2Shell({ project }: { project: string }) {
 }
 
 function conflictNotice(conflict: Conflict): string {
-  if (conflict.reason === "item_conflict" || conflict.reason === "view_conflict") {
+  if (conflict.reason === "item_conflict" || conflict.reason === "view_conflict" || conflict.reason === "searches_conflict") {
     return `changed on disk — reloaded (${conflict.message})`;
   }
   return conflict.message;
@@ -174,7 +211,7 @@ function Body({ route, query, data, actions }: { route: Route; query: string; da
     case "flags":
       return <FlagsView data={data} />;
     case "search":
-      return <SearchPage data={data} query={query} />;
+      return <SearchPage data={data} query={query} actions={actions} />;
     case "item":
       return <ItemPage key={route.slug} actions={actions} slug={route.slug ?? ""} data={data} />;
   }

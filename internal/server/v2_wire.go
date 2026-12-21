@@ -125,6 +125,21 @@ func optText(text string) api.OptString {
 	return api.NewOptString(text)
 }
 
+func wireV2SavedSearches(file v2.SavedSearchFile) api.V2SavedSearches {
+	out := api.V2SavedSearches{Entries: make([]api.V2SavedSearch, 0, len(file.Entries))}
+	if file.Err != nil {
+		out.Error = api.NewOptString(file.Err.Error())
+		return out
+	}
+	out.Version = api.NewOptString(file.Version)
+	for _, entry := range file.Entries {
+		out.Entries = append(out.Entries, api.V2SavedSearch{
+			Name: entry.Name, Criteria: api.V2SearchCriteria(entry.Criteria),
+		})
+	}
+	return out
+}
+
 // wireV2Suggestions keeps an undeclared list absent and a declared empty
 // one present, which the encoder tells apart by nil.
 func wireV2Suggestions(vocabulary model.Vocabulary, err error) api.V2Suggestions {

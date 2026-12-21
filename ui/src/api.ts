@@ -10,6 +10,7 @@ export type SavedFilter = components["schemas"]["savedFilter"];
 export type ProjectIndex = components["schemas"]["projectIndex"];
 export type ProjectStatus = components["schemas"]["projectStatus"];
 export type V2Project = components["schemas"]["v2Project"];
+export type SearchCriteria = components["schemas"]["v2SearchCriteria"];
 export type V2View = components["schemas"]["v2View"];
 export type V2Lane = components["schemas"]["v2Lane"];
 export type V2State = components["schemas"]["v2State"];
@@ -212,6 +213,24 @@ export type Api = ReturnType<typeof makeApi>;
 export function makeV2Api(project: string) {
   return {
     project,
+
+    async saveSearch(name: string, criteria: SearchCriteria, expectedVersion: string): Promise<V2Outcome> {
+      const { data, error, response } = await client.POST("/projects/{project}/v2/searches", {
+        params: { path: { project } },
+        body: { name, criteria, expectedVersion },
+      });
+      if (data) return { kind: "ok", project: data };
+      return failure(response.status, error);
+    },
+
+    async removeSearch(name: string, expectedVersion: string): Promise<V2Outcome> {
+      const { data, error, response } = await client.POST("/projects/{project}/v2/searches/remove", {
+        params: { path: { project } },
+        body: { name, expectedVersion },
+      });
+      if (data) return { kind: "ok", project: data };
+      return failure(response.status, error);
+    },
 
     async fetchProject(): Promise<V2Project> {
       const { data, error, response } = await client.GET("/projects/{project}/v2/project", {

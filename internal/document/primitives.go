@@ -22,6 +22,8 @@ type LineSpan struct {
 type Field struct {
 	Name  string
 	Value any
+	// ValueLine and ValueColumn are the value's one-based YAML source position.
+	ValueLine, ValueColumn int
 	// Span is suitable for replacement only when the field occupies its own
 	// lines in a block mapping.
 	Span LineSpan
@@ -62,7 +64,7 @@ func parseFields(raw []byte, keep func(string) bool, rule Rule) ([]Field, error)
 		value, err := nodeToPlain(entry.val, 0)
 		span := spans[i]
 		fields = append(fields, Field{
-			Name: entry.name, Value: value, Err: err,
+			Name: entry.name, Value: value, Err: err, ValueLine: entry.val.Line, ValueColumn: entry.val.Column,
 			Span: LineSpan{Start: span.start, End: span.end, Indent: span.indent, Comment: span.comment},
 		})
 	}

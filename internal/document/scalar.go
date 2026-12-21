@@ -14,6 +14,12 @@ func emitScalar(s string) string {
 	if plainSafe(s) {
 		return s
 	}
+	return EmitQuotedScalar(s)
+}
+
+// EmitQuotedScalar is the quoted form for layouts where a plain scalar
+// would need additional rules, such as inside a flow mapping.
+func EmitQuotedScalar(s string) string {
 	return strconv.Quote(s)
 }
 

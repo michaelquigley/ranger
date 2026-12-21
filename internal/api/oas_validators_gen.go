@@ -140,6 +140,8 @@ func (s ConflictReason) Validate() error {
 		return nil
 	case "view_conflict":
 		return nil
+	case "searches_conflict":
+		return nil
 	case "slug_collision":
 		return nil
 	default:
@@ -1322,6 +1324,17 @@ func (s *V2Project) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.SavedSearches.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "savedSearches",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if s.Needs == nil {
 			return errors.New("nil is invalid value")
 		}
@@ -1423,6 +1436,29 @@ func (s V2Relation) Validate() error {
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
+}
+
+func (s *V2SavedSearches) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Entries == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "entries",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
 }
 
 func (s *V2SearchFields) Validate() error {

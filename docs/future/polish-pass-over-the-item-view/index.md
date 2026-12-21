@@ -1,0 +1,12 @@
+---
+title: polish pass over the item view
+state: pending
+since: 2026-12-11
+created: 2026-12-11
+kind: punchlist
+subsystems:
+  - ui
+milestone: v0.1.x
+---
+
+we should do a specific polish pass over the document (detail) view.

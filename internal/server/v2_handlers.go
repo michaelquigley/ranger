@@ -47,6 +47,7 @@ func freshV2Project(root, name string) (*api.V2Project, error) {
 			Body: item.Body, Subsystems: append([]string{}, item.Subsystems...), Milestone: optText(item.Milestone),
 		}
 	}
+	out.SavedSearches = wireV2SavedSearches(v2.LoadSavedSearches(root))
 	return out, nil
 }
 

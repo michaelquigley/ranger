@@ -256,6 +256,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project}/v2/searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** append a named search or replace its criteria in place */
+        post: operations["saveV2Search"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project}/v2/searches/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** remove one named search under the searches file version */
+        post: operations["removeV2Search"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project}/v2/items/{slug}": {
         parameters: {
             query?: never;
@@ -514,8 +552,28 @@ export interface components {
             search: {
                 [key: string]: components["schemas"]["v2SearchFields"];
             };
+            savedSearches: components["schemas"]["v2SavedSearches"];
             needs: components["schemas"]["v2Need"][];
             flags: components["schemas"]["v2Flag"][];
+        };
+        v2SavedSearches: {
+            entries: components["schemas"]["v2SavedSearch"][];
+            /** @description the searches file's hash, or "absent" if it does not exist. */
+            version?: string;
+            /** @description when set, there are no shortcuts or version. */
+            error?: string;
+        };
+        v2SavedSearch: {
+            name: string;
+            criteria: components["schemas"]["v2SearchCriteria"];
+        };
+        /** @description empty strings are unset, including when replacing a saved search. */
+        v2SearchCriteria: {
+            q: string;
+            kind: string;
+            tag: string;
+            subsystem: string;
+            milestone: string;
         };
         v2SearchFields: {
             /** @description the Markdown body returned by the v2 item reader. */
@@ -690,7 +748,7 @@ export interface components {
         };
         conflict: {
             /** @enum {string} */
-            reason: "item_conflict" | "order_conflict" | "filters_conflict" | "view_conflict" | "slug_collision";
+            reason: "item_conflict" | "order_conflict" | "filters_conflict" | "view_conflict" | "searches_conflict" | "slug_collision";
             message: string;
             /** @description capture collisions; the preserved .capture- draft. */
             tempPath?: string;
@@ -735,7 +793,7 @@ export interface components {
                 "application/json": components["schemas"]["errorResponse"];
             };
         };
-        /** @description guard refusal. item_conflict, order_conflict, filters_conflict and view_conflict mean the reader's copy went stale — reload. view_conflict is a v2 roadmap.yaml or queue.yaml guard. slug_collision is a no-clobber refusal and carries structured recovery paths. */
+        /** @description guard refusal. item_conflict, order_conflict, filters_conflict, view_conflict and searches_conflict mean the reader's copy went stale — reload. view_conflict is a v2 roadmap.yaml or queue.yaml guard. searches_conflict is a v2 searches.yaml guard. slug_collision is a no-clobber refusal and carries structured recovery paths. */
         conflict: {
             headers: {
                 [name: string]: unknown;
@@ -1155,6 +1213,57 @@ export interface operations {
             };
             400: components["responses"]["wrongConvention"];
             404: components["responses"]["notFound"];
+            default: components["responses"]["serverError"];
+        };
+    };
+    saveV2Search: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    criteria: components["schemas"]["v2SearchCriteria"];
+                    expectedVersion: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["freshV2Project"];
+            400: components["responses"]["validationError"];
+            404: components["responses"]["notFound"];
+            409: components["responses"]["conflict"];
+            default: components["responses"]["serverError"];
+        };
+    };
+    removeV2Search: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    expectedVersion: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["freshV2Project"];
+            400: components["responses"]["validationError"];
+            404: components["responses"]["notFound"];
+            409: components["responses"]["conflict"];
             default: components["responses"]["serverError"];
         };
     };

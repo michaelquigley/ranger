@@ -340,23 +340,26 @@ func (*Conflict) deleteV2ItemRes()   {}
 func (*Conflict) patchV2FieldsRes()  {}
 func (*Conflict) placeV2ItemRes()    {}
 func (*Conflict) removeV2ItemRes()   {}
+func (*Conflict) removeV2SearchRes() {}
 func (*Conflict) renameToSlugRes()   {}
 func (*Conflict) reorderLaneRes()    {}
 func (*Conflict) retitleItemRes()    {}
 func (*Conflict) saveContentRes()    {}
 func (*Conflict) saveFiltersRes()    {}
 func (*Conflict) saveV2ContentRes()  {}
+func (*Conflict) saveV2SearchRes()   {}
 func (*Conflict) setV2StateRes()     {}
 func (*Conflict) transitionItemRes() {}
 
 type ConflictReason string
 
 const (
-	ConflictReasonItemConflict    ConflictReason = "item_conflict"
-	ConflictReasonOrderConflict   ConflictReason = "order_conflict"
-	ConflictReasonFiltersConflict ConflictReason = "filters_conflict"
-	ConflictReasonViewConflict    ConflictReason = "view_conflict"
-	ConflictReasonSlugCollision   ConflictReason = "slug_collision"
+	ConflictReasonItemConflict     ConflictReason = "item_conflict"
+	ConflictReasonOrderConflict    ConflictReason = "order_conflict"
+	ConflictReasonFiltersConflict  ConflictReason = "filters_conflict"
+	ConflictReasonViewConflict     ConflictReason = "view_conflict"
+	ConflictReasonSearchesConflict ConflictReason = "searches_conflict"
+	ConflictReasonSlugCollision    ConflictReason = "slug_collision"
 )
 
 // AllValues returns all ConflictReason values.
@@ -366,6 +369,7 @@ func (ConflictReason) AllValues() []ConflictReason {
 		ConflictReasonOrderConflict,
 		ConflictReasonFiltersConflict,
 		ConflictReasonViewConflict,
+		ConflictReasonSearchesConflict,
 		ConflictReasonSlugCollision,
 	}
 }
@@ -380,6 +384,8 @@ func (s ConflictReason) MarshalText() ([]byte, error) {
 	case ConflictReasonFiltersConflict:
 		return []byte(s), nil
 	case ConflictReasonViewConflict:
+		return []byte(s), nil
+	case ConflictReasonSearchesConflict:
 		return []byte(s), nil
 	case ConflictReasonSlugCollision:
 		return []byte(s), nil
@@ -402,6 +408,9 @@ func (s *ConflictReason) UnmarshalText(data []byte) error {
 		return nil
 	case ConflictReasonViewConflict:
 		*s = ConflictReasonViewConflict
+		return nil
+	case ConflictReasonSearchesConflict:
+		*s = ConflictReasonSearchesConflict
 		return nil
 	case ConflictReasonSlugCollision:
 		*s = ConflictReasonSlugCollision
@@ -1736,6 +1745,39 @@ func (s *RemoveV2ItemReq) SetExpectedVersion(val string) {
 	s.ExpectedVersion = val
 }
 
+type RemoveV2SearchBadRequest ErrorResponse
+
+func (*RemoveV2SearchBadRequest) removeV2SearchRes() {}
+
+type RemoveV2SearchNotFound ErrorResponse
+
+func (*RemoveV2SearchNotFound) removeV2SearchRes() {}
+
+type RemoveV2SearchReq struct {
+	Name            string `json:"name"`
+	ExpectedVersion string `json:"expectedVersion"`
+}
+
+// GetName returns the value of Name.
+func (s *RemoveV2SearchReq) GetName() string {
+	return s.Name
+}
+
+// GetExpectedVersion returns the value of ExpectedVersion.
+func (s *RemoveV2SearchReq) GetExpectedVersion() string {
+	return s.ExpectedVersion
+}
+
+// SetName sets the value of Name.
+func (s *RemoveV2SearchReq) SetName(val string) {
+	s.Name = val
+}
+
+// SetExpectedVersion sets the value of ExpectedVersion.
+func (s *RemoveV2SearchReq) SetExpectedVersion(val string) {
+	s.ExpectedVersion = val
+}
+
 type RenameToSlugBadRequest ErrorResponse
 
 func (*RenameToSlugBadRequest) renameToSlugRes() {}
@@ -1940,6 +1982,50 @@ func (s *SaveV2ContentReq) SetContent(val string) {
 // SetExpectedHash sets the value of ExpectedHash.
 func (s *SaveV2ContentReq) SetExpectedHash(val string) {
 	s.ExpectedHash = val
+}
+
+type SaveV2SearchBadRequest ErrorResponse
+
+func (*SaveV2SearchBadRequest) saveV2SearchRes() {}
+
+type SaveV2SearchNotFound ErrorResponse
+
+func (*SaveV2SearchNotFound) saveV2SearchRes() {}
+
+type SaveV2SearchReq struct {
+	Name            string           `json:"name"`
+	Criteria        V2SearchCriteria `json:"criteria"`
+	ExpectedVersion string           `json:"expectedVersion"`
+}
+
+// GetName returns the value of Name.
+func (s *SaveV2SearchReq) GetName() string {
+	return s.Name
+}
+
+// GetCriteria returns the value of Criteria.
+func (s *SaveV2SearchReq) GetCriteria() V2SearchCriteria {
+	return s.Criteria
+}
+
+// GetExpectedVersion returns the value of ExpectedVersion.
+func (s *SaveV2SearchReq) GetExpectedVersion() string {
+	return s.ExpectedVersion
+}
+
+// SetName sets the value of Name.
+func (s *SaveV2SearchReq) SetName(val string) {
+	s.Name = val
+}
+
+// SetCriteria sets the value of Criteria.
+func (s *SaveV2SearchReq) SetCriteria(val V2SearchCriteria) {
+	s.Criteria = val
+}
+
+// SetExpectedVersion sets the value of ExpectedVersion.
+func (s *SaveV2SearchReq) SetExpectedVersion(val string) {
+	s.ExpectedVersion = val
 }
 
 // Ref: #/components/schemas/savedFilter
@@ -3582,9 +3668,10 @@ type V2Project struct {
 	// All current items keyed by directory slug, including items in neither view.
 	Items V2ProjectItems `json:"items"`
 	// Additional search fields keyed by the same item slugs as items.
-	Search V2ProjectSearch `json:"search"`
-	Needs  []V2Need        `json:"needs"`
-	Flags  []V2Flag        `json:"flags"`
+	Search        V2ProjectSearch `json:"search"`
+	SavedSearches V2SavedSearches `json:"savedSearches"`
+	Needs         []V2Need        `json:"needs"`
+	Flags         []V2Flag        `json:"flags"`
 }
 
 // GetProject returns the value of Project.
@@ -3610,6 +3697,11 @@ func (s *V2Project) GetItems() V2ProjectItems {
 // GetSearch returns the value of Search.
 func (s *V2Project) GetSearch() V2ProjectSearch {
 	return s.Search
+}
+
+// GetSavedSearches returns the value of SavedSearches.
+func (s *V2Project) GetSavedSearches() V2SavedSearches {
+	return s.SavedSearches
 }
 
 // GetNeeds returns the value of Needs.
@@ -3647,6 +3739,11 @@ func (s *V2Project) SetSearch(val V2ProjectSearch) {
 	s.Search = val
 }
 
+// SetSavedSearches sets the value of SavedSearches.
+func (s *V2Project) SetSavedSearches(val V2SavedSearches) {
+	s.SavedSearches = val
+}
+
 // SetNeeds sets the value of Needs.
 func (s *V2Project) SetNeeds(val []V2Need) {
 	s.Needs = val
@@ -3657,13 +3754,15 @@ func (s *V2Project) SetFlags(val []V2Flag) {
 	s.Flags = val
 }
 
-func (*V2Project) deleteV2ItemRes()  {}
-func (*V2Project) getV2ProjectRes()  {}
-func (*V2Project) patchV2FieldsRes() {}
-func (*V2Project) placeV2ItemRes()   {}
-func (*V2Project) removeV2ItemRes()  {}
-func (*V2Project) saveV2ContentRes() {}
-func (*V2Project) setV2StateRes()    {}
+func (*V2Project) deleteV2ItemRes()   {}
+func (*V2Project) getV2ProjectRes()   {}
+func (*V2Project) patchV2FieldsRes()  {}
+func (*V2Project) placeV2ItemRes()    {}
+func (*V2Project) removeV2ItemRes()   {}
+func (*V2Project) removeV2SearchRes() {}
+func (*V2Project) saveV2ContentRes()  {}
+func (*V2Project) saveV2SearchRes()   {}
+func (*V2Project) setV2StateRes()     {}
 
 // All current items keyed by directory slug, including items in neither view.
 type V2ProjectItems map[string]V2ItemSummary
@@ -3743,6 +3842,131 @@ func (s *V2Relation) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Ref: #/components/schemas/v2SavedSearch
+type V2SavedSearch struct {
+	Name     string           `json:"name"`
+	Criteria V2SearchCriteria `json:"criteria"`
+}
+
+// GetName returns the value of Name.
+func (s *V2SavedSearch) GetName() string {
+	return s.Name
+}
+
+// GetCriteria returns the value of Criteria.
+func (s *V2SavedSearch) GetCriteria() V2SearchCriteria {
+	return s.Criteria
+}
+
+// SetName sets the value of Name.
+func (s *V2SavedSearch) SetName(val string) {
+	s.Name = val
+}
+
+// SetCriteria sets the value of Criteria.
+func (s *V2SavedSearch) SetCriteria(val V2SearchCriteria) {
+	s.Criteria = val
+}
+
+// Ref: #/components/schemas/v2SavedSearches
+type V2SavedSearches struct {
+	Entries []V2SavedSearch `json:"entries"`
+	// The searches file's hash, or "absent" if it does not exist.
+	Version OptString `json:"version"`
+	// When set, there are no shortcuts or version.
+	Error OptString `json:"error"`
+}
+
+// GetEntries returns the value of Entries.
+func (s *V2SavedSearches) GetEntries() []V2SavedSearch {
+	return s.Entries
+}
+
+// GetVersion returns the value of Version.
+func (s *V2SavedSearches) GetVersion() OptString {
+	return s.Version
+}
+
+// GetError returns the value of Error.
+func (s *V2SavedSearches) GetError() OptString {
+	return s.Error
+}
+
+// SetEntries sets the value of Entries.
+func (s *V2SavedSearches) SetEntries(val []V2SavedSearch) {
+	s.Entries = val
+}
+
+// SetVersion sets the value of Version.
+func (s *V2SavedSearches) SetVersion(val OptString) {
+	s.Version = val
+}
+
+// SetError sets the value of Error.
+func (s *V2SavedSearches) SetError(val OptString) {
+	s.Error = val
+}
+
+// Empty strings are unset, including when replacing a saved search.
+// Ref: #/components/schemas/v2SearchCriteria
+type V2SearchCriteria struct {
+	Q         string `json:"q"`
+	Kind      string `json:"kind"`
+	Tag       string `json:"tag"`
+	Subsystem string `json:"subsystem"`
+	Milestone string `json:"milestone"`
+}
+
+// GetQ returns the value of Q.
+func (s *V2SearchCriteria) GetQ() string {
+	return s.Q
+}
+
+// GetKind returns the value of Kind.
+func (s *V2SearchCriteria) GetKind() string {
+	return s.Kind
+}
+
+// GetTag returns the value of Tag.
+func (s *V2SearchCriteria) GetTag() string {
+	return s.Tag
+}
+
+// GetSubsystem returns the value of Subsystem.
+func (s *V2SearchCriteria) GetSubsystem() string {
+	return s.Subsystem
+}
+
+// GetMilestone returns the value of Milestone.
+func (s *V2SearchCriteria) GetMilestone() string {
+	return s.Milestone
+}
+
+// SetQ sets the value of Q.
+func (s *V2SearchCriteria) SetQ(val string) {
+	s.Q = val
+}
+
+// SetKind sets the value of Kind.
+func (s *V2SearchCriteria) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetTag sets the value of Tag.
+func (s *V2SearchCriteria) SetTag(val string) {
+	s.Tag = val
+}
+
+// SetSubsystem sets the value of Subsystem.
+func (s *V2SearchCriteria) SetSubsystem(val string) {
+	s.Subsystem = val
+}
+
+// SetMilestone sets the value of Milestone.
+func (s *V2SearchCriteria) SetMilestone(val string) {
+	s.Milestone = val
 }
 
 // Ref: #/components/schemas/v2SearchFields

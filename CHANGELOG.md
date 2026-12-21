@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+FEATURE: Save search names the current v2 query and its kind, tag, subsystem and milestone filters. Open the shortcut from any v2 project page to search that checkout's items. Saving under the same name replaces the criteria in place, including cleared filters. Click × to remove a shortcut and stay on the current page with the same search criteria. Shortcuts live in `docs/future/.ranger/searches.yaml` and travel with the project. Saving or removing a shortcut preserves neighboring entries and their comments.
+
 FEATURE: Search in the v2 project header finds items by words in the title and Markdown body, including items in neither Queue nor Roadmap. Title matches lead, and body hits show an excerpt. Kind, tag, subsystem and milestone filters use values already on items and can be combined with text. The URL restores the same criteria on Back, Forward and reload. Saving or deleting from a trail opened by Search returns to that URL with the latest results, even after following another item link.
 
 CHANGE: a v2 queue row shows its view control as two small glyph buttons in a narrow final column headed views, columns for the roadmap and a list for the queue. A filled glyph means the view lists the item and an outlined one means it does not. Clicking a glyph, or pressing Enter or Space on it, adds or removes that membership. An Inbox row's cell there is empty. The row under the pointer or holding keyboard focus is tinted across its full width, so a title can be followed to its glyphs. Roadmap cards and the item page keep their text controls.

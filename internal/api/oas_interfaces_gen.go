@@ -45,6 +45,10 @@ type RemoveV2ItemRes interface {
 	removeV2ItemRes()
 }
 
+type RemoveV2SearchRes interface {
+	removeV2SearchRes()
+}
+
 type RenameToSlugRes interface {
 	renameToSlugRes()
 }
@@ -67,6 +71,10 @@ type SaveFiltersRes interface {
 
 type SaveV2ContentRes interface {
 	saveV2ContentRes()
+}
+
+type SaveV2SearchRes interface {
+	saveV2SearchRes()
 }
 
 type SearchItemsRes interface {

@@ -423,6 +423,68 @@ paths:
         default:
           $ref: "#/components/responses/serverError"
 
+  /projects/{project}/v2/searches:
+    parameters:
+      - $ref: "#/components/parameters/project"
+    post:
+      operationId: saveV2Search
+      summary: append a named search or replace its criteria in place
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, criteria, expectedVersion]
+              properties:
+                name:
+                  type: string
+                criteria:
+                  $ref: "#/components/schemas/v2SearchCriteria"
+                expectedVersion:
+                  type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/freshV2Project"
+        "400":
+          $ref: "#/components/responses/validationError"
+        "404":
+          $ref: "#/components/responses/notFound"
+        "409":
+          $ref: "#/components/responses/conflict"
+        default:
+          $ref: "#/components/responses/serverError"
+
+  /projects/{project}/v2/searches/remove:
+    parameters:
+      - $ref: "#/components/parameters/project"
+    post:
+      operationId: removeV2Search
+      summary: remove one named search under the searches file version
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, expectedVersion]
+              properties:
+                name:
+                  type: string
+                expectedVersion:
+                  type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/freshV2Project"
+        "400":
+          $ref: "#/components/responses/validationError"
+        "404":
+          $ref: "#/components/responses/notFound"
+        "409":
+          $ref: "#/components/responses/conflict"
+        default:
+          $ref: "#/components/responses/serverError"
+
   /projects/{project}/v2/items/{slug}:
     parameters:
       - $ref: "#/components/parameters/project"
@@ -754,9 +816,9 @@ components:
             $ref: "#/components/schemas/errorResponse"
     conflict:
       description: >
-        guard refusal. item_conflict, order_conflict, filters_conflict and
-        view_conflict mean the reader's copy went stale — reload.
-        view_conflict is a v2 roadmap.yaml or queue.yaml guard.
+        guard refusal. item_conflict, order_conflict, filters_conflict,
+        view_conflict and searches_conflict mean the reader's copy went stale — reload.
+        view_conflict is a v2 roadmap.yaml or queue.yaml guard. searches_conflict is a v2 searches.yaml guard.
         slug_collision is a no-clobber refusal and carries structured
         recovery paths.
       content:
@@ -972,7 +1034,7 @@ components:
 
     v2Project:
       type: object
-      required: [project, roadmap, queue, items, search, needs, flags]
+      required: [project, roadmap, queue, items, search, savedSearches, needs, flags]
       properties:
         project:
           type: string
@@ -990,6 +1052,8 @@ components:
           description: additional search fields keyed by the same item slugs as items.
           additionalProperties:
             $ref: "#/components/schemas/v2SearchFields"
+        savedSearches:
+          $ref: "#/components/schemas/v2SavedSearches"
         needs:
           type: array
           items:
@@ -998,6 +1062,46 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/v2Flag"
+
+    v2SavedSearches:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/v2SavedSearch"
+        version:
+          type: string
+          description: the searches file's hash, or "absent" if it does not exist.
+        error:
+          type: string
+          description: when set, there are no shortcuts or version.
+
+    v2SavedSearch:
+      type: object
+      required: [name, criteria]
+      properties:
+        name:
+          type: string
+        criteria:
+          $ref: "#/components/schemas/v2SearchCriteria"
+
+    v2SearchCriteria:
+      type: object
+      required: [q, kind, tag, subsystem, milestone]
+      description: empty strings are unset, including when replacing a saved search.
+      properties:
+        q:
+          type: string
+        kind:
+          type: string
+        tag:
+          type: string
+        subsystem:
+          type: string
+        milestone:
+          type: string
 
     v2SearchFields:
       type: object
@@ -1392,7 +1496,7 @@ components:
       properties:
         reason:
           type: string
-          enum: [item_conflict, order_conflict, filters_conflict, view_conflict, slug_collision]
+          enum: [item_conflict, order_conflict, filters_conflict, view_conflict, searches_conflict, slug_collision]
         message:
           type: string
         tempPath:
