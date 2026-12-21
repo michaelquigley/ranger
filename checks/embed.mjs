@@ -17,8 +17,9 @@
 // standalone, then bravo's v2 shell and charlie's v1 board mounted in the
 // host (search, filters, Back, a link in a new tab, a named search, saves,
 // conflicts, an unfinished edit hidden and shown again, polling while
-// hidden, palette and isolation, unmount and remount), then standalone
-// again. lines marked OBSERVED are measurements, not pass/fail steps, and
+// hidden, palette and isolation, unmount and remount), then bravo's
+// drags with their answers lost, then charlie's failed convention read,
+// then standalone again. lines marked OBSERVED are measurements, not pass/fail steps, and
 // shots/ in the scratch directory holds screenshots of the embedded views
 // for a look by eye.
 //
@@ -205,6 +206,7 @@ async function main() {
   await embeddedV2(context, page);
   await embeddedV1(page);
   await lifecycle(page);
+  await lostAnswers(page);
   await detection(page);
   await standalone(page, "after");
 
@@ -674,6 +676,107 @@ async function lifecycle(page) {
   await pane.getByRole("link", { name: "queue", exact: true }).click();
   await hashIs(page, "#/r/7/queue");
   check("remount: navigation still works", (await pane.locator(".surface-current", { hasText: "queue" }).count()) === 1);
+}
+
+// lost answers: a v2 drag whose fetch rejects, once before the move goes
+// and once after Ranger has made it, for a state change and a placement.
+// the host lets reads through and fails only the move, with a real
+// rejected fetch, since an HTTP error alone takes the outcome path. the
+// view must show that the outcome is unknown, drop the optimistic
+// placement, agree with the checkout once it reloads, never resend the
+// move, and leave nothing unhandled.
+async function lostAnswers(page) {
+  const pane = page.locator("#pane-bravo");
+  await page.evaluate(() => (location.hash = "#/r/7"));
+  await pane.locator("a.v2-card", { hasText: "Lantern beacon one" }).waitFor();
+  const errors = [];
+  const onError = (err) => errors.push(String(err));
+  page.on("pageerror", onError);
+  const item = "docs/future/lantern-beacon-two/index.md";
+  const view = "docs/future/.ranger/roadmap.yaml";
+  const card = (title) => pane.locator("a.v2-card", { hasText: title });
+  const titles = async (state) => {
+    const texts = await lane(pane, state).locator("a.v2-card").allTextContents();
+    return texts.map((t) => ["Lantern beacon one", "Lantern beacon two", "Lantern without beacon", "Compass rose"].find((n) => t.includes(n)));
+  };
+  const notice = pane.locator(".notice");
+  const unknown = async () => (await notice.count()) === 1 && (await notice.textContent()).includes("not known");
+  const sent = (from, suffix) => proxied.slice(from).filter((r) => r.method === "POST" && r.path.endsWith(suffix)).length;
+  const asked = async (from, suffix) => (await logSince(page, from)).filter((e) => e.method === "POST" && e.path.endsWith(suffix)).length;
+  // a refused port gives the browser's own rejection, as a dropped
+  // connection would.
+  const offline = () =>
+    page.evaluate(() => {
+      window.host.failing.bravo = (request, send) => (request.method === "GET" ? send(request) : fetch("http://127.0.0.1:1/", { method: "POST" }));
+    });
+  const lost = () =>
+    page.evaluate(() => {
+      window.host.failing.bravo = (request, send) =>
+        request.method === "GET" ? send(request) : send(request).then(() => fetch("http://127.0.0.1:1/", { method: "POST" }));
+    });
+  const dismiss = async () => {
+    if (await notice.count()) await notice.click();
+  };
+  const unhandled = async () => ({ rejections: await page.evaluate(() => window.host.rejections), errors });
+  const none = (u) => u.rejections.length === 0 && u.errors.length === 0;
+  const settle = async (test) => {
+    for (const end = Date.now() + 5000; Date.now() < end; await page.waitForTimeout(100)) {
+      if (await test()) return true;
+    }
+    return test();
+  };
+
+  // 1. the move never reaches Ranger
+  const itemBefore = read(bravo, item);
+  const viewBefore = read(bravo, view);
+  const pendingBefore = await titles("pending");
+  await offline();
+  let from = { log: await logLength(page), proxied: proxied.length };
+  await drag(page, card("Lantern beacon two"), lane(pane, "horizon"));
+  check("lost: a state drag whose fetch rejects says the outcome is not known", await settle(unknown), await notice.allTextContents());
+  observed("lost: the notice", (await notice.allTextContents()).join(" | "));
+  check("lost: the state drag was asked once and never reached Ranger", (await asked(from.log, "/v2/items/lantern-beacon-two/state")) === 1 && sent(from.proxied, "/state") === 0);
+  check("lost: the rejected state drag's card is back in its lane", await settle(async () => same(await titles("pending"), pendingBefore)), await titles("pending"));
+  check("lost: the checkout is unchanged", read(bravo, item) === itemBefore && read(bravo, view) === viewBefore);
+  await dismiss();
+  from = { log: await logLength(page), proxied: proxied.length };
+  await drag(page, card("Lantern beacon two"), card("Lantern beacon one"));
+  check("lost: a placement drag whose fetch rejects says the outcome is not known", await settle(unknown), await notice.allTextContents());
+  check("lost: the placement was asked once and never reached Ranger", (await asked(from.log, "/v2/views/roadmap/place")) === 1 && sent(from.proxied, "/place") === 0);
+  check("lost: the rejected placement's order is back", await settle(async () => same(await titles("pending"), pendingBefore)), await titles("pending"));
+  check("lost: the checkout is still unchanged", read(bravo, item) === itemBefore && read(bravo, view) === viewBefore);
+  let u = await unhandled();
+  check("lost: a rejected move leaves nothing unhandled", none(u), u);
+  await dismiss();
+
+  // 2. the move reaches Ranger and is made, and its answer is lost
+  await lost();
+  from = { log: await logLength(page), proxied: proxied.length };
+  await drag(page, card("Lantern beacon two"), lane(pane, "horizon"));
+  check("lost: a state drag whose answer is lost says the outcome is not known", await settle(unknown), await notice.allTextContents());
+  check("lost: the state change was made", read(bravo, item).includes("state: horizon"));
+  check("lost: the state change was sent exactly once", (await asked(from.log, "/v2/items/lantern-beacon-two/state")) === 1 && sent(from.proxied, "/state") === 1);
+  check("lost: the view shows the state change", await settle(async () => (await titles("horizon")).includes("Lantern beacon two")), await titles("horizon"));
+  await dismiss();
+  from = { log: await logLength(page), proxied: proxied.length };
+  await drag(page, card("Lantern without beacon"), card("Lantern beacon one"));
+  check("lost: a placement whose answer is lost says the outcome is not known", await settle(unknown), await notice.allTextContents());
+  const order = read(bravo, view).split("\n").filter(Boolean);
+  check("lost: the placement was made", order.indexOf("- lantern-without-beacon") < order.indexOf("- lantern-beacon-one"), order);
+  check("lost: the placement was sent exactly once", (await asked(from.log, "/v2/views/roadmap/place")) === 1 && sent(from.proxied, "/place") === 1);
+  const filed = order.map((l) => l.slice(2)).filter((s) => ["lantern-beacon-one", "lantern-without-beacon", "compass-rose"].includes(s));
+  const shown = async () => (await titles("pending")).map((t) => t.toLowerCase().replaceAll(" ", "-"));
+  check("lost: the view agrees with the checkout's order", await settle(async () => same(await shown(), filed)), { shown: await shown(), filed });
+  await dismiss();
+
+  // the page is still usable: a drag with the host restored goes through
+  await page.evaluate(() => delete window.host.failing.bravo);
+  await drag(page, card("Compass rose"), lane(pane, "horizon"));
+  check("lost: a later drag still works", await until(() => read(bravo, "docs/future/compass-rose/index.md").includes("state: horizon")));
+  check("lost: the later drag shows no notice", (await notice.count()) === 0);
+  page.off("pageerror", onError);
+  u = await unhandled();
+  check("lost: a lost answer leaves nothing unhandled either", none(u), u);
 }
 
 // detection: an embedded view whose convention read fails, rejected or

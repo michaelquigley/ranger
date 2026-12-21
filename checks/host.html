@@ -125,17 +125,25 @@
         };
       }
 
+      // a promise rejection nothing handled, as the browser reports it.
+      host.rejections = [];
+      window.addEventListener("unhandledrejection", (e) => host.rejections.push(String(e.reason)));
+
       // the supplied fetch: the proxy refuses an API request without the
       // header this adds, so a request that bypassed it would fail. a
       // function the check puts in host.failing answers in its place, as
-      // an unavailable environment would.
+      // an unavailable environment would. it is given the request and the
+      // host's own way of sending it, so it can let some requests through.
       const transport = (project) => (request) => {
         const url = new URL(request.url);
         host.log.push({ project, method: request.method, path: url.pathname + url.search, at: performance.now() });
-        if (host.failing[project]) return host.failing[project](request);
-        const headers = new Headers(request.headers);
-        headers.set("x-host-fetch", project);
-        return fetch(new Request(request, { headers }));
+        const send = (request) => {
+          const headers = new Headers(request.headers);
+          headers.set("x-host-fetch", project);
+          return fetch(new Request(request, { headers }));
+        };
+        if (host.failing[project]) return host.failing[project](request, send);
+        return send(request);
       };
 
       const owner = (hash) =>

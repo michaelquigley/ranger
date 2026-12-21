@@ -10,7 +10,7 @@ import {
 } from "@dnd-kit/core";
 import { useSortable, verticalListSortingStrategy, type SortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { V2Project, V2State, V2View } from "./api";
+import type { V2Outcome, V2Project, V2State, V2View } from "./api";
 import { itemOf } from "./v2";
 import { dropInto, gestureFor, isPositional, laneOf, moveWithin, today, type ViewName } from "./v2drag";
 import type { V2Actions } from "./V2Shell";
@@ -103,15 +103,23 @@ export function useViewDrag(name: ViewName, data: V2Project, actions: V2Actions)
     }
     setWorking(withLane(current, dest, after));
     const version = snap[name].version ?? "";
-    const outcome =
-      gesture.kind === "place"
-        ? await actions.api.place(name, slug, gesture.anchor, version)
-        : await actions.api.setState(
-            slug,
-            gesture.state,
-            itemOf(snap.items, slug)?.hash ?? "",
-            gesture.place ? { view: name, ...gesture.place, expectedVersion: version } : undefined,
-          );
+    let outcome: V2Outcome;
+    try {
+      outcome =
+        gesture.kind === "place"
+          ? await actions.api.place(name, slug, gesture.anchor, version)
+          : await actions.api.setState(
+              slug,
+              gesture.state,
+              itemOf(snap.items, slug)?.hash ?? "",
+              gesture.place ? { view: name, ...gesture.place, expectedVersion: version } : undefined,
+            );
+    } catch (err) {
+      // a rejected fetch has no answer: the move may have been made or
+      // not. it is a fault, so the view reloads, and it is never resent.
+      const why = err instanceof Error ? err.message : String(err);
+      outcome = { kind: "fault", message: `no answer to the move (${why}), so whether it was made is not known; check before moving it again` };
+    }
     actions.apply(outcome);
     setWorking(null);
   };

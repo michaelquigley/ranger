@@ -85,7 +85,7 @@ export function V2Shell({ project }: { project: string }) {
 
   // the shared outcome path, as v1's: a fresh project replaces the
   // payload; a guard refusal means the page went stale, so it says so and
-  // reloads; a refusal or a fault shows the server's message verbatim and
+  // reloads; a refusal or a fault shows the outcome's message verbatim and
   // reloads, so nothing optimistic is left standing.
   const apply = useCallback(
     (outcome: V2Outcome): boolean => {

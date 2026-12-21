@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+FIX: a v2 drag whose request never gets an answer, because the browser's connection dropped, no longer leaves an uncaught `TypeError: Failed to fetch`. The card stops showing where it was dropped, the project reloads to show the checkout as it is, and a notice says the outcome of the move is not known and asks the operator to check before moving the item again. The move is never resent. This covers state changes and placements, standalone and embedded. Answers the server sends, successes, refusals and conflicts included, are handled as before.
+
 FEATURE: `ranger serve --announce-json` writes one newline-terminated JSON line to stdout once the listener has bound, with `url`, the bound address, and `build`, the version string. It works with `--project` and `--config`. With `--config` and `--port 0`, a host learns the port the system chose; single-project mode still treats `--port 0` as 4114. With the flag, stdout carries nothing else, and logs, verbose output included, go to stderr. A startup failure exits nonzero without an announcement. Without the flag, serve behaves as before.
 
 FEATURE: `ranger serve --config <file>` serves every project in a file of the daemon's format, in the foreground on loopback without a tray. It uses the daemon's validation, re-reads the file on every request that looks up or lists projects, and degrades an unavailable project without stopping, as the daemon does. There is no working-directory discovery in this mode. An explicit `--port` overrides the file's `port:`, and the port stays fixed for the life of the process. `ranger daemon` is unchanged.
