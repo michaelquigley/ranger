@@ -1,6 +1,7 @@
 ---
 title: a symlink to a separate roadmap repository
-state: inbox
+state: evaluating
+since: 2026-12-21
 created: 2026-12-21
 ---
 

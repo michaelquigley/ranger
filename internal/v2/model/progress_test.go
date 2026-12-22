@@ -28,8 +28,7 @@ func TestBuildingProgress(t *testing.T) {
 			if got := BuildingProgress(tt.item); got != tt.want {
 				t.Fatalf("progress = %+v, want %+v", got, tt.want)
 			}
-			project := ComputeProject(map[string]Item{"item": tt.item}, nil,
-				Membership{Readable: true, Entries: []ViewEntry{{Slug: "item", Line: 1}}}, Membership{Readable: true})
+			project := ComputeProject(map[string]Item{"item": tt.item}, nil, nil)
 			if flagged := len(project.Items["item"].Flags) > 0 && project.Items["item"].Flags[0].Kind == StillBuilding; flagged != (tt.want.Position == Complete) {
 				t.Errorf("still building flag = %v", flagged)
 			}
@@ -43,10 +42,9 @@ func TestQueueVerdictFollowsCurrentStage(t *testing.T) {
 		Plan:   &Plan{Mercurius: "ready_to_build session", Stages: []string{"one", "two"}},
 		Stages: map[string]Stage{"one": {}, "two": {}},
 	}
-	queue := Membership{Readable: true, Entries: []ViewEntry{{Slug: "item", Line: 1}}}
 	check := func(want Progress) {
 		t.Helper()
-		project := ComputeProject(map[string]Item{"item": item}, nil, Membership{Readable: true}, queue)
+		project := ComputeProject(map[string]Item{"item": item}, nil, nil)
 		if got := project.Items["item"].Progress; got != want {
 			t.Errorf("queue progress = %+v, want %+v", got, want)
 		}

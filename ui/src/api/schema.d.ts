@@ -246,7 +246,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** both v2 views and their shared item summaries from a fresh load */
+        /** the v2 collection in both views' lane orders, with item summaries, from a fresh load */
         get: operations["getV2Project"];
         put?: never;
         post?: never;
@@ -345,7 +345,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** set an item's state and since in index.md, and optionally place it in one view */
+        /** set an item's state and since in index.md, and optionally rank it beside a neighbor in the destination lane */
         post: operations["setV2State"];
         delete?: never;
         options?: never;
@@ -408,7 +408,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** remove an item's directory and its lines in both view files */
+        /** remove an item's directory and every line the order file holds for it */
         post: operations["deleteV2Item"];
         delete?: never;
         options?: never;
@@ -416,40 +416,19 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/projects/{project}/v2/views/{view}/place": {
+    "/projects/{project}/v2/order/place": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 project: components["parameters"]["project"];
-                view: components["parameters"]["view"];
             };
             cookie?: never;
         };
         get?: never;
         put?: never;
-        /** put an item's line in a view at an anchor, moving a line the view already holds */
+        /** rank an item beside a neighbor in the lane it is already in */
         post: operations["placeV2Item"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/projects/{project}/v2/views/{view}/remove": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: components["parameters"]["project"];
-                view: components["parameters"]["view"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** take every line that names a slug out of a view */
-        post: operations["removeV2Item"];
         delete?: never;
         options?: never;
         head?: never;
@@ -542,9 +521,12 @@ export interface components {
         };
         v2Project: {
             project: string;
-            roadmap: components["schemas"]["v2View"];
-            queue: components["schemas"]["v2View"];
-            /** @description all current items keyed by directory slug, including items in neither view. */
+            /** @description every item, in the roadmap's lane order. */
+            roadmap: components["schemas"]["v2Lane"][];
+            /** @description every item, in the queue's lane order. each lane reads as it does in roadmap. */
+            queue: components["schemas"]["v2Lane"][];
+            order: components["schemas"]["v2Order"];
+            /** @description all current items keyed by directory slug. */
             items: {
                 [key: string]: components["schemas"]["v2ItemSummary"];
             };
@@ -581,11 +563,11 @@ export interface components {
             subsystems: string[];
             milestone?: string;
         };
-        v2View: {
-            lanes: components["schemas"]["v2Lane"][];
-            /** @description the view file's hash, or "absent" if it does not exist. */
+        /** @description the optional shared order file, .ranger/order.yaml. */
+        v2Order: {
+            /** @description the order file's hash, or "absent" if it does not exist. */
             version?: string;
-            /** @description when set, this view has no lanes or version. */
+            /** @description when set, there is no version and every lane runs by date. */
             error?: string;
             git?: components["schemas"]["v2GitMark"];
         };
@@ -642,10 +624,9 @@ export interface components {
         };
         v2Flag: {
             /** @enum {string} */
-            kind: "malformed" | "slug-mismatch" | "still-building" | "missing-link" | "missing-view-item" | "in-neither-view" | "missing-stage" | "unlisted-stage" | "unreadable-plan" | "unreadable-stage";
+            kind: "malformed" | "slug-mismatch" | "still-building" | "missing-link" | "missing-order-item" | "missing-stage" | "unlisted-stage" | "unreadable-plan" | "unreadable-stage";
             item?: string;
-            /** @enum {string} */
-            view?: "roadmap" | "queue";
+            /** @description the order file's line, on a flag that belongs to no item. */
             line?: number;
             target?: string;
             relation?: components["schemas"]["v2Relation"];
@@ -705,13 +686,13 @@ export interface components {
             milestones?: string[];
             error?: string;
         };
-        /** @description puts the item's line in one view: directly before one slug's line, directly after one, or at the end with neither. Building and Evaluating take no position, and a move into the Inbox never places. */
+        /** @description ranks the item on one side of a neighbor in its lane. a drop that leaves the lane as it reads writes nothing to the order file. */
         v2Placement: {
+            /** @description the slug dropped against. it must be in the item's lane, or in the destination lane of a state change. */
+            neighbor: string;
             /** @enum {string} */
-            view: "roadmap" | "queue";
-            before?: string;
-            after?: string;
-            /** @description the view file's hash, or "absent" to create it. */
+            side: "before" | "after";
+            /** @description the order file's hash, or "absent" to create it. */
             expectedVersion: string;
         };
         v2ItemLanded: {
@@ -748,7 +729,7 @@ export interface components {
         };
         conflict: {
             /** @enum {string} */
-            reason: "item_conflict" | "order_conflict" | "filters_conflict" | "view_conflict" | "searches_conflict" | "slug_collision";
+            reason: "item_conflict" | "order_conflict" | "filters_conflict" | "searches_conflict" | "slug_collision";
             message: string;
             /** @description capture collisions; the preserved .capture- draft. */
             tempPath?: string;
@@ -793,7 +774,7 @@ export interface components {
                 "application/json": components["schemas"]["errorResponse"];
             };
         };
-        /** @description guard refusal. item_conflict, order_conflict, filters_conflict, view_conflict and searches_conflict mean the reader's copy went stale — reload. view_conflict is a v2 roadmap.yaml or queue.yaml guard. searches_conflict is a v2 searches.yaml guard. slug_collision is a no-clobber refusal and carries structured recovery paths. */
+        /** @description guard refusal. item_conflict, order_conflict, filters_conflict and searches_conflict mean the reader's copy went stale — reload. order_conflict is the order.yaml guard in either convention. searches_conflict is a v2 searches.yaml guard. slug_collision is a no-clobber refusal and carries structured recovery paths. */
         conflict: {
             headers: {
                 [name: string]: unknown;
@@ -834,7 +815,6 @@ export interface components {
         project: string;
         filename: string;
         slug: string;
-        view: "roadmap" | "queue";
     };
     requestBodies: never;
     headers: never;
@@ -1426,8 +1406,7 @@ export interface operations {
             content: {
                 "application/json": {
                     expectedHash: string;
-                    expectedRoadmapVersion: string;
-                    expectedQueueVersion: string;
+                    expectedOrderVersion: string;
                 };
             };
         };
@@ -1445,7 +1424,6 @@ export interface operations {
             header?: never;
             path: {
                 project: components["parameters"]["project"];
-                view: components["parameters"]["view"];
             };
             cookie?: never;
         };
@@ -1453,35 +1431,9 @@ export interface operations {
             content: {
                 "application/json": {
                     slug: string;
-                    before?: string;
-                    after?: string;
-                    expectedVersion: string;
-                };
-            };
-        };
-        responses: {
-            200: components["responses"]["freshV2Project"];
-            400: components["responses"]["validationError"];
-            404: components["responses"]["notFound"];
-            409: components["responses"]["conflict"];
-            default: components["responses"]["serverError"];
-        };
-    };
-    removeV2Item: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: components["parameters"]["project"];
-                view: components["parameters"]["view"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    slug: string;
-                    expectedVersion: string;
+                    /** @description the moved item's index.md hash. index.md is not written. */
+                    expectedHash: string;
+                    place: components["schemas"]["v2Placement"];
                 };
             };
         };

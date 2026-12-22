@@ -55,25 +55,25 @@ A body.
 	}
 }
 
-func TestViewFormsAndLineNumbers(t *testing.T) {
-	view, err := ParseView([]byte("# ranked\n- first\n\n- second # hold\n"))
-	want := []model.ViewEntry{{Slug: "first", Line: 2}, {Slug: "second", Line: 4}}
-	if err != nil || view.Flow || !slices.Equal(view.Entries, want) {
-		t.Fatalf("block view = %+v, error = %v", view, err)
+func TestOrderFormsAndLineNumbers(t *testing.T) {
+	order, err := ParseOrder([]byte("# ranked\n- first\n\n- second # hold\n"))
+	want := []model.OrderEntry{{Slug: "first", Line: 2}, {Slug: "second", Line: 4}}
+	if err != nil || order.Flow || !slices.Equal(order.Entries, want) {
+		t.Fatalf("block order = %+v, error = %v", order, err)
 	}
-	view, err = ParseView([]byte("# ranked\n[first, second]\n"))
-	want = []model.ViewEntry{{Slug: "first", Line: 2}, {Slug: "second", Line: 2}}
-	if err != nil || !view.Flow || !slices.Equal(view.Entries, want) {
-		t.Errorf("flow view = %+v, error = %v", view, err)
+	order, err = ParseOrder([]byte("# ranked\n[first, second]\n"))
+	want = []model.OrderEntry{{Slug: "first", Line: 2}, {Slug: "second", Line: 2}}
+	if err != nil || !order.Flow || !slices.Equal(order.Entries, want) {
+		t.Errorf("flow order = %+v, error = %v", order, err)
 	}
 	for _, raw := range []string{"", "\n# empty\n"} {
-		if view, err := ParseView([]byte(raw)); err != nil || len(view.Entries) > 0 {
-			t.Errorf("empty view = %+v, error = %v", view, err)
+		if order, err := ParseOrder([]byte(raw)); err != nil || len(order.Entries) > 0 {
+			t.Errorf("empty order = %+v, error = %v", order, err)
 		}
 	}
 	for _, raw := range []string{"key: value", "-\n", "- [nested]\n", "- folded\n  item\n"} {
-		if _, err := ParseView([]byte(raw)); err == nil {
-			t.Errorf("parsed invalid view %q", raw)
+		if _, err := ParseOrder([]byte(raw)); err == nil {
+			t.Errorf("parsed invalid order %q", raw)
 		}
 	}
 }

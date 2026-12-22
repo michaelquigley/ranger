@@ -867,7 +867,6 @@ func decodePatchV2FieldsParams(args [2]string, argsEscaped bool, r *http.Request
 // PlaceV2ItemParams is parameters of placeV2Item operation.
 type PlaceV2ItemParams struct {
 	Project string
-	View    View
 }
 
 func unpackPlaceV2ItemParams(packed middleware.Parameters) (params PlaceV2ItemParams) {
@@ -878,17 +877,10 @@ func unpackPlaceV2ItemParams(packed middleware.Parameters) (params PlaceV2ItemPa
 		}
 		params.Project = packed[key].(string)
 	}
-	{
-		key := middleware.ParameterKey{
-			Name: "view",
-			In:   "path",
-		}
-		params.View = packed[key].(View)
-	}
 	return params
 }
 
-func decodePlaceV2ItemParams(args [2]string, argsEscaped bool, r *http.Request) (params PlaceV2ItemParams, _ error) {
+func decodePlaceV2ItemParams(args [1]string, argsEscaped bool, r *http.Request) (params PlaceV2ItemParams, _ error) {
 	// Decode path: project.
 	if err := func() error {
 		param := args[0]
@@ -930,185 +922,6 @@ func decodePlaceV2ItemParams(args [2]string, argsEscaped bool, r *http.Request) 
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "project",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	// Decode path: view.
-	if err := func() error {
-		param := args[1]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "view",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.View = View(c)
-				return nil
-			}(); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := params.View.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "view",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
-// RemoveV2ItemParams is parameters of removeV2Item operation.
-type RemoveV2ItemParams struct {
-	Project string
-	View    View
-}
-
-func unpackRemoveV2ItemParams(packed middleware.Parameters) (params RemoveV2ItemParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "project",
-			In:   "path",
-		}
-		params.Project = packed[key].(string)
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "view",
-			In:   "path",
-		}
-		params.View = packed[key].(View)
-	}
-	return params
-}
-
-func decodeRemoveV2ItemParams(args [2]string, argsEscaped bool, r *http.Request) (params RemoveV2ItemParams, _ error) {
-	// Decode path: project.
-	if err := func() error {
-		param := args[0]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[0])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "project",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.Project = c
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "project",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	// Decode path: view.
-	if err := func() error {
-		param := args[1]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "view",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.View = View(c)
-				return nil
-			}(); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := params.View.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "view",
 			In:   "path",
 			Err:  err,
 		}

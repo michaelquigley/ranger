@@ -64,7 +64,7 @@ func TestServeBootstrapV2(t *testing.T) {
 	}
 	for path, content := range map[string]string{
 		filepath.Join(future, "attachment.txt"): "attachment",
-		filepath.Join(ranger, "queue.yaml"):     "invalid view YAML",
+		filepath.Join(ranger, "order.yaml"):     "invalid order YAML",
 	} {
 		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 			t.Fatal(err)

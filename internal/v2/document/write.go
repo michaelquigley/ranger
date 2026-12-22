@@ -114,79 +114,103 @@ func fieldLine(span shared.LineSpan, name, value string) string {
 	return line
 }
 
-// Anchor is where a placed line lands in a view file: directly before one
-// slug's line, directly after one, or, with neither set, at the end of the
-// list.
-type Anchor struct {
-	Before string
-	After  string
-}
+// Side is the side of its neighbor a placed item lands on.
+type Side string
 
-// Place returns the view with slug's line at anchor. a line the view
-// already holds for slug moves there byte for byte; otherwise a new line is
-// written. raw may be empty, for a view file that does not exist yet.
-func Place(raw []byte, slug string, anchor Anchor) ([]byte, error) {
-	lines, entries, err := blockView(raw)
+const (
+	Before Side = "before"
+	After  Side = "after"
+)
+
+// Place returns the order with slug ranked on one side of neighbor. lane is
+// the full lane as it should read afterwards, slug included. slug's first
+// line is lifted byte for byte and its later lines go; an unranked slug gets
+// a new line. beside a ranked neighbor that one line is inserted. beside an
+// unranked one, the lane's unranked slugs ahead of slug are ranked first, in
+// order, and slug's line follows them at the end of the list, so the ones
+// behind it still run by date. raw may be empty, for an order file that does
+// not exist yet.
+func Place(raw []byte, slug string, lane []string, neighbor string, side Side) ([]byte, error) {
+	lines, entries, err := blockOrder(raw)
 	if err != nil {
 		return nil, err
 	}
-	if anchor.Before == slug || anchor.After == slug {
-		return raw, nil
-	}
-	line := "- " + shared.EmitScalar(slug)
+	indent := ""
 	if len(entries) > 0 {
-		line = leadingSpace(lines[entries[0].Line-1]) + line
+		indent = leadingSpace(lines[entries[0].Line-1])
 	}
+	newLine := func(slug string) string { return indent + "- " + shared.EmitScalar(slug) }
+
+	line := newLine(slug)
 	if at := firstLine(entries, slug); at >= 0 {
 		line = lines[at]
-		lines = slices.Delete(lines, at, at+1)
-		if lines, entries, err = reread(lines); err != nil {
+		if lines, entries, err = reread(removeLines(lines, entries, slug)); err != nil {
 			return nil, err
 		}
 	}
-	at, err := anchorIndex(lines, entries, anchor)
-	if err != nil {
-		return nil, err
+	if at := firstLine(entries, neighbor); at >= 0 {
+		if side == After {
+			at++
+		}
+		return []byte(strings.Join(slices.Insert(lines, at, line), "\n")), nil
 	}
-	return []byte(strings.Join(slices.Insert(lines, at, line), "\n")), nil
-}
-
-// Contains reports whether the view file names slug.
-func Contains(raw []byte, slug string) (bool, error) {
-	_, entries, err := blockView(raw)
-	if err != nil {
-		return false, err
-	}
-	return firstLine(entries, slug) >= 0, nil
-}
-
-// Remove returns the view with every line that names slug taken out.
-// comments and every other line survive.
-func Remove(raw []byte, slug string) ([]byte, error) {
-	lines, entries, err := blockView(raw)
-	if err != nil {
-		return nil, err
-	}
-	for i := len(entries) - 1; i >= 0; i-- {
-		if entries[i].Slug == slug {
-			lines = slices.Delete(lines, entries[i].Line-1, entries[i].Line)
+	var added []string
+	for _, ahead := range lane {
+		if ahead == slug {
+			break
+		}
+		if firstLine(entries, ahead) < 0 {
+			added = append(added, newLine(ahead))
 		}
 	}
-	return []byte(strings.Join(lines, "\n")), nil
+	added = append(added, line)
+	return []byte(strings.Join(slices.Insert(lines, listEnd(lines, entries), added...), "\n")), nil
 }
 
-// blockView returns the view's lines in block form with its entries. a
+// Remove returns the order with every line that names slug taken out.
+// comments and every other line survive, and an order that does not name
+// slug comes back as it was.
+func Remove(raw []byte, slug string) ([]byte, error) {
+	lines, entries, err := blockOrder(raw)
+	if err != nil {
+		return nil, err
+	}
+	if firstLine(entries, slug) < 0 {
+		return raw, nil
+	}
+	return []byte(strings.Join(removeLines(lines, entries, slug), "\n")), nil
+}
+
+func removeLines(lines []string, entries []model.OrderEntry, slug string) []string {
+	for i := len(entries) - 1; i >= 0; i-- {
+		if entries[i].Slug != slug {
+			continue
+		}
+		at := entries[i].Line - 1
+		if at > 0 && at == len(lines)-1 {
+			// an unterminated last line. the line above keeps its ending.
+			lines[at] = ""
+			continue
+		}
+		lines = slices.Delete(lines, at, at+1)
+	}
+	return lines
+}
+
+// blockOrder returns the order's lines in block form with its entries. a
 // flow-style list is rewritten one slug per line on the way, which is the
 // one time a write changes lines it was not asked to: the first edit of a
-// bracketed list leaves it in the form the convention writes.
-func blockView(raw []byte) ([]string, []model.ViewEntry, error) {
-	view, err := ParseView(raw)
+// bracketed list leaves it in the form the convention writes. a comment on
+// a line of its own inside the brackets stays where it stood. one trailing
+// a rewritten line may be lost.
+func blockOrder(raw []byte) ([]string, []model.OrderEntry, error) {
+	order, err := ParseOrder(raw)
 	if err != nil {
 		return nil, nil, err
 	}
 	lines := strings.Split(string(raw), "\n")
-	if !view.Flow {
-		return lines, view.Entries, nil
+	if !order.Flow {
+		return lines, order.Entries, nil
 	}
 	start, end := -1, -1
 	for i, line := range lines {
@@ -201,22 +225,29 @@ func blockView(raw []byte) ([]string, []model.ViewEntry, error) {
 	if start < 0 || end < start {
 		return nil, nil, fmt.Errorf("cannot find the bracketed list to rewrite")
 	}
-	block := make([]string, 0, len(view.Entries))
-	for _, entry := range view.Entries {
-		block = append(block, "- "+shared.EmitScalar(entry.Slug))
+	var block []string
+	for i := start; i <= end; i++ {
+		if strings.HasPrefix(strings.TrimSpace(lines[i]), "#") {
+			block = append(block, lines[i])
+		}
+		for _, entry := range order.Entries {
+			if entry.Line == i+1 {
+				block = append(block, "- "+shared.EmitScalar(entry.Slug))
+			}
+		}
 	}
 	return reread(slices.Replace(lines, start, end+1, block...))
 }
 
-func reread(lines []string) ([]string, []model.ViewEntry, error) {
-	view, err := ParseView([]byte(strings.Join(lines, "\n")))
+func reread(lines []string) ([]string, []model.OrderEntry, error) {
+	order, err := ParseOrder([]byte(strings.Join(lines, "\n")))
 	if err != nil {
-		return nil, nil, fmt.Errorf("view patch produced an unreadable list: %w", err)
+		return nil, nil, fmt.Errorf("order patch produced an unreadable list: %w", err)
 	}
-	return lines, view.Entries, nil
+	return lines, order.Entries, nil
 }
 
-func firstLine(entries []model.ViewEntry, slug string) int {
+func firstLine(entries []model.OrderEntry, slug string) int {
 	for _, entry := range entries {
 		if entry.Slug == slug {
 			return entry.Line - 1
@@ -225,29 +256,17 @@ func firstLine(entries []model.ViewEntry, slug string) int {
 	return -1
 }
 
-// anchorIndex is the line index a new line is inserted at. the end of the
-// list is after its last entry, so trailing comments stay below it; an
-// empty list appends before the file's final newline.
-func anchorIndex(lines []string, entries []model.ViewEntry, anchor Anchor) (int, error) {
+// listEnd is the line index that extends the list: after its last entry, so
+// trailing comments stay below it, or before the final newline of a file
+// with no entries.
+func listEnd(lines []string, entries []model.OrderEntry) int {
 	switch {
-	case anchor.Before != "":
-		at := firstLine(entries, anchor.Before)
-		if at < 0 {
-			return 0, fmt.Errorf("%s is not in this view", anchor.Before)
-		}
-		return at, nil
-	case anchor.After != "":
-		at := firstLine(entries, anchor.After)
-		if at < 0 {
-			return 0, fmt.Errorf("%s is not in this view", anchor.After)
-		}
-		return at + 1, nil
 	case len(entries) > 0:
-		return entries[len(entries)-1].Line, nil
+		return entries[len(entries)-1].Line
 	case len(lines) > 0 && lines[len(lines)-1] == "":
-		return len(lines) - 1, nil
+		return len(lines) - 1
 	default:
-		return len(lines), nil
+		return len(lines)
 	}
 }
 

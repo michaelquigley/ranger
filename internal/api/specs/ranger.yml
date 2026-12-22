@@ -408,7 +408,7 @@ paths:
       - $ref: "#/components/parameters/project"
     get:
       operationId: getV2Project
-      summary: both v2 views and their shared item summaries from a fresh load
+      summary: the v2 collection in both views' lane orders, with item summaries, from a fresh load
       responses:
         "200":
           description: the v2 project
@@ -550,7 +550,7 @@ paths:
       - $ref: "#/components/parameters/slug"
     post:
       operationId: setV2State
-      summary: set an item's state and since in index.md, and optionally place it in one view
+      summary: set an item's state and since in index.md, and optionally rank it beside a neighbor in the destination lane
       requestBody:
         required: true
         content:
@@ -671,20 +671,18 @@ paths:
       - $ref: "#/components/parameters/slug"
     post:
       operationId: deleteV2Item
-      summary: remove an item's directory and its lines in both view files
+      summary: remove an item's directory and every line the order file holds for it
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [expectedHash, expectedRoadmapVersion, expectedQueueVersion]
+              required: [expectedHash, expectedOrderVersion]
               properties:
                 expectedHash:
                   type: string
-                expectedRoadmapVersion:
-                  type: string
-                expectedQueueVersion:
+                expectedOrderVersion:
                   type: string
       responses:
         "200":
@@ -698,60 +696,27 @@ paths:
         default:
           $ref: "#/components/responses/serverError"
 
-  /projects/{project}/v2/views/{view}/place:
+  /projects/{project}/v2/order/place:
     parameters:
       - $ref: "#/components/parameters/project"
-      - $ref: "#/components/parameters/view"
     post:
       operationId: placeV2Item
-      summary: put an item's line in a view at an anchor, moving a line the view already holds
+      summary: rank an item beside a neighbor in the lane it is already in
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [slug, expectedVersion]
+              required: [slug, expectedHash, place]
               properties:
                 slug:
                   type: string
-                before:
+                expectedHash:
                   type: string
-                after:
-                  type: string
-                expectedVersion:
-                  type: string
-      responses:
-        "200":
-          $ref: "#/components/responses/freshV2Project"
-        "400":
-          $ref: "#/components/responses/validationError"
-        "404":
-          $ref: "#/components/responses/notFound"
-        "409":
-          $ref: "#/components/responses/conflict"
-        default:
-          $ref: "#/components/responses/serverError"
-
-  /projects/{project}/v2/views/{view}/remove:
-    parameters:
-      - $ref: "#/components/parameters/project"
-      - $ref: "#/components/parameters/view"
-    post:
-      operationId: removeV2Item
-      summary: take every line that names a slug out of a view
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [slug, expectedVersion]
-              properties:
-                slug:
-                  type: string
-                expectedVersion:
-                  type: string
+                  description: the moved item's index.md hash. index.md is not written.
+                place:
+                  $ref: "#/components/schemas/v2Placement"
       responses:
         "200":
           $ref: "#/components/responses/freshV2Project"
@@ -787,14 +752,6 @@ components:
       schema:
         type: string
 
-    view:
-      name: view
-      in: path
-      required: true
-      schema:
-        type: string
-        enum: [roadmap, queue]
-
   responses:
     freshV2Project:
       description: the v2 project after the mutation, read fresh from disk
@@ -816,9 +773,9 @@ components:
             $ref: "#/components/schemas/errorResponse"
     conflict:
       description: >
-        guard refusal. item_conflict, order_conflict, filters_conflict,
-        view_conflict and searches_conflict mean the reader's copy went stale — reload.
-        view_conflict is a v2 roadmap.yaml or queue.yaml guard. searches_conflict is a v2 searches.yaml guard.
+        guard refusal. item_conflict, order_conflict, filters_conflict
+        and searches_conflict mean the reader's copy went stale — reload.
+        order_conflict is the order.yaml guard in either convention. searches_conflict is a v2 searches.yaml guard.
         slug_collision is a no-clobber refusal and carries structured
         recovery paths.
       content:
@@ -1034,17 +991,25 @@ components:
 
     v2Project:
       type: object
-      required: [project, roadmap, queue, items, search, savedSearches, needs, flags]
+      required: [project, roadmap, queue, order, items, search, savedSearches, needs, flags]
       properties:
         project:
           type: string
         roadmap:
-          $ref: "#/components/schemas/v2View"
+          type: array
+          description: every item, in the roadmap's lane order.
+          items:
+            $ref: "#/components/schemas/v2Lane"
         queue:
-          $ref: "#/components/schemas/v2View"
+          type: array
+          description: every item, in the queue's lane order. each lane reads as it does in roadmap.
+          items:
+            $ref: "#/components/schemas/v2Lane"
+        order:
+          $ref: "#/components/schemas/v2Order"
         items:
           type: object
-          description: all current items keyed by directory slug, including items in neither view.
+          description: all current items keyed by directory slug.
           additionalProperties:
             $ref: "#/components/schemas/v2ItemSummary"
         search:
@@ -1117,20 +1082,16 @@ components:
         milestone:
           type: string
 
-    v2View:
+    v2Order:
       type: object
-      required: [lanes]
+      description: the optional shared order file, .ranger/order.yaml.
       properties:
-        lanes:
-          type: array
-          items:
-            $ref: "#/components/schemas/v2Lane"
         version:
           type: string
-          description: the view file's hash, or "absent" if it does not exist.
+          description: the order file's hash, or "absent" if it does not exist.
         error:
           type: string
-          description: when set, this view has no lanes or version.
+          description: when set, there is no version and every lane runs by date.
         git:
           $ref: "#/components/schemas/v2GitMark"
 
@@ -1259,14 +1220,12 @@ components:
       properties:
         kind:
           type: string
-          enum: [malformed, slug-mismatch, still-building, missing-link, missing-view-item, in-neither-view, missing-stage, unlisted-stage, unreadable-plan, unreadable-stage]
+          enum: [malformed, slug-mismatch, still-building, missing-link, missing-order-item, missing-stage, unlisted-stage, unreadable-plan, unreadable-stage]
         item:
           type: string
-        view:
-          type: string
-          enum: [roadmap, queue]
         line:
           type: integer
+          description: the order file's line, on a flag that belongs to no item.
         target:
           type: string
         relation:
@@ -1403,21 +1362,19 @@ components:
     v2Placement:
       type: object
       description: >
-        puts the item's line in one view: directly before one slug's line,
-        directly after one, or at the end with neither. Building and
-        Evaluating take no position, and a move into the Inbox never places.
-      required: [view, expectedVersion]
+        ranks the item on one side of a neighbor in its lane. a drop that
+        leaves the lane as it reads writes nothing to the order file.
+      required: [neighbor, side, expectedVersion]
       properties:
-        view:
+        neighbor:
           type: string
-          enum: [roadmap, queue]
-        before:
+          description: the slug dropped against. it must be in the item's lane, or in the destination lane of a state change.
+        side:
           type: string
-        after:
-          type: string
+          enum: [before, after]
         expectedVersion:
           type: string
-          description: the view file's hash, or "absent" to create it.
+          description: the order file's hash, or "absent" to create it.
 
     v2ItemLanded:
       type: object
@@ -1496,7 +1453,7 @@ components:
       properties:
         reason:
           type: string
-          enum: [item_conflict, order_conflict, filters_conflict, view_conflict, searches_conflict, slug_collision]
+          enum: [item_conflict, order_conflict, filters_conflict, searches_conflict, slug_collision]
         message:
           type: string
         tempPath:

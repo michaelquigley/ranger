@@ -23,6 +23,7 @@ const (
 	FutureRel   = future.Rel
 	rangerRel   = ".ranger"
 	versionRel  = rangerRel + "/version.yaml"
+	orderRel    = rangerRel + "/order.yaml"
 	metadataRel = rangerRel + "/metadata.yaml"
 )
 
@@ -74,26 +75,24 @@ type Item struct {
 	Files []string
 }
 
-type ViewFile struct {
-	document.View
+// OrderFile is the optional shared order. an unreadable one has an error, no
+// entries and no version.
+type OrderFile struct {
+	document.Order
 	Raw     []byte
 	Version string
 	Err     error
 }
 
-func (v ViewFile) membership() model.Membership {
-	return model.Membership{Entries: v.Entries, Readable: v.Err == nil}
-}
-
 type Snapshot struct {
 	Items   map[string]Item
-	Roadmap ViewFile
-	Queue   ViewFile
+	Order   OrderFile
 	Project model.Project
 }
 
-// Load reads the project at loc after Detect has returned V2. a view error
-// lives on its view, and an item document error lives on its item.
+// Load reads the project at loc after Detect has returned V2. an
+// unreadable order leaves every lane by date with the error on Order, and an
+// item document error lives on its item.
 func Load(loc future.Location) (*Snapshot, error) {
 	dir := loc.Dir
 	if _, err := lstatPath(dir, versionRel); err != nil {
@@ -119,9 +118,8 @@ func Load(loc future.Location) (*Snapshot, error) {
 			items[slug] = item.Item
 		}
 	}
-	snapshot.Roadmap = loadView(dir, model.Roadmap)
-	snapshot.Queue = loadView(dir, model.Queue)
-	snapshot.Project = model.ComputeProject(items, directories, snapshot.Roadmap.membership(), snapshot.Queue.membership())
+	snapshot.Order = loadOrder(dir)
+	snapshot.Project = model.ComputeProject(items, directories, snapshot.Order.Entries)
 	return snapshot, nil
 }
 
@@ -210,20 +208,19 @@ func itemFiles(base, dir string) []string {
 	return files
 }
 
-func loadView(base string, name model.ViewName) ViewFile {
-	relative := filepath.Join(rangerRel, string(name)+".yaml")
-	raw, err := readFile(base, relative)
+func loadOrder(base string) OrderFile {
+	raw, err := readFile(base, orderRel)
 	switch {
 	case os.IsNotExist(err):
-		return ViewFile{Version: shared.VersionAbsent}
+		return OrderFile{Version: shared.VersionAbsent}
 	case err != nil:
-		return ViewFile{Err: err}
+		return OrderFile{Err: err}
 	}
-	view, err := document.ParseView(raw)
+	order, err := document.ParseOrder(raw)
 	if err != nil {
-		return ViewFile{Raw: raw, Err: fmt.Errorf("%s: %w", filepath.Join(base, relative), err)}
+		return OrderFile{Raw: raw, Err: fmt.Errorf("%s: %w", filepath.Join(base, orderRel), err)}
 	}
-	return ViewFile{View: view, Raw: raw, Version: shared.Hash(raw)}
+	return OrderFile{Order: order, Raw: raw, Version: shared.Hash(raw)}
 }
 
 // LoadVocabulary reads the project's suggestion lists, fresh on every call.

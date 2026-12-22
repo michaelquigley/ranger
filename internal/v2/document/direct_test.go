@@ -46,11 +46,11 @@ func TestAnchorsAndAliasesAreRefused(t *testing.T) {
 	if _, err := ParseStage([]byte("---\ntitle: s\nx: *gone\n---\n")); err == nil || !strings.Contains(err.Error(), "*gone") {
 		t.Errorf("stage error = %v", err)
 	}
-	if _, err := ParseView([]byte("- &first one\n- *first\n")); err == nil || !strings.Contains(err.Error(), "&first") {
-		t.Errorf("view error = %v", err)
+	if _, err := ParseOrder([]byte("- &first one\n- *first\n")); err == nil || !strings.Contains(err.Error(), "&first") {
+		t.Errorf("order error = %v", err)
 	}
-	if view, err := ParseView([]byte("# &not *anchors\n- \"&quoted\"\n")); err != nil || view.Entries[0].Slug != "&quoted" {
-		t.Errorf("view lookalikes = %+v, %v", view, err)
+	if order, err := ParseOrder([]byte("# &not *anchors\n- \"&quoted\"\n")); err != nil || order.Entries[0].Slug != "&quoted" {
+		t.Errorf("order lookalikes = %+v, %v", order, err)
 	}
 	if _, _, err := SetState([]byte(head+"x: &a b\n---\n"), model.Horizon, "2026-12-02"); err == nil || !strings.Contains(err.Error(), "&a") {
 		t.Errorf("state change on an anchored item = %v", err)
@@ -182,9 +182,9 @@ func TestMetadata(t *testing.T) {
 	}
 }
 
-// v2 reads the whole YAML stream: a second document in a view is refused,
+// v2 reads the whole YAML stream: a second document in an order file is refused,
 // so no anchor can hide in one, and a leading `---` still reads as one
-// document. a view's own span check already refuses any marker after its
+// document. the list's own span check already refuses any marker after its
 // last entry; the stream-level acceptance of a trailing `---` or comments
 // after `...` is pinned on version.yaml in the workspace tests.
 func TestOneYAMLDocument(t *testing.T) {
@@ -192,13 +192,13 @@ func TestOneYAMLDocument(t *testing.T) {
 		"- alpha\n---\n- &b beta\n",
 		"- alpha\n...\n- beta\n",
 	} {
-		if _, err := ParseView([]byte(raw)); err == nil || !strings.Contains(err.Error(), "ranger reads one document") {
-			t.Errorf("ParseView(%q) = %v", raw, err)
+		if _, err := ParseOrder([]byte(raw)); err == nil || !strings.Contains(err.Error(), "ranger reads one document") {
+			t.Errorf("ParseOrder(%q) = %v", raw, err)
 		}
 	}
 	for _, raw := range []string{"---\n- alpha\n", "--- # ranked\n- alpha\n"} {
-		if view, err := ParseView([]byte(raw)); err != nil || len(view.Entries) != 1 || view.Entries[0].Slug != "alpha" {
-			t.Errorf("ParseView(%q) = %+v, %v", raw, view, err)
+		if order, err := ParseOrder([]byte(raw)); err != nil || len(order.Entries) != 1 || order.Entries[0].Slug != "alpha" {
+			t.Errorf("ParseOrder(%q) = %+v, %v", raw, order, err)
 		}
 	}
 }

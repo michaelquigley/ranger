@@ -43,7 +43,7 @@ func (UnimplementedHandler) DeleteItem(ctx context.Context, req *DeleteItemReq, 
 
 // DeleteV2Item implements deleteV2Item operation.
 //
-// Remove an item's directory and its lines in both view files.
+// Remove an item's directory and every line the order file holds for it.
 //
 // POST /projects/{project}/v2/items/{slug}/delete
 func (UnimplementedHandler) DeleteV2Item(ctx context.Context, req *DeleteV2ItemReq, params DeleteV2ItemParams) (r DeleteV2ItemRes, _ error) {
@@ -89,7 +89,7 @@ func (UnimplementedHandler) GetV2Item(ctx context.Context, params GetV2ItemParam
 
 // GetV2Project implements getV2Project operation.
 //
-// Both v2 views and their shared item summaries from a fresh load.
+// The v2 collection in both views' lane orders, with item summaries, from a fresh load.
 //
 // GET /projects/{project}/v2/project
 func (UnimplementedHandler) GetV2Project(ctx context.Context, params GetV2ProjectParams) (r GetV2ProjectRes, _ error) {
@@ -113,19 +113,10 @@ func (UnimplementedHandler) PatchV2Fields(ctx context.Context, req *PatchV2Field
 
 // PlaceV2Item implements placeV2Item operation.
 //
-// Put an item's line in a view at an anchor, moving a line the view already holds.
+// Rank an item beside a neighbor in the lane it is already in.
 //
-// POST /projects/{project}/v2/views/{view}/place
+// POST /projects/{project}/v2/order/place
 func (UnimplementedHandler) PlaceV2Item(ctx context.Context, req *PlaceV2ItemReq, params PlaceV2ItemParams) (r PlaceV2ItemRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// RemoveV2Item implements removeV2Item operation.
-//
-// Take every line that names a slug out of a view.
-//
-// POST /projects/{project}/v2/views/{view}/remove
-func (UnimplementedHandler) RemoveV2Item(ctx context.Context, req *RemoveV2ItemReq, params RemoveV2ItemParams) (r RemoveV2ItemRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -213,7 +204,8 @@ func (UnimplementedHandler) SearchItems(ctx context.Context, params SearchItemsP
 
 // SetV2State implements setV2State operation.
 //
-// Set an item's state and since in index.md, and optionally place it in one view.
+// Set an item's state and since in index.md, and optionally rank it beside a neighbor in the
+// destination lane.
 //
 // POST /projects/{project}/v2/items/{slug}/state
 func (UnimplementedHandler) SetV2State(ctx context.Context, req *SetV2StateReq, params SetV2StateParams) (r SetV2StateRes, _ error) {

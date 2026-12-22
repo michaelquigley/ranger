@@ -14,6 +14,10 @@ export default defineConfig({
     outDir: "dist/embed",
     emptyOutDir: true,
     assetsDir: "",
+    // the first versions with light-dark(). below them it is compiled to
+    // variables that need color-scheme set in this stylesheet, and embedded
+    // it is the host that sets it.
+    cssTarget: ["chrome123", "edge123", "firefox120", "safari17.5"],
     manifest: "manifest.json",
     rollupOptions: {
       input: { embed: "src/embed.tsx" },

@@ -29,7 +29,7 @@ type Handler interface {
 	DeleteItem(ctx context.Context, req *DeleteItemReq, params DeleteItemParams) (DeleteItemRes, error)
 	// DeleteV2Item implements deleteV2Item operation.
 	//
-	// Remove an item's directory and its lines in both view files.
+	// Remove an item's directory and every line the order file holds for it.
 	//
 	// POST /projects/{project}/v2/items/{slug}/delete
 	DeleteV2Item(ctx context.Context, req *DeleteV2ItemReq, params DeleteV2ItemParams) (DeleteV2ItemRes, error)
@@ -60,7 +60,7 @@ type Handler interface {
 	GetV2Item(ctx context.Context, params GetV2ItemParams) (GetV2ItemRes, error)
 	// GetV2Project implements getV2Project operation.
 	//
-	// Both v2 views and their shared item summaries from a fresh load.
+	// The v2 collection in both views' lane orders, with item summaries, from a fresh load.
 	//
 	// GET /projects/{project}/v2/project
 	GetV2Project(ctx context.Context, params GetV2ProjectParams) (GetV2ProjectRes, error)
@@ -78,16 +78,10 @@ type Handler interface {
 	PatchV2Fields(ctx context.Context, req *PatchV2FieldsReq, params PatchV2FieldsParams) (PatchV2FieldsRes, error)
 	// PlaceV2Item implements placeV2Item operation.
 	//
-	// Put an item's line in a view at an anchor, moving a line the view already holds.
+	// Rank an item beside a neighbor in the lane it is already in.
 	//
-	// POST /projects/{project}/v2/views/{view}/place
+	// POST /projects/{project}/v2/order/place
 	PlaceV2Item(ctx context.Context, req *PlaceV2ItemReq, params PlaceV2ItemParams) (PlaceV2ItemRes, error)
-	// RemoveV2Item implements removeV2Item operation.
-	//
-	// Take every line that names a slug out of a view.
-	//
-	// POST /projects/{project}/v2/views/{view}/remove
-	RemoveV2Item(ctx context.Context, req *RemoveV2ItemReq, params RemoveV2ItemParams) (RemoveV2ItemRes, error)
 	// RemoveV2Search implements removeV2Search operation.
 	//
 	// Remove one named search under the searches file version.
@@ -145,7 +139,8 @@ type Handler interface {
 	SearchItems(ctx context.Context, params SearchItemsParams) (SearchItemsRes, error)
 	// SetV2State implements setV2State operation.
 	//
-	// Set an item's state and since in index.md, and optionally place it in one view.
+	// Set an item's state and since in index.md, and optionally rank it beside a neighbor in the
+	// destination lane.
 	//
 	// POST /projects/{project}/v2/items/{slug}/state
 	SetV2State(ctx context.Context, req *SetV2StateReq, params SetV2StateParams) (SetV2StateRes, error)

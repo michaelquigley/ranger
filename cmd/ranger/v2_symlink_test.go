@@ -20,10 +20,10 @@ func TestV2CLIIgnoresSymlinkTargets(t *testing.T) {
 	const foreignItem = "---\ntitle: Foreign title\nstate: inbox\ncreated: 2026-11-24\n---\n\nForeign prompt.\n"
 	writeCLIFile(t, filepath.Join(outside, "foreign-directory", "index.md"), foreignItem)
 	writeCLIFile(t, filepath.Join(outside, "foreign-index.md"), foreignItem)
-	writeCLIFile(t, filepath.Join(outside, "foreign-view.yaml"), "- foreign-slug\n")
+	writeCLIFile(t, filepath.Join(outside, "foreign-order.yaml"), "- foreign-slug\n")
 	linkCLIPath(t, filepath.Join(outside, "foreign-directory"), filepath.Join(future, "linked-dir"))
 	linkCLIPath(t, filepath.Join(outside, "foreign-index.md"), filepath.Join(future, "linked-index", "index.md"))
-	linkCLIPath(t, filepath.Join(outside, "foreign-view.yaml"), filepath.Join(ranger, "queue.yaml"))
+	linkCLIPath(t, filepath.Join(outside, "foreign-order.yaml"), filepath.Join(ranger, "order.yaml"))
 
 	t.Chdir(filepath.Join(future, "visible"))
 	for _, tt := range []struct {
@@ -32,7 +32,7 @@ func TestV2CLIIgnoresSymlinkTargets(t *testing.T) {
 		fail bool
 	}{
 		{[]string{"roadmap"}, "Visible (visible)", false},
-		{[]string{"queue"}, "queue.yaml: symlink refused", true},
+		{[]string{"queue"}, "order.yaml: symlink refused", false},
 		{[]string{"needs"}, "nothing needs you", false},
 		{[]string{"show", "visible"}, "The real prompt.", false},
 		{[]string{"show", "linked-dir"}, "no item named linked-dir", true},

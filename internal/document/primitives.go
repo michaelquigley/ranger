@@ -148,8 +148,9 @@ func ParseSequence(raw []byte, rule Rule) (entries []SequenceEntry, flow bool, e
 				end = list.Content[i+1].Line - 2
 			}
 			end = trimSpanEnd(lines, start, end, -1)
+			// the space tells the marker from a slug's own leading dash.
 			if end != start || node.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 ||
-				!strings.HasPrefix(strings.TrimSpace(lines[start]), "-") {
+				!strings.HasPrefix(strings.TrimSpace(lines[start]), "- ") {
 				return nil, false, fmt.Errorf("line %d: expected one entry per line", node.Line)
 			}
 		}

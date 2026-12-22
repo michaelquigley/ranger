@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,7 +21,7 @@ import (
 
 // every gesture follows v1's shape: load fresh, verify every guard it
 // touches before the first write, compute the minimal bytes, then write,
-// item first and view second, reporting a partial failure plainly.
+// item first and order second, reporting a partial failure plainly.
 
 // today is the date a state change writes into since.
 var today = func() string { return time.Now().Format("2006-01-02") }
@@ -35,27 +36,18 @@ type Refusal struct {
 
 func (r *Refusal) Error() string { return r.Msg }
 
-// Placement puts an item's line in one view at an anchor, guarded by that
-// view file's version.
+// Placement ranks an item on one side of a neighbor in its lane, guarded by
+// the order file's version.
 type Placement struct {
-	View            model.ViewName
-	Anchor          document.Anchor
+	Neighbor        string
+	Side            document.Side
 	ExpectedVersion string
 }
 
 func itemDir(dir, slug string) string   { return filepath.Join(dir, slug) }
 func indexPath(dir, slug string) string { return filepath.Join(itemDir(dir, slug), "index.md") }
 
-func viewPath(dir string, name model.ViewName) string {
-	return filepath.Join(dir, rangerRel, string(name)+".yaml")
-}
-
-func (s *Snapshot) view(name model.ViewName) ViewFile {
-	if name == model.Queue {
-		return s.Queue
-	}
-	return s.Roadmap
-}
+func orderPath(dir string) string { return filepath.Join(dir, orderRel) }
 
 func (s *Snapshot) verifyItem(dir, slug, expectedHash string) (Item, error) {
 	item, ok := s.Items[slug]
@@ -71,26 +63,56 @@ func (s *Snapshot) verifyItem(dir, slug, expectedHash string) (Item, error) {
 	return item, nil
 }
 
-// verifyView refuses an unreadable view outright: its lines cannot be
+// verifyOrder refuses an unreadable order outright: its lines cannot be
 // placed or removed, and the payload carries no version to guard with.
-func (s *Snapshot) verifyView(dir string, name model.ViewName, expectedVersion string) (ViewFile, error) {
-	view := s.view(name)
-	if view.Err != nil {
-		return ViewFile{}, &Refusal{Msg: fmt.Sprintf("%s cannot be read: %v", viewPath(dir, name), view.Err)}
+func (s *Snapshot) verifyOrder(dir, expectedVersion string) error {
+	if s.Order.Err != nil {
+		return &Refusal{Msg: fmt.Sprintf("%s cannot be read: %v", orderPath(dir), s.Order.Err)}
 	}
-	if view.Version != expectedVersion {
-		return ViewFile{}, &shared.ConflictError{Path: viewPath(dir, name), Expected: expectedVersion, Actual: view.Version}
+	if s.Order.Version != expectedVersion {
+		return &shared.ConflictError{Path: orderPath(dir), Expected: expectedVersion, Actual: s.Order.Version}
 	}
-	return view, nil
+	return nil
 }
 
-// Transition sets an item's state, and since to today, in index.md alone.
-// with a placement it then puts the item's line in that view: at the
-// anchor, moving a line the view already holds, except in Building and
-// Evaluating, which take no position, where a held line stays and a new
-// one goes to the end. a move into the Inbox never places, because the
-// Inbox ignores the view files. setting the state the item already has
-// writes nothing to index.md.
+// placed returns the order file with slug beside its neighbor in state's
+// full lane, or nil when there is nothing to write. a move that leaves the
+// lane reading as it already does writes nothing, whatever duplicate lines
+// the file holds.
+func (s *Snapshot) placed(dir, slug string, state model.State, place Placement) ([]byte, error) {
+	if err := s.verifyOrder(dir, place.ExpectedVersion); err != nil {
+		return nil, err
+	}
+	if place.Neighbor == slug {
+		return nil, &Refusal{Msg: fmt.Sprintf("%s cannot be placed beside itself", slug)}
+	}
+	current := s.Project.Lane(state)
+	lane := slices.DeleteFunc(slices.Clone(current), func(name string) bool { return name == slug })
+	at := slices.Index(lane, place.Neighbor)
+	if at < 0 {
+		return nil, &Refusal{Msg: fmt.Sprintf("%s is not in %s, so %s cannot be placed beside it", place.Neighbor, state, slug)}
+	}
+	if place.Side == document.After {
+		at++
+	}
+	lane = slices.Insert(lane, at, slug)
+	if slices.Equal(lane, current) {
+		return nil, nil
+	}
+	out, err := document.Place(s.Order.Raw, slug, lane, place.Neighbor, place.Side)
+	if err != nil {
+		return nil, &Refusal{Msg: fmt.Sprintf("%s: %v", orderPath(dir), err)}
+	}
+	if bytes.Equal(out, s.Order.Raw) {
+		return nil, nil
+	}
+	return out, nil
+}
+
+// Transition sets an item's state, and since to today, in index.md alone:
+// its rank stays as it was. with a placement it then ranks the item beside a
+// neighbor in the lane it is moving to. setting the state the item already
+// has writes nothing to index.md.
 func Transition(loc future.Location, slug string, state model.State, expectedHash string, place *Placement) error {
 	dir := loc.Dir
 	snap, err := Load(loc)
@@ -101,38 +123,15 @@ func Transition(loc future.Location, slug string, state model.State, expectedHas
 	if err != nil {
 		return err
 	}
-	var view ViewFile
+	var newOrder []byte
 	if place != nil {
-		if view, err = snap.verifyView(dir, place.View, place.ExpectedVersion); err != nil {
+		if newOrder, err = snap.placed(dir, slug, state, *place); err != nil {
 			return err
 		}
 	}
-
 	newItem, changed, err := document.SetState(item.Raw, state, today())
 	if err != nil {
 		return &Refusal{Msg: fmt.Sprintf("%s: %v", indexPath(dir, slug), err)}
-	}
-	var newView []byte
-	if place != nil && state != model.Inbox {
-		anchor := place.Anchor
-		if state == model.Building || state == model.Evaluating {
-			anchor = document.Anchor{}
-			held, err := document.Contains(view.Raw, slug)
-			if err != nil {
-				return err
-			}
-			if held {
-				place = nil
-			}
-		}
-		if place != nil {
-			if newView, err = document.Place(view.Raw, slug, anchor); err != nil {
-				return &Refusal{Msg: fmt.Sprintf("%s: %v", viewPath(dir, place.View), err)}
-			}
-			if bytes.Equal(newView, view.Raw) {
-				newView = nil
-			}
-		}
 	}
 
 	if changed {
@@ -140,10 +139,10 @@ func Transition(loc future.Location, slug string, state model.State, expectedHas
 			return err
 		}
 	}
-	if newView != nil {
-		if err := shared.CompareAndWrite(viewPath(dir, place.View), place.ExpectedVersion, newView); err != nil {
+	if newOrder != nil {
+		if err := shared.CompareAndWrite(orderPath(dir), place.ExpectedVersion, newOrder); err != nil {
 			if changed {
-				return fmt.Errorf("%s moved to %s, but %s.yaml was not updated: %w", slug, state, place.View, err)
+				return fmt.Errorf("%s moved to %s, but order.yaml was not updated: %w", slug, state, err)
 			}
 			return err
 		}
@@ -151,57 +150,28 @@ func Transition(loc future.Location, slug string, state model.State, expectedHas
 	return nil
 }
 
-// Place puts an item's line in a view at the anchor, moving a line the view
-// already holds. an absent view file is created under the absent version.
-func Place(loc future.Location, name model.ViewName, slug string, anchor document.Anchor, expectedVersion string) error {
+// Place ranks an item beside a neighbor in the lane it is already in. the
+// item's hash guards the state that puts it there, and index.md is not
+// written. an absent order file is created under the absent version.
+func Place(loc future.Location, slug, expectedHash string, place Placement) error {
 	dir := loc.Dir
 	snap, err := Load(loc)
 	if err != nil {
 		return err
 	}
-	view, err := snap.verifyView(dir, name, expectedVersion)
+	item, err := snap.verifyItem(dir, slug, expectedHash)
 	if err != nil {
 		return err
 	}
-	if _, ok := snap.Items[slug]; !ok {
-		return &Refusal{Msg: fmt.Sprintf("no item named %s", slug)}
-	}
-	out, err := document.Place(view.Raw, slug, anchor)
-	if err != nil {
-		return &Refusal{Msg: fmt.Sprintf("%s: %v", viewPath(dir, name), err)}
-	}
-	if bytes.Equal(out, view.Raw) {
-		return nil
-	}
-	return shared.CompareAndWrite(viewPath(dir, name), expectedVersion, out)
-}
-
-// Unplace takes every line that names slug out of a view. a slug the view
-// does not hold writes nothing; it need not name an item, so a line left
-// by a deleted item can be removed too.
-func Unplace(loc future.Location, name model.ViewName, slug, expectedVersion string) error {
-	dir := loc.Dir
-	snap, err := Load(loc)
-	if err != nil {
+	out, err := snap.placed(dir, slug, item.Lane(), place)
+	if err != nil || out == nil {
 		return err
 	}
-	view, err := snap.verifyView(dir, name, expectedVersion)
-	if err != nil {
-		return err
-	}
-	held, err := document.Contains(view.Raw, slug)
-	if err != nil || !held {
-		return err
-	}
-	out, err := document.Remove(view.Raw, slug)
-	if err != nil {
-		return err
-	}
-	return shared.CompareAndWrite(viewPath(dir, name), expectedVersion, out)
+	return shared.CompareAndWrite(orderPath(dir), place.ExpectedVersion, out)
 }
 
 // SaveContent lands index.md verbatim under its hash. nothing else follows
-// from it: a state written here is the item's state, and the view files are
+// from it: a state written here is the item's state, and the order file is
 // not touched.
 func SaveContent(loc future.Location, slug string, content []byte, expectedHash string) error {
 	dir := loc.Dir
@@ -223,7 +193,7 @@ func SaveContent(loc future.Location, slug string, content []byte, expectedHash 
 // SaveFields lands a structured save under index.md's hash: the changed
 // fields and a supplied body, patched into the guarded bytes and written
 // once, or not at all when nothing changes. a save the patch cannot express
-// is refused whole, naming why, with the file untouched. the view files are
+// is refused whole, naming why, with the file untouched. the order file is
 // not touched.
 func SaveFields(loc future.Location, slug string, edits document.FieldEdits, expectedHash string) error {
 	dir := loc.Dir
@@ -245,11 +215,11 @@ func SaveFields(loc future.Location, slug string, edits document.FieldEdits, exp
 	return shared.CompareAndWrite(indexPath(dir, slug), expectedHash, out)
 }
 
-// Delete removes the item's directory, everything in it included, and its
-// lines in both view files. the guards are index.md's hash and both view
-// versions, and nothing more: other files in the directory are not hashed.
-// other items' links to it are left alone, so they are flagged.
-func Delete(loc future.Location, slug, expectedHash, expectedRoadmap, expectedQueue string) error {
+// Delete removes the item's directory, everything in it included, and every
+// line the order file holds for it. the guards are index.md's hash and the
+// order's version, and nothing more: other files in the directory are not
+// hashed. other items' links to it are left alone, so they are flagged.
+func Delete(loc future.Location, slug, expectedHash, expectedOrder string) error {
 	dir := loc.Dir
 	snap, err := Load(loc)
 	if err != nil {
@@ -258,22 +228,12 @@ func Delete(loc future.Location, slug, expectedHash, expectedRoadmap, expectedQu
 	if _, err := snap.verifyItem(dir, slug, expectedHash); err != nil {
 		return err
 	}
-	expected := map[model.ViewName]string{model.Roadmap: expectedRoadmap, model.Queue: expectedQueue}
-	updates := map[model.ViewName][]byte{}
-	for _, name := range []model.ViewName{model.Roadmap, model.Queue} {
-		view, err := snap.verifyView(dir, name, expected[name])
-		if err != nil {
-			return err
-		}
-		held, err := document.Contains(view.Raw, slug)
-		if err != nil {
-			return err
-		}
-		if held {
-			if updates[name], err = document.Remove(view.Raw, slug); err != nil {
-				return err
-			}
-		}
+	if err := snap.verifyOrder(dir, expectedOrder); err != nil {
+		return err
+	}
+	newOrder, err := document.Remove(snap.Order.Raw, slug)
+	if err != nil {
+		return err
 	}
 
 	if _, err := lstatPath(dir, slug); err != nil {
@@ -282,11 +242,9 @@ func Delete(loc future.Location, slug, expectedHash, expectedRoadmap, expectedQu
 	if err := os.RemoveAll(itemDir(dir, slug)); err != nil {
 		return err
 	}
-	for _, name := range []model.ViewName{model.Roadmap, model.Queue} {
-		if out, ok := updates[name]; ok {
-			if err := shared.CompareAndWrite(viewPath(dir, name), expected[name], out); err != nil {
-				return fmt.Errorf("%s deleted, but %s.yaml was not updated: %w", slug, name, err)
-			}
+	if !bytes.Equal(newOrder, snap.Order.Raw) {
+		if err := shared.CompareAndWrite(orderPath(dir), expectedOrder, newOrder); err != nil {
+			return fmt.Errorf("%s deleted, but order.yaml was not updated: %w", slug, err)
 		}
 	}
 	return nil

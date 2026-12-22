@@ -12,7 +12,8 @@ export type ProjectIndex = components["schemas"]["projectIndex"];
 export type ProjectStatus = components["schemas"]["projectStatus"];
 export type V2Project = components["schemas"]["v2Project"];
 export type SearchCriteria = components["schemas"]["v2SearchCriteria"];
-export type V2View = components["schemas"]["v2View"];
+export type V2Order = components["schemas"]["v2Order"];
+export type V2Placement = components["schemas"]["v2Placement"];
 export type V2Lane = components["schemas"]["v2Lane"];
 export type V2State = components["schemas"]["v2State"];
 export type V2ItemSummary = components["schemas"]["v2ItemSummary"];
@@ -287,14 +288,9 @@ export function makeV2Api(project: string) {
       return failure(response.status, error);
     },
 
-    // setState writes the state, and with place puts the item's line in
-    // that view too, item first and view second.
-    async setState(
-      slug: string,
-      state: V2State,
-      expectedHash: string,
-      place?: { view: "roadmap" | "queue"; before?: string; after?: string; expectedVersion: string },
-    ): Promise<V2Outcome> {
+    // setState writes the state, and with place also ranks the item beside
+    // a neighbor in that lane, item first and order second.
+    async setState(slug: string, state: V2State, expectedHash: string, place?: V2Placement): Promise<V2Outcome> {
       const { data, error, response } = await client.POST("/projects/{project}/v2/items/{slug}/state", {
         params: { path: { project, slug } },
         body: { state, expectedHash, ...(place ? { place } : {}) },
@@ -303,24 +299,11 @@ export function makeV2Api(project: string) {
       return failure(response.status, error);
     },
 
-    async place(
-      view: "roadmap" | "queue",
-      slug: string,
-      anchor: { before?: string; after?: string },
-      expectedVersion: string,
-    ): Promise<V2Outcome> {
-      const { data, error, response } = await client.POST("/projects/{project}/v2/views/{view}/place", {
-        params: { path: { project, view } },
-        body: { slug, ...anchor, expectedVersion },
-      });
-      if (data) return { kind: "ok", project: data };
-      return failure(response.status, error);
-    },
-
-    async remove(view: "roadmap" | "queue", slug: string, expectedVersion: string): Promise<V2Outcome> {
-      const { data, error, response } = await client.POST("/projects/{project}/v2/views/{view}/remove", {
-        params: { path: { project, view } },
-        body: { slug, expectedVersion },
+    // place ranks the item beside a neighbor in the lane it is in.
+    async place(slug: string, expectedHash: string, place: V2Placement): Promise<V2Outcome> {
+      const { data, error, response } = await client.POST("/projects/{project}/v2/order/place", {
+        params: { path: { project } },
+        body: { slug, expectedHash, place },
       });
       if (data) return { kind: "ok", project: data };
       return failure(response.status, error);
@@ -346,15 +329,10 @@ export function makeV2Api(project: string) {
       return failure(response.status, error);
     },
 
-    async deleteItem(
-      slug: string,
-      expectedHash: string,
-      expectedRoadmapVersion: string,
-      expectedQueueVersion: string,
-    ): Promise<V2Outcome> {
+    async deleteItem(slug: string, expectedHash: string, expectedOrderVersion: string): Promise<V2Outcome> {
       const { data, error, response } = await client.POST("/projects/{project}/v2/items/{slug}/delete", {
         params: { path: { project, slug } },
-        body: { expectedHash, expectedRoadmapVersion, expectedQueueVersion },
+        body: { expectedHash, expectedOrderVersion },
       });
       if (data) return { kind: "ok", project: data };
       return failure(response.status, error);

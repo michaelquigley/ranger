@@ -6,17 +6,18 @@ import (
 	v2 "github.com/michaelquigley/ranger/internal/v2/workspace"
 )
 
-func wireV2View(view v2.ViewFile, lanes []model.Lane, git v2.ProjectGitStatus, name model.ViewName) api.V2View {
-	out := api.V2View{
-		Lanes:   make([]api.V2Lane, 0, len(lanes)),
-		Version: optText(view.Version),
-		Git:     wireV2Git(git.Known, git.Views[name]),
-	}
-	if view.Err != nil {
-		out.Error = api.NewOptString(view.Err.Error())
-	}
+func wireV2Lanes(lanes []model.Lane) []api.V2Lane {
+	out := make([]api.V2Lane, 0, len(lanes))
 	for _, lane := range lanes {
-		out.Lanes = append(out.Lanes, api.V2Lane{State: api.V2State(lane.State), Items: append([]string{}, lane.Items...)})
+		out = append(out, api.V2Lane{State: api.V2State(lane.State), Items: append([]string{}, lane.Items...)})
+	}
+	return out
+}
+
+func wireV2Order(order v2.OrderFile, git v2.ProjectGitStatus) api.V2Order {
+	out := api.V2Order{Version: optText(order.Version), Git: wireV2Git(git.Known, git.Order)}
+	if order.Err != nil {
+		out.Error = api.NewOptString(order.Err.Error())
 	}
 	return out
 }
@@ -88,8 +89,7 @@ func wireV2Flags(flags []model.Flag) []api.V2Flag {
 			Kind: api.V2FlagKind(flag.Kind), Item: optText(flag.Item),
 			Target: optText(flag.Target), Diagnostic: optText(flag.Diagnostic),
 		}
-		if flag.View != "" {
-			wf.View = api.NewOptV2FlagView(api.V2FlagView(flag.View))
+		if flag.Line != 0 {
 			wf.Line = api.NewOptInt(flag.Line)
 		}
 		if flag.Relation != "" {

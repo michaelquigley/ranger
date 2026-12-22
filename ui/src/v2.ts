@@ -1,4 +1,4 @@
-import type { V2Flag, V2GitMark, V2Item, V2ItemSummary, V2Need, V2Progress, V2Stage, V2View } from "./api";
+import type { V2Flag, V2GitMark, V2Item, V2ItemSummary, V2Lane, V2Need, V2Progress, V2Stage } from "./api";
 
 // the words the v2 surfaces put on what the payload carries. pure, so the
 // renderers stay thin and the wording is tested in one place.
@@ -41,7 +41,7 @@ export function checklistText(item: V2ItemSummary): string | undefined {
   return `${item.checklist.open} open of ${item.checklist.total}`;
 }
 
-// gitMarks lists what git reports for an item or view file, in a fixed
+// gitMarks lists what git reports for an item or the order file, in a fixed
 // order. empty when git reported nothing, and when it could not answer.
 export function gitMarks(mark: V2GitMark | undefined): string[] {
   if (!mark) return [];
@@ -78,10 +78,8 @@ export function flagText(flag: V2Flag): string {
       return "every stage is accepted and the item is still building";
     case "missing-link":
       return `${relationText(flag.relation)} ${target}, which is not there`;
-    case "missing-view-item":
-      return `.ranger/${flag.view}.yaml line ${flag.line} names ${target}, which is not there`;
-    case "in-neither-view":
-      return "past the inbox and in neither view";
+    case "missing-order-item":
+      return `.ranger/order.yaml line ${flag.line} names ${target}, which is not there`;
     case "missing-stage":
       return `the plan lists ${target}, which has no file`;
     case "unlisted-stage":
@@ -139,10 +137,10 @@ export function flagGroups(flags: V2Flag[]): { kind: string; reasons: string[] }
   return groups;
 }
 
-// occupiedLanes is the queue table's lanes: the view's own order, which
+// occupiedLanes is the queue table's lanes: the queue's own order, which
 // the model sets, with a lane that has no rows left out.
-export function occupiedLanes(view: V2View): V2View["lanes"] {
-  return view.lanes.filter((lane) => lane.items.length > 0);
+export function occupiedLanes(lanes: V2Lane[]): V2Lane[] {
+  return lanes.filter((lane) => lane.items.length > 0);
 }
 
 // itemOf looks an item up by directory name in the payload's map, own
@@ -194,15 +192,6 @@ export function itemTextPaths(item: V2Item): string[] {
   return paths;
 }
 
-// inView says whether a view file lists an item, read from the view's
-// lanes. an Inbox item shows in both views whether or not a file lists
-// it, so its membership cannot be read here and is undefined; so is any
-// membership in a view that cannot be read.
-export function inView(view: V2View, slug: string, state: V2ItemSummary["state"]): boolean | undefined {
-  if (view.error || view.version === undefined || state === "inbox") return undefined;
-  return view.lanes.some((lane) => lane.items.includes(slug));
-}
-
 // deleteWarning is delete's confirm: what goes, counted in files, and the
 // risk for work git has not got. the count is index.md plus every other
 // file the item's directory holds.
@@ -213,5 +202,5 @@ export function deleteWarning(slug: string, files: number, git: V2GitMark | unde
     marks.length > 0
       ? `it has uncommitted changes (${marks.join(", ")}), and git has no history to recover them from.`
       : "anything in it that is not committed has no git history to recover it from.";
-  return `delete ${slug}? this removes its directory, ${count}, and any line the view files hold for it. ${risk}`;
+  return `delete ${slug}? this removes its directory, ${count}, and any line the order file holds for it. ${risk}`;
 }

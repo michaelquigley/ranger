@@ -70,8 +70,6 @@ func asConflict(err error) (*api.Conflict, bool) {
 			reason = api.ConflictReasonOrderConflict
 		case "filters.yaml":
 			reason = api.ConflictReasonFiltersConflict
-		case "roadmap.yaml", "queue.yaml":
-			reason = api.ConflictReasonViewConflict
 		case "searches.yaml":
 			reason = api.ConflictReasonSearchesConflict
 		}

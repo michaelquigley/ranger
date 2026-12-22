@@ -60,24 +60,25 @@ func readV2Item(t *testing.T, client *api.Client, name, slug string) *api.V2Item
 	return nil
 }
 
-func TestV2ProjectCarriesSearchFieldsForUnplacedItems(t *testing.T) {
+func TestV2ProjectCarriesUnrankedItemsWithSearchFields(t *testing.T) {
 	root := t.TempDir()
 	writeFuture(t, root, ".ranger/version.yaml", "version: 2\n")
-	writeFuture(t, root, "unplaced/index.md", "---\ntitle: Unplaced\nstate: pending\ncreated: 2026-12-10\n"+
+	writeFuture(t, root, "unranked/index.md", "---\ntitle: Unranked\nstate: pending\ncreated: 2026-12-10\n"+
 		"kind: defect\ntags: [hand-entered]\nsubsystems: [reader]\nmilestone: beta\n---\nBody words here.\n")
 	client := v2FixtureClient(t, config.ProjectRef{Root: root, Name: "trial"})
 	project := readV2Project(t, client, "trial")
-	for _, view := range []api.V2View{project.Roadmap, project.Queue} {
-		for _, lane := range view.Lanes {
-			if slices.Contains(lane.Items, "unplaced") {
-				t.Fatal("unplaced item unexpectedly belongs to a view")
-			}
+	for _, lanes := range [][]api.V2Lane{project.Roadmap, project.Queue} {
+		if !slices.Equal(laneItems(lanes, api.V2StatePending), []string{"unranked"}) {
+			t.Errorf("an item with no line in the order is missing: %+v", lanes)
 		}
 	}
-	item, fields := project.Items["unplaced"], project.Search["unplaced"]
-	if item.Title != "Unplaced" || item.Kind.Value != api.V2ItemSummaryKindDefect || !slices.Equal(item.Tags, []string{"hand-entered"}) ||
+	if project.Order.Version.Value != document.VersionAbsent || project.Order.Error.Set {
+		t.Errorf("absent order = %+v", project.Order)
+	}
+	item, fields := project.Items["unranked"], project.Search["unranked"]
+	if item.Title != "Unranked" || item.Kind.Value != api.V2ItemSummaryKindDefect || !slices.Equal(item.Tags, []string{"hand-entered"}) ||
 		fields.Body != "Body words here.\n" || !slices.Equal(fields.Subsystems, []string{"reader"}) || fields.Milestone.Value != "beta" {
-		t.Fatalf("unplaced item = %+v, search fields = %+v", item, fields)
+		t.Fatalf("unranked item = %+v, search fields = %+v", item, fields)
 	}
 }
 
@@ -88,13 +89,13 @@ func TestV2ReadsOverHTTP(t *testing.T) {
 	const stage = "file-backed-score-calls"
 
 	project := readV2Project(t, client, "baab")
-	if project.Project != "baab" || !project.Queue.Version.Set || !project.Roadmap.Version.Set {
+	if project.Project != "baab" || !project.Order.Version.Set {
 		t.Fatalf("project = %+v", project)
 	}
 	// each view carries its own lane order: the roadmap's columns in
 	// lifecycle order, the queue's rows with Evaluating first and Inbox last.
 	for _, tt := range []struct {
-		view     api.V2View
+		lanes    []api.V2Lane
 		want     []api.V2State
 		building int
 	}{
@@ -102,11 +103,11 @@ func TestV2ReadsOverHTTP(t *testing.T) {
 		{project.Queue, []api.V2State{api.V2StateEvaluating, api.V2StateBuilding, api.V2StatePending, api.V2StateHorizon, api.V2StateInbox}, 1},
 	} {
 		var got []api.V2State
-		for _, lane := range tt.view.Lanes {
+		for _, lane := range tt.lanes {
 			got = append(got, lane.State)
 		}
-		if !slices.Equal(got, tt.want) || !slices.Equal(tt.view.Lanes[tt.building].Items, []string{score}) {
-			t.Fatalf("lanes = %+v", tt.view.Lanes)
+		if !slices.Equal(got, tt.want) || !slices.Equal(tt.lanes[tt.building].Items, []string{score}) {
+			t.Fatalf("lanes = %+v", tt.lanes)
 		}
 	}
 	progress := project.Items[score].Progress.Value
@@ -153,7 +154,7 @@ func TestV2ReadsOverHTTP(t *testing.T) {
 		full.LinksOut[0].Slug != "window-fullscreen" {
 		t.Errorf("fullscreen links in = %+v, out = %+v", full.LinksIn, full.LinksOut)
 	}
-	if project.Roadmap.Git.Set || project.Queue.Git.Set || project.Items[score].Git.Set || item.Summary.Git.Set {
+	if project.Order.Git.Set || project.Items[score].Git.Set || item.Summary.Git.Set {
 		t.Error("git marks must be absent outside a repository")
 	}
 }
@@ -162,13 +163,13 @@ func TestV2ReadErrorTiers(t *testing.T) {
 	ctx := context.Background()
 	root := copyRehearsal(t, "screeningroom")
 	client := v2FixtureClient(t, config.ProjectRef{Root: root, Name: "screen"})
-	for _, file := range []string{".ranger/queue.yaml", "broken/index.md"} {
+	for _, file := range []string{".ranger/order.yaml", "broken/index.md"} {
 		writeFuture(t, root, file, "---\nstate: unknown\n---\n")
 	}
 
 	project := readV2Project(t, client, "screen")
-	if !project.Queue.Error.Set || project.Queue.Version.Set || len(project.Queue.Lanes) != 0 ||
-		project.Roadmap.Error.Set || !project.Roadmap.Version.Set || len(project.Roadmap.Lanes) != 5 ||
+	if !strings.Contains(project.Order.Error.Value, "order.yaml") || project.Order.Version.Set ||
+		len(project.Roadmap) != 5 || len(project.Queue) != 5 || len(laneItems(project.Queue, api.V2StatePending)) != 2 ||
 		len(project.Items) != 4 {
 		t.Fatalf("degraded project = %+v", project)
 	}
@@ -248,7 +249,7 @@ func TestV2GitMarksAndScope(t *testing.T) {
 	ctx := context.Background()
 	v1Root, v2Root := healthyRoot(t), t.TempDir()
 	writeFuture(t, v2Root, ".ranger/version.yaml", "version: 2\n")
-	writeFuture(t, v2Root, ".ranger/roadmap.yaml", "- unstaged\n")
+	writeFuture(t, v2Root, ".ranger/order.yaml", "- unstaged\n")
 	itemText := func(slug string) string {
 		return "---\ntitle: " + slug + "\ncreated: 2026-11-25\nstate: inbox\n---\n"
 	}
@@ -282,10 +283,9 @@ func TestV2GitMarksAndScope(t *testing.T) {
 	writeFuture(t, v2Root, "restaged/index.md", itemText("restaged")+"Second edit\n")
 	writeFuture(t, v2Root, "sidecar/attachments/note.txt", "New sidecar\n")
 	writeFuture(t, v2Root, "new/index.md", itemText("new"))
-	writeFuture(t, v2Root, ".ranger/roadmap.yaml", "- staged\n")
-	runGit(t, future, "add", ".ranger/roadmap.yaml")
-	writeFuture(t, v2Root, ".ranger/roadmap.yaml", "- clean\n")
-	writeFuture(t, v2Root, ".ranger/queue.yaml", "- new\n")
+	writeFuture(t, v2Root, ".ranger/order.yaml", "- staged\n")
+	runGit(t, future, "add", ".ranger/order.yaml")
+	writeFuture(t, v2Root, ".ranger/order.yaml", "- clean\n")
 
 	project := readV2Project(t, client, "two")
 	assertStatusCalls(v2Root + " docs/future")
@@ -298,11 +298,8 @@ func TestV2GitMarksAndScope(t *testing.T) {
 			t.Errorf("git mark for %s = %+v, want %+v", slug, got, want)
 		}
 	}
-	if got := project.Roadmap.Git; !got.Set || got.Value != (api.V2GitMark{Staged: true, Unstaged: true}) {
-		t.Errorf("roadmap mark = %+v", got)
-	}
-	if got := project.Queue.Git; !got.Set || got.Value != (api.V2GitMark{New: true}) {
-		t.Errorf("queue mark = %+v", got)
+	if got := project.Order.Git; !got.Set || got.Value != (api.V2GitMark{Staged: true, Unstaged: true}) {
+		t.Errorf("order mark = %+v", got)
 	}
 
 	item := readV2Item(t, client, "two", "across-files")

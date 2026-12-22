@@ -6,7 +6,6 @@ import (
 
 	"github.com/michaelquigley/ranger/internal/api"
 	"github.com/michaelquigley/ranger/internal/future"
-	"github.com/michaelquigley/ranger/internal/v2/model"
 	v2 "github.com/michaelquigley/ranger/internal/v2/workspace"
 )
 
@@ -35,8 +34,9 @@ func freshV2Project(root future.Location, name string) (*api.V2Project, error) {
 	git := v2.GitStatus(root)
 	out := &api.V2Project{
 		Project: name,
-		Roadmap: wireV2View(snap.Roadmap, snap.Project.Roadmap, git, model.Roadmap),
-		Queue:   wireV2View(snap.Queue, snap.Project.Queue, git, model.Queue),
+		Roadmap: wireV2Lanes(snap.Project.Roadmap),
+		Queue:   wireV2Lanes(snap.Project.Queue),
+		Order:   wireV2Order(snap.Order, git),
 		Items:   make(api.V2ProjectItems, len(snap.Items)),
 		Search:  make(api.V2ProjectSearch, len(snap.Items)),
 		Needs:   wireV2Needs(snap.Project.Needs),

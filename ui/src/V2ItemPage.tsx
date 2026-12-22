@@ -26,7 +26,7 @@ import {
   type StageRow,
 } from "./v2";
 import { RawEditor, rawDraftOf, StructuredEditor, type RawDraft } from "./V2Editor";
-import { ItemLink, Marks, Target, ViewToggles } from "./V2Surfaces";
+import { ItemLink, Marks, Target } from "./V2Surfaces";
 import type { V2Actions } from "./V2Shell";
 import { addressOf, find, here, server } from "./where";
 
@@ -46,10 +46,9 @@ type Mode = { kind: "view" } | { kind: "form"; item: V2Item; base: Baseline } | 
 // fields, links out and in, the design, the plan with each stage's facts
 // and text, the files, and the flags. it re-reads the detail and every
 // file's text on each tick of the clock, because a stage or plan can
-// change while index.md does not. its gestures are the view control, the
-// pencil's structured editor and its raw mode, and delete. an open editor
-// or delete confirm holds the re-read off, as v1's modal does, so the
-// operator's own input is never stomped; the hash guard owns any conflict
+// change while index.md does not. its gestures are the pencil's structured
+// editor and its raw mode, and delete. an open editor or delete confirm
+// holds the re-read off, as v1's modal does, so the operator's own input is never stomped; the hash guard owns any conflict
 // at save. while a draft is open a failed read shows beside it rather than
 // in place of it, and the shell is told so it does the same.
 export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: string; data: V2Project }) {
@@ -138,7 +137,7 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
 
   const doDelete = async () => {
     setConfirmingDelete(false);
-    const outcome = await api.deleteItem(slug, item.hash, data.roadmap.version ?? "", data.queue.version ?? "");
+    const outcome = await api.deleteItem(slug, item.hash, data.order.version ?? "");
     if (actions.apply(outcome) && active.current) {
       navigate(itemReturnUrl(project) ?? routePath({ project, surface: "roadmap" }));
     }
@@ -254,13 +253,6 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
                   {item.source}
                 </Field>
               )}
-              <Field label="views">
-                {summary.state === "inbox" ? (
-                  <span className="dim">the inbox shows it in both views</span>
-                ) : (
-                  <ViewToggles slug={slug} item={summary} data={data} actions={actions} />
-                )}
-              </Field>
               <Field label="directory" mono>
                 {slug}
               </Field>

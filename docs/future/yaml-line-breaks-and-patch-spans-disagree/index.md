@@ -31,6 +31,14 @@ Write `# keep header\n- alpha\r# keep after alpha\n` as the bytes of `queue.yaml
 
 Terminus `a359026d8212` raised this as part of `v2-line-spans-drop-unrelated-yaml` during named search stage 2. Michael deferred the Queue case to this item on 2026-12-11.
 
+## Order file reproduction
+
+The shared `order.yaml` has the same cause and a worse result. Write `# note\r- alpha\n- "bravo\n  - tail"\n` as its bytes. The order reads as `alpha`, then `bravo - tail`. Removing `alpha`, as Delete does, succeeds and leaves `# note\r- alpha\n  - tail"\n`.
+
+The patcher took the first line of the other entry and left `alpha` in place. The damaged file still parses, so Ranger reports nothing and the other item has lost its rank without a word. It takes a bare `\r` ahead of an entry and a quoted name split over two lines, with the second starting `- `. With plain entries after the `\r`, the reader refused the file.
+
+Terminus `1fea616c89e3` raised this as `order-line-offsets-drift-on-bare-cr` during stage 1 of [one order and shared filters](../one-order-and-shared-filters-for-ranger-v2/index.md). Michael extended the Queue deferral to it on 2026-12-22.
+
 ## For later consideration
 
 Structured-editor stage 2 builds structured saves on the same spans and can consider this item then. It is not a prerequisite for stage 2. One option is to refuse a patch when the frontmatter holds a bare `\r` and point the operator to raw editing. That keeps the file untouched, as the canon allows for YAML a gesture cannot patch safely.

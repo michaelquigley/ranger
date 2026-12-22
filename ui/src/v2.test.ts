@@ -6,7 +6,6 @@ import {
   flagGroups,
   flagText,
   gitMarks,
-  inView,
   inverseText,
   itemOf,
   itemTextPaths,
@@ -119,8 +118,8 @@ describe("flagText", () => {
     expect(flagText({ kind: "missing-link", item: "a", target: "gone", relation: "blocked_on" })).toBe(
       "blocked on gone, which is not there",
     );
-    expect(flagText({ kind: "missing-view-item", view: "queue", line: 3, target: "gone" })).toBe(
-      ".ranger/queue.yaml line 3 names gone, which is not there",
+    expect(flagText({ kind: "missing-order-item", line: 3, target: "gone" })).toBe(
+      ".ranger/order.yaml line 3 names gone, which is not there",
     );
     expect(flagText({ kind: "malformed", item: "a", diagnostic: "kind: not a kind" })).toBe("kind: not a kind");
     expect(flagText({ kind: "unlisted-stage", item: "a", target: "extra" })).toBe("stages/extra.md is not in the plan");
@@ -131,10 +130,10 @@ describe("flagGroups", () => {
   it("folds flags of one kind into one mark with every reason", () => {
     const groups = flagGroups([
       { kind: "missing-link", item: "a", target: "x", relation: "body" },
-      { kind: "in-neither-view", item: "a" },
+      { kind: "still-building", item: "a" },
       { kind: "missing-link", item: "a", target: "y", relation: "requires" },
     ]);
-    expect(groups.map((g) => g.kind)).toEqual(["missing-link", "in-neither-view"]);
+    expect(groups.map((g) => g.kind)).toEqual(["missing-link", "still-building"]);
     expect(groups[0].reasons).toEqual(["links to x, which is not there", "requires y, which is not there"]);
   });
 });
@@ -200,16 +199,14 @@ describe("itemOf", () => {
 });
 
 describe("occupiedLanes", () => {
-  it("keeps the view's order and leaves out empty lanes", () => {
-    const lanes = occupiedLanes({
-      lanes: [
-        { state: "inbox", items: [] },
-        { state: "building", items: ["b"] },
-        { state: "pending", items: [] },
-        { state: "evaluating", items: ["e"] },
-        { state: "horizon", items: ["h"] },
-      ],
-    });
+  it("keeps the lanes' order and leaves out empty ones", () => {
+    const lanes = occupiedLanes([
+      { state: "inbox", items: [] },
+      { state: "building", items: ["b"] },
+      { state: "pending", items: [] },
+      { state: "evaluating", items: ["e"] },
+      { state: "horizon", items: ["h"] },
+    ]);
     expect(lanes.map((l) => l.state)).toEqual(["building", "evaluating", "horizon"]);
   });
 });
@@ -230,30 +227,16 @@ describe("needLines", () => {
   });
 });
 
-describe("inView", () => {
-  const view = { version: "v", lanes: [{ state: "inbox" as const, items: ["i"] }, { state: "pending" as const, items: ["p"] }] };
-
-  it("reads membership from the view's lanes", () => {
-    expect(inView(view, "p", "pending")).toBe(true);
-    expect(inView(view, "q", "building")).toBe(false);
-  });
-
-  it("is unknown for an Inbox item and for an unreadable view", () => {
-    expect(inView(view, "i", "inbox")).toBeUndefined();
-    expect(inView({ lanes: [], error: "bad" }, "p", "pending")).toBeUndefined();
-  });
-});
-
 describe("deleteWarning", () => {
   it("counts the files and names the risk", () => {
     expect(deleteWarning("x", 1, undefined)).toBe(
-      "delete x? this removes its directory, 1 file, and any line the view files hold for it. anything in it that is not committed has no git history to recover it from.",
+      "delete x? this removes its directory, 1 file, and any line the order file holds for it. anything in it that is not committed has no git history to recover it from.",
     );
   });
 
   it("says what git reports when the item is uncommitted", () => {
     expect(deleteWarning("x", 4, { new: true, staged: false, unstaged: true })).toBe(
-      "delete x? this removes its directory, 4 files, and any line the view files hold for it. it has uncommitted changes (new, unstaged), and git has no history to recover them from.",
+      "delete x? this removes its directory, 4 files, and any line the order file holds for it. it has uncommitted changes (new, unstaged), and git has no history to recover them from.",
     );
   });
 });

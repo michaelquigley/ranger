@@ -138,8 +138,6 @@ func (s ConflictReason) Validate() error {
 		return nil
 	case "filters_conflict":
 		return nil
-	case "view_conflict":
-		return nil
 	case "searches_conflict":
 		return nil
 	case "slug_collision":
@@ -271,6 +269,29 @@ func (s *Lane) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "cards",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *PlaceV2ItemReq) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Place.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "place",
 			Error: err,
 		})
 	}
@@ -633,24 +654,6 @@ func (s *V2Flag) Validate() error {
 		})
 	}
 	if err := func() error {
-		if value, ok := s.View.Get(); ok {
-			if err := func() error {
-				if err := value.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "view",
-			Error: err,
-		})
-	}
-	if err := func() error {
 		if value, ok := s.Relation.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -684,9 +687,7 @@ func (s V2FlagKind) Validate() error {
 		return nil
 	case "missing-link":
 		return nil
-	case "missing-view-item":
-		return nil
-	case "in-neither-view":
+	case "missing-order-item":
 		return nil
 	case "missing-stage":
 		return nil
@@ -695,17 +696,6 @@ func (s V2FlagKind) Validate() error {
 	case "unreadable-plan":
 		return nil
 	case "unreadable-stage":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
-func (s V2FlagView) Validate() error {
-	switch s {
-	case "roadmap":
-		return nil
-	case "queue":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -1143,13 +1133,13 @@ func (s *V2Placement) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
-		if err := s.View.Validate(); err != nil {
+		if err := s.Side.Validate(); err != nil {
 			return err
 		}
 		return nil
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
-			Name:  "view",
+			Name:  "side",
 			Error: err,
 		})
 	}
@@ -1159,11 +1149,11 @@ func (s *V2Placement) Validate() error {
 	return nil
 }
 
-func (s V2PlacementView) Validate() error {
+func (s V2PlacementSide) Validate() error {
 	switch s {
-	case "roadmap":
+	case "before":
 		return nil
-	case "queue":
+	case "after":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -1280,8 +1270,25 @@ func (s *V2Project) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
-		if err := s.Roadmap.Validate(); err != nil {
-			return err
+		if s.Roadmap == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Roadmap {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
 		}
 		return nil
 	}(); err != nil {
@@ -1291,8 +1298,25 @@ func (s *V2Project) Validate() error {
 		})
 	}
 	if err := func() error {
-		if err := s.Queue.Validate(); err != nil {
-			return err
+		if s.Queue == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Queue {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
 		}
 		return nil
 	}(); err != nil {
@@ -1581,57 +1605,6 @@ func (s V2VerdictBroker) Validate() error {
 	case "mercurius":
 		return nil
 	case "terminus":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
-func (s *V2View) Validate() error {
-	if s == nil {
-		return validate.ErrNilPointer
-	}
-
-	var failures []validate.FieldError
-	if err := func() error {
-		if s.Lanes == nil {
-			return errors.New("nil is invalid value")
-		}
-		var failures []validate.FieldError
-		for i, elem := range s.Lanes {
-			if err := func() error {
-				if err := elem.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				failures = append(failures, validate.FieldError{
-					Name:  fmt.Sprintf("[%d]", i),
-					Error: err,
-				})
-			}
-		}
-		if len(failures) > 0 {
-			return &validate.Error{Fields: failures}
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "lanes",
-			Error: err,
-		})
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-	return nil
-}
-
-func (s View) Validate() error {
-	switch s {
-	case "roadmap":
-		return nil
-	case "queue":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

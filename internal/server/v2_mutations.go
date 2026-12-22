@@ -31,8 +31,8 @@ func v2Outcome(err error) (conflict *api.Conflict, refusal string, fault error) 
 	return nil, "", err
 }
 
-func anchor(before, after api.OptString) document.Anchor {
-	return document.Anchor{Before: before.Or(""), After: after.Or("")}
+func placement(place api.V2Placement) v2.Placement {
+	return v2.Placement{Neighbor: place.Neighbor, Side: document.Side(place.Side), ExpectedVersion: place.ExpectedVersion}
 }
 
 func (s *Server) SaveV2Search(_ context.Context, req *api.SaveV2SearchReq, params api.SaveV2SearchParams) (api.SaveV2SearchRes, error) {
@@ -144,7 +144,8 @@ func (s *Server) SetV2State(_ context.Context, req *api.SetV2StateReq, params ap
 	}
 	var place *v2.Placement
 	if p, ok := req.Place.Get(); ok {
-		place = &v2.Placement{View: model.ViewName(p.View), Anchor: anchor(p.Before, p.After), ExpectedVersion: p.ExpectedVersion}
+		wanted := placement(p)
+		place = &wanted
 	}
 	err = v2.Transition(project.Location(), params.Slug, model.State(req.State), req.ExpectedHash, place)
 	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
@@ -233,7 +234,7 @@ func (s *Server) DeleteV2Item(_ context.Context, req *api.DeleteV2ItemReq, param
 	if wrong != nil {
 		return &api.DeleteV2ItemBadRequest{Message: wrong.Message}, nil
 	}
-	err = v2.Delete(project.Location(), params.Slug, req.ExpectedHash, req.ExpectedRoadmapVersion, req.ExpectedQueueVersion)
+	err = v2.Delete(project.Location(), params.Slug, req.ExpectedHash, req.ExpectedOrderVersion)
 	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
 		return conflict, nil
 	} else if refusal != "" {
@@ -255,33 +256,11 @@ func (s *Server) PlaceV2Item(_ context.Context, req *api.PlaceV2ItemReq, params 
 	if wrong != nil {
 		return &api.PlaceV2ItemBadRequest{Message: wrong.Message}, nil
 	}
-	err = v2.Place(project.Location(), model.ViewName(params.View), req.Slug, anchor(req.Before, req.After), req.ExpectedVersion)
+	err = v2.Place(project.Location(), req.Slug, req.ExpectedHash, placement(req.Place))
 	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
 		return conflict, nil
 	} else if refusal != "" {
 		return &api.PlaceV2ItemBadRequest{Message: refusal}, nil
-	} else if fault != nil {
-		return nil, fault
-	}
-	return freshV2Project(project.Location(), params.Project)
-}
-
-func (s *Server) RemoveV2Item(_ context.Context, req *api.RemoveV2ItemReq, params api.RemoveV2ItemParams) (api.RemoveV2ItemRes, error) {
-	project, notFound, wrong, err := s.resolve(params.Project, v2.V2)
-	if err != nil {
-		return nil, err
-	}
-	if notFound != nil {
-		return (*api.RemoveV2ItemNotFound)(notFound), nil
-	}
-	if wrong != nil {
-		return &api.RemoveV2ItemBadRequest{Message: wrong.Message}, nil
-	}
-	err = v2.Unplace(project.Location(), model.ViewName(params.View), req.Slug, req.ExpectedVersion)
-	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
-		return conflict, nil
-	} else if refusal != "" {
-		return &api.RemoveV2ItemBadRequest{Message: refusal}, nil
 	} else if fault != nil {
 		return nil, fault
 	}

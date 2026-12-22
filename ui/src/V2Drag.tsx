@@ -1,119 +1,125 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   PointerSensor,
+  getScrollableAncestors,
+  useDraggable,
   useDroppable,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
-  type DragOverEvent,
+  type DragMoveEvent,
   type DragStartEvent,
+  type DroppableContainer,
 } from "@dnd-kit/core";
-import { useSortable, verticalListSortingStrategy, type SortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import type { V2Outcome, V2Project, V2State, V2View } from "./api";
+import type { V2Lane, V2Outcome, V2Project, V2State } from "./api";
 import { itemOf } from "./v2";
-import { dropInto, gestureFor, isPositional, laneOf, moveWithin, today, type ViewName } from "./v2drag";
+import { afterDrop, contains, gestureFor, laneOf, sameTarget, sideAt, type DropTarget, type Neighbor, type Side, type ViewName } from "./v2drag";
 import type { V2Actions } from "./V2Shell";
 
-// still is the sorting strategy of a lane that takes no position: nothing
-// shifts to open a slot, because the lane's sort decides where a card
-// goes and the dropped card already shows there.
-const still: SortingStrategy = () => null;
-
-// laneStrategy gives positional drop cues to Horizon and Pending only.
-export function laneStrategy(state: V2State): SortingStrategy {
-  return isPositional(state) ? verticalListSortingStrategy : still;
-}
-
 const lanePrefix = "lane:";
+const isLane = (container: DroppableContainer) => String(container.id).startsWith(lanePrefix);
 
-function targetLane(view: V2View, overId: string): V2State | undefined {
-  if (overId.startsWith(lanePrefix)) return overId.slice(lanePrefix.length) as V2State;
-  return laneOf(view, overId);
+// showsAt says whether point is on a part of node that its scrolling
+// ancestors leave in view. a card scrolled up behind its lane's header is
+// not under a pointer on that header.
+function showsAt(node: HTMLElement | null, point: { x: number; y: number }): boolean {
+  return getScrollableAncestors(node)
+    .filter((ancestor) => ancestor !== document.scrollingElement)
+    .every((ancestor) => contains(ancestor.getBoundingClientRect(), point));
 }
 
-function laneItems(view: V2View, state: V2State): string[] {
-  return view.lanes.find((l) => l.state === state)?.items ?? [];
+// underPointer is the drag's collision detection: the item the pointer is
+// on, with the side, else the lane it is on, else nothing. the dragged
+// item's own place counts as its lane.
+//
+// dnd-kit scrolls whatever holds the first collision's node, and a lane's
+// node is outside its own scrolling list. so an item of the lane stands in
+// as the id, and data says what the pointer is really on. named by its own
+// id, a lane stops scrolling when the pointer rests between two cards.
+export const underPointer: CollisionDetection = ({ active, droppableContainers, droppableRects, pointerCoordinates }) => {
+  if (!pointerCoordinates) return [];
+  const hits = droppableContainers.filter((container) => {
+    const rect = droppableRects.get(container.id);
+    return rect !== undefined && contains(rect, pointerCoordinates) && showsAt(container.node.current, pointerCoordinates);
+  });
+  const item = hits.find((container) => !isLane(container) && container.id !== active.id);
+  if (item) return [{ id: item.id, data: { side: sideAt(droppableRects.get(item.id)!, pointerCoordinates) } }];
+  const lane = hits.find(isLane);
+  if (!lane) return [];
+  const inside = droppableContainers.find((container) => !isLane(container) && lane.node.current?.contains(container.node.current));
+  return [{ id: (inside ?? lane).id, data: { lane: String(lane.id).slice(lanePrefix.length) } }];
+};
+
+// targetOf reads a drag event's collision as a place in lanes.
+function targetOf(lanes: V2Lane[], e: DragMoveEvent): DropTarget | null {
+  const hit = e.collisions?.[0];
+  if (!hit) return null;
+  if (hit.data?.lane) return { lane: hit.data.lane as V2State };
+  const id = String(hit.id);
+  const lane = laneOf(lanes, id);
+  return lane ? { lane, at: { neighbor: id, side: hit.data?.side as Side } } : null;
 }
 
-function withLane(view: V2View, state: V2State, items: string[]): V2View {
-  return { ...view, lanes: view.lanes.map((l) => (l.state === state ? { ...l, items } : l)) };
-}
-
-// hover moves the card into the lane under the pointer: at the hovered
-// card's index in Horizon or Pending, where the sort puts it elsewhere.
-function hover(view: V2View, data: V2Project, slug: string, overId: string): V2View {
-  const dest = targetLane(view, overId);
-  if (!dest || dest === laneOf(view, slug)) return view;
-  const lane = laneItems(view, dest);
-  const index = overId.startsWith(lanePrefix) ? lane.length : lane.indexOf(overId);
-  return dropInto(view, slug, dest, index, data.items, today());
-}
-
-// useViewDrag is a view's drag, as v1's board drags: the view repaints
-// optimistically while the pointer is down, the gesture computes against
-// the project as it stood when the drag began, and the drop holds where
-// it landed until the gesture's fresh payload replaces it. a failed drop
-// lets the payload show through again, and the outcome path reloads it.
-// while working is set, a poll still refreshes the payload underneath,
-// but this view's lanes come from working, so nothing moves mid-drag.
+// useViewDrag is a view's drag. from the press until the gesture's answer
+// the view shows held, the project as it stood when the drag began, so a
+// poll moves nothing under the pointer. the gesture computes against that
+// same project. one target drives both the line that marks the drop and
+// the write that makes it. a drop shows where it landed until the answer's
+// fresh payload replaces it. a failed one lets the payload show through
+// again, and the outcome path reloads it.
 export function useViewDrag(name: ViewName, data: V2Project, actions: V2Actions) {
-  const [working, setWorking] = useState<V2View | null>(null);
+  const [held, setHeld] = useState<V2Project | null>(null);
   const [active, setActive] = useState<string | null>(null);
+  const [target, setTarget] = useState<DropTarget | null>(null);
   const snapshot = useRef<V2Project | null>(null);
+  const latest = useRef<DropTarget | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+
+  const aim = (next: DropTarget | null) => {
+    if (sameTarget(latest.current, next)) return;
+    latest.current = next;
+    setTarget(next);
+  };
 
   const onDragStart = (e: DragStartEvent) => {
     snapshot.current = data;
-    setWorking(data[name]);
+    setHeld(data);
     setActive(String(e.active.id));
   };
 
-  const onDragOver = (e: DragOverEvent) => {
-    if (!e.over) return;
-    const slug = String(e.active.id);
-    const overId = String(e.over.id);
-    setWorking((cur) => (cur ? hover(cur, data, slug, overId) : cur));
+  // a move is reported for every step of the pointer and of a scroll under
+  // it, so the side follows it across the middle of one item.
+  const onDragMove = (e: DragMoveEvent) => {
+    if (snapshot.current) aim(targetOf(snapshot.current[name], e));
+  };
+
+  const finish = () => {
+    const ended = { snap: snapshot.current, drop: latest.current };
+    snapshot.current = null;
+    setActive(null);
+    aim(null);
+    return ended;
   };
 
   const onDragEnd = async (e: DragEndEvent) => {
-    setActive(null);
-    const snap = snapshot.current;
-    snapshot.current = null;
-    if (!snap || !working || !e.over) {
-      setWorking(null);
-      return;
-    }
+    const { snap, drop } = finish();
     const slug = String(e.active.id);
-    const overId = String(e.over.id);
-    // a drop can land in a lane the drag never hovered.
-    const current = hover(working, data, slug, overId);
-    const dest = laneOf(current, slug);
-    const origin = laneOf(snap[name], slug);
-    if (!dest || !origin) {
-      setWorking(null);
+    const origin = snap && laneOf(snap[name], slug);
+    const gesture = origin && drop ? gestureFor(origin, drop) : undefined;
+    if (!snap || !drop || !gesture || gesture.kind === "none") {
+      setHeld(null);
       return;
     }
-    let after = laneItems(current, dest);
-    if (isPositional(dest) && !overId.startsWith(lanePrefix)) after = moveWithin(after, slug, overId);
-    const gesture = gestureFor(origin, laneItems(snap[name], origin), dest, after, slug);
-    if (gesture.kind === "none") {
-      setWorking(null);
-      return;
-    }
-    setWorking(withLane(current, dest, after));
-    const version = snap[name].version ?? "";
+    setHeld({ ...snap, [name]: afterDrop(snap[name], slug, drop) });
+    const hash = itemOf(snap.items, slug)?.hash ?? "";
+    const guarded = (at: Neighbor) => ({ ...at, expectedVersion: snap.order.version ?? "" });
     let outcome: V2Outcome;
     try {
       outcome =
-        gesture.kind === "place"
-          ? await actions.api.place(name, slug, gesture.anchor, version)
-          : await actions.api.setState(
-              slug,
-              gesture.state,
-              itemOf(snap.items, slug)?.hash ?? "",
-              gesture.place ? { view: name, ...gesture.place, expectedVersion: version } : undefined,
-            );
+        gesture.kind === "state"
+          ? await actions.api.setState(slug, gesture.state, hash, gesture.at && guarded(gesture.at))
+          : await actions.api.place(slug, hash, guarded(gesture.at));
     } catch (err) {
       // a rejected fetch has no answer: the move may have been made or
       // not. it is a fault, so the view reloads, and it is never resent.
@@ -121,35 +127,39 @@ export function useViewDrag(name: ViewName, data: V2Project, actions: V2Actions)
       outcome = { kind: "fault", message: `no answer to the move (${why}), so whether it was made is not known; check before moving it again` };
     }
     actions.apply(outcome);
-    setWorking(null);
+    setHeld(null);
   };
 
   const onDragCancel = () => {
-    snapshot.current = null;
-    setActive(null);
-    setWorking(null);
+    finish();
+    setHeld(null);
   };
 
   return {
-    view: working ?? data[name],
+    project: held ?? data,
     active,
-    dndProps: { sensors, onDragStart, onDragOver, onDragEnd, onDragCancel },
+    at: target?.at,
+    dndProps: { sensors, collisionDetection: underPointer, onDragStart, onDragMove, onDragEnd, onDragCancel },
   };
 }
 
-// useLaneDrop makes a lane a drop target, so an empty lane or the space
-// below its last card takes a drop.
+// useLaneDrop makes a lane a drop target: its header, the space around its
+// items, and all of it when it is empty.
 export function useLaneDrop(state: V2State) {
   return useDroppable({ id: `${lanePrefix}${state}` }).setNodeRef;
 }
 
-// useSortableItem is one card or row: its drag listeners and the
-// transform that moves it while a positional lane opens a slot.
-export function useSortableItem(slug: string) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: slug });
-  return {
-    ref: setNodeRef,
-    props: { ...attributes, ...listeners },
-    style: { transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? 0.35 : undefined },
-  };
+// useDragItem is one card or row, dragged by its own node and dropped
+// against by the same one.
+export function useDragItem(slug: string) {
+  const { attributes, listeners, setNodeRef: setDragRef, isDragging } = useDraggable({ id: slug });
+  const { setNodeRef: setDropRef } = useDroppable({ id: slug });
+  const ref = useCallback(
+    (node: HTMLElement | null) => {
+      setDragRef(node);
+      setDropRef(node);
+    },
+    [setDragRef, setDropRef],
+  );
+  return { ref, props: { ...attributes, ...listeners }, style: { opacity: isDragging ? 0.35 : undefined } };
 }

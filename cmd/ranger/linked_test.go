@@ -215,7 +215,7 @@ func TestLinkedV1FromTheCodeCheckout(t *testing.T) {
 func TestLinkedV2FromTheCodeCheckout(t *testing.T) {
 	l := newLinked(t, map[string]string{
 		".ranger/version.yaml": "version: 2\n",
-		".ranger/queue.yaml":   "- kept\n",
+		".ranger/order.yaml":   "- kept\n- doomed\n",
 		"kept/index.md":        "---\ntitle: kept\nstate: pending\ncreated: 2026-12-21\n---\n",
 		"kept/shot.png":        "png",
 		"doomed/index.md":      "---\ntitle: doomed\nstate: inbox\ncreated: 2026-12-21\n---\n",
@@ -276,9 +276,14 @@ func TestLinkedV2FromTheCodeCheckout(t *testing.T) {
 	if _, err := client.SaveV2Content(ctx, edit, api.SaveV2ContentParams{Project: zrokID, Slug: "kept"}); err != nil {
 		t.Fatal(err)
 	}
-	place := &api.PlaceV2ItemReq{Slug: "captured-here", Before: api.NewOptString("kept"), ExpectedVersion: project.Queue.Version.Value}
-	if _, err := client.PlaceV2Item(ctx, place, api.PlaceV2ItemParams{Project: zrokID, View: api.ViewQueue}); err != nil {
+	place := &api.SetV2StateReq{
+		State: api.V2StatePending, ExpectedHash: project.Items["captured-here"].Hash,
+		Place: api.NewOptV2Placement(api.V2Placement{Neighbor: "kept", Side: api.V2PlacementSideBefore, ExpectedVersion: project.Order.Version.Value}),
+	}
+	if res, err := client.SetV2State(ctx, place, api.SetV2StateParams{Project: zrokID, Slug: "captured-here"}); err != nil {
 		t.Fatal(err)
+	} else if _, ok := res.(*api.V2Project); !ok {
+		t.Fatalf("placement = %#v", res)
 	}
 	search := &api.SaveV2SearchReq{Name: "mine", Criteria: api.V2SearchCriteria{Q: "kept"}, ExpectedVersion: document.VersionAbsent}
 	if _, err := client.SaveV2Search(ctx, search, api.SaveV2SearchParams{Project: zrokID}); err != nil {
@@ -286,20 +291,22 @@ func TestLinkedV2FromTheCodeCheckout(t *testing.T) {
 	}
 	project = readProject(t, client)
 	del := &api.DeleteV2ItemReq{
-		ExpectedHash:           project.Items["doomed"].Hash,
-		ExpectedRoadmapVersion: project.Roadmap.Version.Value,
-		ExpectedQueueVersion:   project.Queue.Version.Value,
+		ExpectedHash:         project.Items["doomed"].Hash,
+		ExpectedOrderVersion: project.Order.Version.Value,
 	}
 	if _, err := client.DeleteV2Item(ctx, del, api.DeleteV2ItemParams{Project: zrokID, Slug: "doomed"}); err != nil {
 		t.Fatal(err)
 	}
 	project = readProject(t, client)
-	if project.Items["kept"].Git.Value != (api.V2GitMark{Unstaged: true}) || !project.Queue.Git.Value.Unstaged {
-		t.Errorf("marks after edits: kept %+v, queue %+v", project.Items["kept"].Git, project.Queue.Git)
+	if project.Items["kept"].Git.Value != (api.V2GitMark{Unstaged: true}) || !project.Order.Git.Value.Unstaged {
+		t.Errorf("marks after edits: kept %+v, order %+v", project.Items["kept"].Git, project.Order.Git)
 	}
 
+	if raw, err := os.ReadFile(filepath.Join(l.target, ".ranger", "order.yaml")); err != nil || string(raw) != "- captured-here\n- kept\n" {
+		t.Errorf("order in zrok-meta = %q, %v", raw, err)
+	}
 	want := map[string]bool{
-		" M future/.ranger/queue.yaml":     true,
+		" M future/.ranger/order.yaml":     true,
 		" M future/kept/index.md":          true,
 		" D future/doomed/index.md":        true,
 		"?? future/.ranger/searches.yaml":  true,

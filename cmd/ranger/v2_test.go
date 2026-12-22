@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -92,22 +93,55 @@ func TestV1CaptureStillWorksWithQuotedCommandWord(t *testing.T) {
 	}
 }
 
-func TestV2CLIReportsBrokenViewOnlyWhenRequested(t *testing.T) {
+// both lane views say what the order file is when there is something to
+// say, and show every lane either way.
+func TestV2CLIReportsTheOrderFile(t *testing.T) {
 	root := t.TempDir()
-	fixture := filepath.Join("..", "..", "internal", "v2", "workspace", "testdata", "baab")
+	fixture := filepath.Join("..", "..", "internal", "v2", "workspace", "testdata", "screeningroom")
 	if err := os.CopyFS(root, os.DirFS(fixture)); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(root)
-	err := os.WriteFile("docs/future/.ranger/queue.yaml", []byte("not a list"), 0o644)
-	if err != nil {
-		t.Fatal(err)
+	git := func(args ...string) {
+		t.Helper()
+		if out, err := exec.Command("git", append([]string{"-c", "user.name=test", "-c", "user.email=test@example.com"}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
 	}
-	if _, err := runCLI("queue"); err == nil || !strings.Contains(err.Error(), "queue.yaml") {
-		t.Errorf("queue error = %v", err)
-	}
-	if out, err := runCLI("roadmap"); err != nil || !strings.Contains(out, "building:") {
-		t.Errorf("roadmap = %q, %v", out, err)
+	git("init")
+	git("add", ".")
+	git("commit", "-m", "seed")
+	const order = "docs/future/.ranger/order.yaml"
+	const ranked, second = "mark unwatched leaves a resume card", "fullscreen in the client"
+	for _, tt := range []struct {
+		name, content, want string
+		first               string
+	}{
+		{"committed", "", "", second},
+		{"edited", "- mark-unwatched-leaves-a-resume-card\n", "order: .ranger/order.yaml: unstaged\n", ranked},
+		{"unreadable", "not a list", "order: cannot be read, lanes run by date: ", second},
+		{"removed", "remove", "order: .ranger/order.yaml: not written, lanes run by date, unstaged\n", second},
+	} {
+		switch tt.content {
+		case "":
+		case "remove":
+			if err := os.Remove(order); err != nil {
+				t.Fatal(err)
+			}
+		default:
+			if err := os.WriteFile(order, []byte(tt.content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, view := range []string{"roadmap", "queue"} {
+			out, err := runCLI(view)
+			if err != nil || !strings.HasPrefix(out, tt.want) || (tt.want == "" && strings.Contains(out, "order:")) {
+				t.Errorf("%s, %s = %q, %v, want %q", tt.name, view, out, err, tt.want)
+			}
+			if a, b := strings.Index(out, ranked), strings.Index(out, second); a < 0 || b < 0 || (a < b) != (tt.first == ranked) {
+				t.Errorf("%s, %s: pending should open with %q:\n%s", tt.name, view, tt.first, out)
+			}
+		}
 	}
 }
 
@@ -146,7 +180,7 @@ func cliTreeHash(t *testing.T, root string) [sha256.Size]byte {
 }
 
 // capture and state work in a v2 project: capture lands a directory with
-// v1's skeleton, and state writes index.md alone, never a view file.
+// v1's skeleton, and state writes index.md alone, never the order file.
 func TestV2CaptureAndState(t *testing.T) {
 	root := t.TempDir()
 	fixture := filepath.Join("..", "..", "internal", "v2", "workspace", "testdata", "screeningroom")
@@ -168,21 +202,25 @@ func TestV2CaptureAndState(t *testing.T) {
 		t.Errorf("finalized draft left behind: %v", drafts)
 	}
 
-	views := func() string {
-		roadmap, _ := os.ReadFile(filepath.Join(root, "docs", "future", ".ranger", "roadmap.yaml"))
-		queue, _ := os.ReadFile(filepath.Join(root, "docs", "future", ".ranger", "queue.yaml"))
-		return string(roadmap) + string(queue)
+	order := func() string {
+		raw, _ := os.ReadFile(filepath.Join(root, "docs", "future", ".ranger", "order.yaml"))
+		return string(raw)
 	}
-	before := views()
+	before := order()
 	if _, err := runCLI("state", "queue-follow-up", "pending"); err != nil {
 		t.Fatal(err)
 	}
 	raw, _ = os.ReadFile(index)
-	if !bytes.Contains(raw, []byte("state: pending\nsince: ")) || views() != before {
-		t.Errorf("state wrote %q and the views changed: %v", raw, views() != before)
+	if !bytes.Contains(raw, []byte("state: pending\nsince: ")) || order() != before {
+		t.Errorf("state wrote %q and the order changed: %v", raw, order() != before)
 	}
-	if out, err := runCLI("flags"); err != nil || !strings.Contains(out, "queue-follow-up") {
-		t.Errorf("an item out of the Inbox in no view should be flagged: %q, %v", out, err)
+	for _, view := range []string{"roadmap", "queue"} {
+		if out, err := runCLI(view); err != nil || !strings.Contains(out, "queue follow-up (queue-follow-up)") {
+			t.Errorf("%s leaves out an item moved from the Inbox: %q, %v", view, out, err)
+		}
+	}
+	if out, err := runCLI("flags"); err != nil || out != "no flags\n" {
+		t.Errorf("flags = %q, %v", out, err)
 	}
 	if _, err := runCLI("state", "queue-follow-up", "researching"); err == nil {
 		t.Error("a v1 state should be refused in a v2 project")

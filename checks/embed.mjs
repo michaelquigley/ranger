@@ -4,8 +4,8 @@
 //   node checks/embed.mjs       with ui/dist already built
 //
 // it builds a scratch binary from this tree (go build, never go install),
-// makes three disposable git checkouts, alpha (v1, the server's default),
-// bravo (v2) and charlie (v1), and runs `ranger serve --config` over them
+// makes four disposable git checkouts, alpha (v1, the server's default),
+// bravo (v2), charlie (v1) and echo (v2), and runs `ranger serve --config` over them
 // with the config in scratch. a small Node server plays mega: it serves
 // checks/host.html and maps /ranger/{id}/ onto Ranger, giving each project
 // its own module URL. it passes only the embedded build, that project's
@@ -19,7 +19,8 @@
 // conflicts, an unfinished edit hidden and shown again, polling while
 // hidden, palette and isolation, unmount and remount), then bravo's
 // drags with their answers lost, then charlie's failed convention read,
-// then standalone again. lines marked OBSERVED are measurements, not pass/fail steps, and
+// then echo's shared order dragged in standalone Ranger, then standalone
+// again. lines marked OBSERVED are measurements, not pass/fail steps, and
 // shots/ in the scratch directory holds screenshots of the embedded views
 // for a look by eye.
 //
@@ -98,8 +99,7 @@ const alpha = project("alpha", {
 const bravoSlugs = ["lantern-beacon-one", "lantern-beacon-two", "lantern-without-beacon", "compass-rose", "staged-work"];
 const bravo = project("bravo", {
   "docs/future/.ranger/version.yaml": "version: 2\n",
-  "docs/future/.ranger/roadmap.yaml": bravoSlugs.map((s) => `- ${s}\n`).join(""),
-  "docs/future/.ranger/queue.yaml": bravoSlugs.map((s) => `- ${s}\n`).join(""),
+  "docs/future/.ranger/order.yaml": bravoSlugs.map((s) => `- ${s}\n`).join(""),
   "docs/future/lantern-beacon-one/index.md": v2("Lantern beacon one", "pending", "story", ["beacon"], "The first lantern."),
   "docs/future/lantern-beacon-two/index.md": v2("Lantern beacon two", "pending", "story", ["beacon"], "A second lantern, also a beacon."),
   "docs/future/lantern-without-beacon/index.md": v2("Lantern without beacon", "pending", "story", ["other"], "A lantern that is no beacon."),
@@ -113,12 +113,24 @@ const charlie = project("charlie", {
   [`${roadmap}charlie-compass.md`]: v1("Charlie compass", "horizon", ["needle"], "A compass on the charlie board."),
   [`${roadmap}charlie-map.md`]: v1("Charlie map", "inbox", [], "A map on the charlie board."),
 });
+// echo holds the design's ordering example. it starts with no order file.
+const orderRel = "docs/future/.ranger/order.yaml";
+const names4 = ["alpha", "bravo", "charlie", "delta"];
+const itemRel = (slug) => `docs/future/${slug}/index.md`;
+const ordered = (slug, state) =>
+  `---\ntitle: Item ${slug}\nstate: ${state}\nsince: ${created}\ncreated: 2026-12-0${names4.indexOf(slug) + 1}\n---\n\nThe ${slug} item.\n`;
+const echo = project("echo", {
+  "docs/future/.ranger/version.yaml": "version: 2\n",
+  ...Object.fromEntries(names4.map((slug) => [itemRel(slug), ordered(slug, slug === "delta" ? "inbox" : "pending")])),
+});
+const roots = [alpha, bravo, charlie, echo];
+const served = "alpha:true bravo:true charlie:true echo:true";
 // status is git's porcelain lines, sorted.
 const status = (root) => git(root, "status", "--porcelain").split("\n").filter(Boolean).sort().join("\n");
 const read = (root, rel) => fs.readFileSync(path.join(root, rel), "utf8");
 const alphaBefore = read(alpha, `${roadmap}alpha-only-card.md`);
 
-// Ranger: a scratch binary, serve --config over the three checkouts
+// Ranger: a scratch binary, serve --config over the checkouts
 
 const manifest = path.join(repo, "ui/dist/embed/manifest.json");
 if (!fs.existsSync(manifest)) {
@@ -133,7 +145,7 @@ execFileSync("go", ["build", "-o", bin, "./cmd/ranger"], { cwd: repo, stdio: "in
 const sparePort = rangerPort + 2;
 const configPort = rangerPort + 3;
 const config = path.join(scratch, "config.yaml");
-const configText = `projects:\n${[alpha, bravo, charlie].map((root) => `  - root: ${root}\n`).join("")}default: alpha\nport: ${configPort}\n`;
+const configText = `projects:\n${roots.map((root) => `  - root: ${root}\n`).join("")}default: alpha\nport: ${configPort}\n`;
 fs.writeFileSync(config, configText);
 fs.mkdirSync(path.join(scratch, "home"), { recursive: true });
 const serveEnv = { PATH: process.env.PATH, HOME: path.join(scratch, "home"), XDG_CONFIG_HOME: path.join(scratch, "home", ".config") };
@@ -208,6 +220,7 @@ async function main() {
   await lifecycle(page);
   await lostAnswers(page);
   await detection(page);
+  await ordering(page);
   await standalone(page, "after");
 
   check("the host refused no request", violations.length === 0, violations);
@@ -255,7 +268,7 @@ async function briefly(args, port, cwd = scratch) {
 // the serve modes from the command line, before any page opens.
 async function cli() {
   const index = await answers(ranger);
-  check("serve --config: both conventions' checkouts are served", names(index) === "alpha:true bravo:true charlie:true", names(index));
+  check("serve --config: both conventions' checkouts are served", names(index) === served, names(index));
   check("serve --config: an explicit --port overrides the config's port", !(await fetch(`http://127.0.0.1:${configPort}/`).then(() => true, () => false)));
 
   const both = refused(["--project", "projects/bravo", "--config", "config.yaml"]);
@@ -274,15 +287,15 @@ async function cli() {
   const cwd = await briefly(["--port", String(sparePort)], sparePort, path.join(alpha, "docs"));
   check("serve: without --project it discovers from the working directory", names(cwd) === "alpha:true", names(cwd));
   const configured = await briefly(["--config", config], configPort);
-  check("serve --config: without --port it binds the config's port", names(configured) === "alpha:true bravo:true charlie:true", names(configured));
+  check("serve --config: without --port it binds the config's port", names(configured) === served, names(configured));
 
   // reload, read through the project index, which looks up the config on
   // every request: a missing root degrades only its project, a broken file
   // fails the index until it heals, and the listener stays where it was
   // bound.
-  fs.writeFileSync(config, `projects:\n${[alpha, bravo, charlie, path.join(scratch, "projects", "delta")].map((root) => `  - root: ${root}\n`).join("")}default: alpha\nport: ${sparePort}\n`);
+  fs.writeFileSync(config, `projects:\n${[...roots, path.join(scratch, "projects", "delta")].map((root) => `  - root: ${root}\n`).join("")}default: alpha\nport: ${sparePort}\n`);
   const grown = await answers(ranger);
-  check("reload: an added project shows in the next index, unavailable while its root is missing", names(grown) === "alpha:true bravo:true charlie:true delta:false", names(grown));
+  check("reload: an added project shows in the next index, unavailable while its root is missing", names(grown) === served.replace("echo", "delta:false echo"), names(grown));
   check("reload: a port edit does not move the listener", !(await fetch(`http://127.0.0.1:${sparePort}/`).then(() => true, () => false)));
   fs.writeFileSync(config, "projects: [\n");
   const broken = await fetch(`${ranger}/api/v1/projects`);
@@ -290,7 +303,7 @@ async function cli() {
   check("reload: a broken config fails the index plainly and the server stays up", !broken.ok && brokenBody.includes("yaml:"), brokenBody);
   fs.writeFileSync(config, configText);
   const healed = await answers(ranger);
-  check("reload: the next good save heals", names(healed) === "alpha:true bravo:true charlie:true", names(healed));
+  check("reload: the next good save heals", names(healed) === served, names(healed));
 }
 
 // standalone Ranger, before and after the embedded steps
@@ -336,27 +349,72 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const minus = (a, b) => Object.fromEntries(Object.entries(a).map(([k, n]) => [k, n - (b[k] ?? 0)]));
 // bravo's listener balance on its roadmap, measured at its first mount.
 let bravoListeners = null;
-const lane = (pane, state) => pane.locator(".lane", { has: pane.page().locator("h2", { hasText: state }) });
+
+// edges is what is painted on an item's edges, as rgb: the middle of the
+// top and bottom ones and, a fraction of the way down, the left one. each
+// sample is 2px in, past a card's border and inside a 3px mark.
+async function edges(page, item, down) {
+  const b = await item.boundingBox();
+  const at = async (x, y) => {
+    const png = await page.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 } });
+    return page.evaluate(async (data) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${data}`;
+      await img.decode();
+      const ink = document.createElement("canvas").getContext("2d");
+      ink.drawImage(img, 0, 0);
+      return [...ink.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    }, png.toString("base64"));
+  };
+  const middle = b.x + b.width / 2;
+  return {
+    top: await at(middle, b.y + 1.5),
+    bottom: await at(middle, b.y + b.height - 2.5),
+    left: await at(b.x + 1.5, b.y + b.height * down),
+  };
+}
+const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 10);
+const slate = [70, 87, 107];
+const slateOnDark = [190, 208, 225];
+
+// pane is a pane's locator, or the page itself in standalone Ranger.
+const lane = (pane, state) => pane.locator(".lane", { has: (pane.page?.() ?? pane).locator("h2", { hasText: state }) });
+const header = (pane, state) => lane(pane, state).locator("h2");
 
 // drag moves a card with the pointer, as dnd-kit needs: press, a small
 // move past its activation distance, then on to the target and release.
 // dnd-kit swallows every click on the document for 50 ms after a drag
 // ends, the host's included, so it waits that out as a hand would.
-async function drag(page, source, target) {
+async function drag(page, source, target, down) {
+  await pick(page, source);
+  await over(page, target, down);
+  await release(page);
+}
+
+async function pick(page, source) {
   const a = await source.boundingBox();
-  const b = await target.boundingBox();
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
   await page.mouse.down();
   await page.mouse.move(a.x + a.width / 2 + 8, a.y + a.height / 2 + 8, { steps: 4 });
-  await page.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height / 2, 90), { steps: 15 });
+  await page.waitForTimeout(100);
+}
+
+// over moves a held card to a point down its target, 0 at the top edge and
+// 1 at the bottom, or near the top of a tall one when down is left out.
+async function over(page, target, down) {
+  const b = await target.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + (down === undefined ? Math.min(b.height / 2, 90) : b.height * down), { steps: 15 });
   await page.waitForTimeout(150);
+}
+
+async function release(page) {
   await page.mouse.up();
   await page.waitForTimeout(200);
 }
 
 async function until(test, ms = 5000) {
   for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) {
-    if (test()) return true;
+    if (await test()) return true;
   }
   return test();
 }
@@ -509,7 +567,21 @@ async function embeddedV2(context, page) {
         lane: style(".lane").backgroundColor,
       };
     });
+  // the drop mark's colour follows the host's color-scheme. each drag ends
+  // on the card's own lane, so nothing is written.
+  const held = async () => {
+    const target = pane.locator("a.v2-card", { hasText: "Lantern beacon one" });
+    await pick(page, pane.locator("a.v2-card", { hasText: "Compass rose" }));
+    await over(page, target, 0.8);
+    const seen = await edges(page, target, 0.5);
+    await shot(page, `bravo-drop-${await page.evaluate(() => document.documentElement.className || "light")}`);
+    await over(page, header(pane, "horizon"));
+    await release(page);
+    return seen.bottom;
+  };
   const light = await paint();
+  const onLight = await held();
+  check("palette: the drop mark is slate on the host's light palette", near(onLight, slate), onLight);
   await shot(page, "bravo-roadmap-light");
   check(
     "palette: Ranger takes the host's light palette and face",
@@ -518,6 +590,8 @@ async function embeddedV2(context, page) {
   );
   await page.getByRole("button", { name: "palette" }).click();
   const dark = await paint();
+  const onDark = await held();
+  check("palette: and pale slate on its dark one", near(onDark, slateOnDark), onDark);
   await shot(page, "bravo-roadmap-dark");
   await page.evaluate(() => (location.hash = "#/r/7/i/staged-work"));
   await pane.getByText("Stage one text from the stage file.").waitFor();
@@ -558,10 +632,11 @@ async function embeddedV2(context, page) {
   );
 
   // a drag across lanes inside the shadow root
-  await drag(page, pane.locator("a.v2-card", { hasText: "Compass rose" }), lane(pane, "pending"));
+  await drag(page, pane.locator("a.v2-card", { hasText: "Compass rose" }), header(pane, "pending"));
   const moved = await until(() => read(bravo, "docs/future/compass-rose/index.md").includes("state: pending"));
   check("bravo: a card dragged into another lane changes its state", moved);
   check("bravo: the drag went through the supplied fetch", (await page.evaluate(() => window.host.log)).some((e) => e.method === "POST" && e.path.endsWith("/v2/items/compass-rose/state")));
+  check("bravo: a drop on a lane's header leaves the order file alone", read(bravo, orderRel) === bravoSlugs.map((s) => `- ${s}\n`).join(""));
   check("bravo: the drag stays on the roadmap", (await page.evaluate(() => location.hash)) === "#/r/7");
 }
 
@@ -693,7 +768,7 @@ async function lostAnswers(page) {
   const onError = (err) => errors.push(String(err));
   page.on("pageerror", onError);
   const item = "docs/future/lantern-beacon-two/index.md";
-  const view = "docs/future/.ranger/roadmap.yaml";
+  const view = orderRel;
   const card = (title) => pane.locator("a.v2-card", { hasText: title });
   const titles = async (state) => {
     const texts = await lane(pane, state).locator("a.v2-card").allTextContents();
@@ -732,7 +807,7 @@ async function lostAnswers(page) {
   const pendingBefore = await titles("pending");
   await offline();
   let from = { log: await logLength(page), proxied: proxied.length };
-  await drag(page, card("Lantern beacon two"), lane(pane, "horizon"));
+  await drag(page, card("Lantern beacon two"), header(pane, "horizon"));
   check("lost: a state drag whose fetch rejects says the outcome is not known", await settle(unknown), await notice.allTextContents());
   observed("lost: the notice", (await notice.allTextContents()).join(" | "));
   check("lost: the state drag was asked once and never reached Ranger", (await asked(from.log, "/v2/items/lantern-beacon-two/state")) === 1 && sent(from.proxied, "/state") === 0);
@@ -740,9 +815,9 @@ async function lostAnswers(page) {
   check("lost: the checkout is unchanged", read(bravo, item) === itemBefore && read(bravo, view) === viewBefore);
   await dismiss();
   from = { log: await logLength(page), proxied: proxied.length };
-  await drag(page, card("Lantern beacon two"), card("Lantern beacon one"));
+  await drag(page, card("Lantern beacon two"), card("Lantern beacon one"), 0.25);
   check("lost: a placement drag whose fetch rejects says the outcome is not known", await settle(unknown), await notice.allTextContents());
-  check("lost: the placement was asked once and never reached Ranger", (await asked(from.log, "/v2/views/roadmap/place")) === 1 && sent(from.proxied, "/place") === 0);
+  check("lost: the placement was asked once and never reached Ranger", (await asked(from.log, "/v2/order/place")) === 1 && sent(from.proxied, "/place") === 0);
   check("lost: the rejected placement's order is back", await settle(async () => same(await titles("pending"), pendingBefore)), await titles("pending"));
   check("lost: the checkout is still unchanged", read(bravo, item) === itemBefore && read(bravo, view) === viewBefore);
   let u = await unhandled();
@@ -752,18 +827,18 @@ async function lostAnswers(page) {
   // 2. the move reaches Ranger and is made, and its answer is lost
   await lost();
   from = { log: await logLength(page), proxied: proxied.length };
-  await drag(page, card("Lantern beacon two"), lane(pane, "horizon"));
+  await drag(page, card("Lantern beacon two"), header(pane, "horizon"));
   check("lost: a state drag whose answer is lost says the outcome is not known", await settle(unknown), await notice.allTextContents());
   check("lost: the state change was made", read(bravo, item).includes("state: horizon"));
   check("lost: the state change was sent exactly once", (await asked(from.log, "/v2/items/lantern-beacon-two/state")) === 1 && sent(from.proxied, "/state") === 1);
   check("lost: the view shows the state change", await settle(async () => (await titles("horizon")).includes("Lantern beacon two")), await titles("horizon"));
   await dismiss();
   from = { log: await logLength(page), proxied: proxied.length };
-  await drag(page, card("Lantern without beacon"), card("Lantern beacon one"));
+  await drag(page, card("Lantern without beacon"), card("Lantern beacon one"), 0.25);
   check("lost: a placement whose answer is lost says the outcome is not known", await settle(unknown), await notice.allTextContents());
   const order = read(bravo, view).split("\n").filter(Boolean);
   check("lost: the placement was made", order.indexOf("- lantern-without-beacon") < order.indexOf("- lantern-beacon-one"), order);
-  check("lost: the placement was sent exactly once", (await asked(from.log, "/v2/views/roadmap/place")) === 1 && sent(from.proxied, "/place") === 1);
+  check("lost: the placement was sent exactly once", (await asked(from.log, "/v2/order/place")) === 1 && sent(from.proxied, "/place") === 1);
   const filed = order.map((l) => l.slice(2)).filter((s) => ["lantern-beacon-one", "lantern-without-beacon", "compass-rose"].includes(s));
   const shown = async () => (await titles("pending")).map((t) => t.toLowerCase().replaceAll(" ", "-"));
   check("lost: the view agrees with the checkout's order", await settle(async () => same(await shown(), filed)), { shown: await shown(), filed });
@@ -771,12 +846,251 @@ async function lostAnswers(page) {
 
   // the page is still usable: a drag with the host restored goes through
   await page.evaluate(() => delete window.host.failing.bravo);
-  await drag(page, card("Compass rose"), lane(pane, "horizon"));
+  await drag(page, card("Compass rose"), header(pane, "horizon"));
   check("lost: a later drag still works", await until(() => read(bravo, "docs/future/compass-rose/index.md").includes("state: horizon")));
   check("lost: the later drag shows no notice", (await notice.count()) === 0);
   page.off("pageerror", onError);
   u = await unhandled();
   check("lost: a lost answer leaves nothing unhandled either", none(u), u);
+}
+
+// ordering: the shared order, dragged in standalone Ranger on echo. each
+// step writes echo's files, reloads, drags, and compares the files with
+// exact bytes. the first step starts with no order file, as a new project
+// does.
+async function ordering(page) {
+  const surfaces = {
+    roadmap: {
+      url: `${ranger}/p/echo`,
+      item: (slug) => page.locator("a.v2-card", { hasText: `Item ${slug}` }),
+      header: (state) => page.locator(".lane h2", { hasText: state }),
+      lane: async (state) => slugs(await lane(page, state).locator("a.v2-card").allTextContents()),
+    },
+    queue: {
+      url: `${ranger}/p/echo/queue`,
+      item: (slug) => page.locator("tr.queue-row", { hasText: `Item ${slug}` }),
+      header: (state) => page.locator("tr.table-lane th", { hasText: state }),
+      lane: async (state) =>
+        slugs(await page.locator("tbody", { has: page.locator(".table-lane", { hasText: state }) }).locator("tr.queue-row").allTextContents()),
+    },
+  };
+  const slugs = (texts) => texts.map((t) => names4.find((slug) => t.includes(`Item ${slug}`)));
+  const order = () => (fs.existsSync(path.join(echo, orderRel)) ? read(echo, orderRel) : null);
+  const list = (...slugs) => slugs.map((s) => `- ${s}\n`).join("");
+  const setup = async (view, ranks, states = {}) => {
+    for (const slug of names4) fs.writeFileSync(path.join(echo, itemRel(slug)), ordered(slug, states[slug] ?? "pending"));
+    if (ranks === null) fs.rmSync(path.join(echo, orderRel), { force: true });
+    else fs.writeFileSync(path.join(echo, orderRel), ranks);
+    await open(view);
+  };
+  const open = async (view) => {
+    await page.goto(view.url);
+    await view.item("alpha").waitFor();
+  };
+  const posts = [];
+  const onRequest = (r) => {
+    if (r.method() === "POST") posts.push({ path: new URL(r.url()).pathname, body: r.postDataJSON() });
+  };
+  page.on("request", onRequest);
+  // wide enough for the board's five lanes, so nothing scrolls sideways
+  // under a drag until the last step asks for it.
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 1700, height: size.height });
+  const marks = () => page.locator(".drop-before, .drop-after").count();
+  // both reloads and reads each view's Pending from the files.
+  const both = async () => {
+    const seen = [];
+    for (const view of [surfaces.roadmap, surfaces.queue]) {
+      await open(view);
+      seen.push((await view.lane("pending")).join(" "));
+    }
+    return seen;
+  };
+  const reads = async (...want) => {
+    const seen = await both();
+    return [seen.every((lane) => lane === want.join(" ")), seen];
+  };
+  const asChanged = (slug, state) => {
+    const today = spawnSync("date", ["+%F"], { encoding: "utf8" }).stdout.trim();
+    return ordered(slug, state).replace(`since: ${created}`, `since: ${today}`);
+  };
+
+  // no order file: a capture moved by the CLI shows in both views, and the
+  // first drag ranks only what it needs.
+  const stated = spawnSync(bin, ["state", "delta", "pending"], { cwd: echo, env: serveEnv, encoding: "utf8" });
+  check("order: ranger state moves the capture and creates no order file", stated.status === 0 && order() === null, stated.stderr);
+  check("order: the capture is in Pending in both views", ...(await reads("alpha", "bravo", "charlie", "delta")));
+  await open(surfaces.roadmap);
+  check("order: the board says no order file is written", (await page.locator(".order-status").textContent()).includes("not written yet"));
+  await drag(page, surfaces.roadmap.item("delta"), surfaces.roadmap.item("charlie"), 0.25);
+  check("order: the first drag before charlie ranks alpha, bravo and delta", await until(() => order() === list("alpha", "bravo", "delta")), order());
+  check("order: the drop reads the same in both views", ...(await reads("alpha", "bravo", "delta", "charlie")));
+  fs.writeFileSync(path.join(echo, itemRel("delta")), ordered("delta", "inbox"));
+  check("order: moving delta back by hand leaves the rest in place", ...(await reads("alpha", "bravo", "charlie")));
+  check("order: and the order file as it was", order() === list("alpha", "bravo", "delta"), order());
+
+  for (const [name, view] of Object.entries(surfaces)) {
+    // the first drag, after alpha
+    await setup(view, null);
+    await drag(page, view.item("delta"), view.item("alpha"), 0.75);
+    check(`order, ${name}: the first drag after alpha ranks alpha and delta`, await until(() => order() === list("alpha", "delta")), order());
+
+    // the edge follows the pointer across the middle of one item, and the
+    // drop takes the edge last shown
+    const ranks = list("alpha", "bravo", "charlie", "delta");
+    await setup(view, ranks);
+    await pick(page, view.item("delta"));
+    await over(page, view.item("bravo"), 0.2);
+    const upper = await view.item("bravo").getAttribute("class");
+    await over(page, view.item("bravo"), 0.8);
+    const lower = await view.item("bravo").getAttribute("class");
+    await shot(page, `order-${name}-after`);
+    check(`order, ${name}: the line flips sides within one item`, upper.includes("drop-before") && lower.includes("drop-after") && (await marks()) === 1, { upper, lower });
+    await release(page);
+    check(`order, ${name}: the drop lands on the last side shown`, await until(() => order() === list("alpha", "bravo", "delta", "charlie")), order());
+    check(`order, ${name}: the line clears after the drop`, (await marks()) === 0);
+    check(`order, ${name}: the drop reads the same in both views`, ...(await reads("alpha", "bravo", "delta", "charlie")));
+
+    // the slate mark has to show, not only be asked for: the dragged card is
+    // as large as the one it is over. on an uncommitted item it changes
+    // edges and the red mark stays on the left.
+    await setup(view, ranks);
+    fs.appendFileSync(path.join(echo, itemRel("bravo")), "\nUncommitted.\n");
+    await open(view);
+    await view.item("bravo").locator(".git-mark").waitFor();
+    await pick(page, view.item("delta"));
+    for (const [side, down, clear] of [["top", 0.2, 0.85], ["bottom", 0.8, 0.15]]) {
+      await over(page, view.item("bravo"), down);
+      const seen = await edges(page, view.item("bravo"), clear);
+      const other = side === "top" ? "bottom" : "top";
+      check(`order, ${name}: the slate mark shows on the ${side} edge, over the dragged card`, near(seen[side], slate) && !near(seen[other], slate), seen);
+      check(`order, ${name}: with the red mark still on the left`, near(seen.left, [220, 38, 38]), seen);
+      await shot(page, `order-${name}-dirty-${side}`);
+    }
+    await over(page, view.header("pending"));
+    await release(page);
+    check(`order, ${name}: a drag brought back to its own lane writes nothing`, order() === ranks, order());
+
+    // over an item in another populated lane, then onto the lane itself:
+    // below the cards on the board, the header in the queue
+    const states = { alpha: "horizon", charlie: "horizon" };
+    await setup(view, ranks, states);
+    const settle = async (state) => {
+      if (name === "queue") return over(page, view.header(state));
+      const last = await lane(page, state).locator("a.v2-card").last().boundingBox();
+      const box = await lane(page, state).boundingBox();
+      await page.mouse.move(box.x + box.width / 2, (last.y + last.height + box.y + box.height) / 2, { steps: 8 });
+      await page.waitForTimeout(150);
+    };
+    posts.length = 0;
+    await pick(page, view.item("bravo"));
+    await over(page, view.item("charlie"), 0.25);
+    const crossed = await marks();
+    await settle("horizon");
+    const cleared = await marks();
+    await release(page);
+    check(`order, ${name}: leaving an item for its lane clears the line`, crossed === 1 && cleared === 0, { crossed, cleared });
+    check(`order, ${name}: the lane drop changes state and since alone`, await until(() => read(echo, itemRel("bravo")) === asChanged("bravo", "horizon")), read(echo, itemRel("bravo")));
+    check(`order, ${name}: and leaves the order file as it was`, order() === ranks, order());
+    check(`order, ${name}: with one request and no neighbor`, posts.length === 1 && posts[0].path.endsWith("/items/bravo/state") && !("place" in posts[0].body), posts);
+    await open(view);
+    check(`order, ${name}: bravo keeps its rank in the new lane`, same(await view.lane("horizon"), ["alpha", "bravo", "charlie"]), await view.lane("horizon"));
+
+    // the same within the original lane asks for nothing
+    await setup(view, ranks, states);
+    posts.length = 0;
+    await pick(page, view.item("bravo"));
+    await over(page, view.item("delta"), 0.75);
+    await settle("pending");
+    await release(page);
+    await page.waitForTimeout(400);
+    check(`order, ${name}: a drop on its own lane sends no request`, posts.length === 0 && order() === ranks, posts);
+
+    // beside the neighbor it already has, the request goes and nothing is
+    // written
+    await setup(view, ranks);
+    const before = status(echo);
+    await drag(page, view.item("bravo"), view.item("charlie"), 0.25);
+    await page.waitForTimeout(400);
+    check(`order, ${name}: a drop in place is sent and writes nothing`, posts.length === 1 && posts[0].path.endsWith("/v2/order/place") && order() === ranks && status(echo) === before, posts);
+
+    // an item dropped against one in another lane takes that place
+    await setup(view, "- delta # mine\n- charlie\n", { delta: "inbox", charlie: "building" });
+    await drag(page, view.item("delta"), view.item("charlie"), 0.75);
+    check(`order, ${name}: a drop in Building changes the state and the rank`, await until(() => order() === "- charlie\n- delta # mine\n"), order());
+    check(`order, ${name}: with the state written`, read(echo, itemRel("delta")) === asChanged("delta", "building"));
+
+    // an empty lane takes a drop
+    await setup(view, ranks);
+    await drag(page, view.item("alpha"), view.header("evaluating"));
+    check(`order, ${name}: an empty lane takes a drop`, await until(() => read(echo, itemRel("alpha")) === asChanged("alpha", "evaluating")) && order() === ranks);
+
+    // duplicates: the moved item's go, another's stay
+    for (const [dup, want] of [
+      [list("alpha", "delta", "bravo", "delta", "charlie"), list("alpha", "bravo", "charlie", "delta")],
+      [list("alpha", "delta", "bravo", "bravo", "charlie"), list("alpha", "bravo", "bravo", "charlie", "delta")],
+    ]) {
+      await setup(view, dup);
+      await drag(page, view.item("delta"), view.item("charlie"), 0.75);
+      check(`order, ${name}: duplicates, ${dup.trim().replaceAll("\n", " ")}`, await until(() => order() === want), order());
+      check(`order, ${name}: and both views agree`, ...(await reads("alpha", "bravo", "charlie", "delta")));
+    }
+
+    // an unreadable order: reported, by date, state alone still works
+    await setup(view, "- [broken\n");
+    check(`order, ${name}: an unreadable order is named and the lane runs by date`, (await page.locator(".order-error").count()) === 1 && same(await view.lane("pending"), names4));
+    await drag(page, view.item("delta"), view.item("alpha"), 0.25);
+    await page.locator(".notice", { hasText: "order.yaml cannot be read" }).waitFor();
+    check(`order, ${name}: a placement is refused by name and writes nothing`, order() === "- [broken\n" && read(echo, itemRel("delta")) === ordered("delta", "pending"));
+    await page.locator(".notice").click();
+    await drag(page, view.item("delta"), view.header("horizon"));
+    check(`order, ${name}: a state change alone still goes through`, await until(() => read(echo, itemRel("delta")) === asChanged("delta", "horizon")));
+  }
+
+  // a card scrolled up behind its lane's header is not under a pointer on
+  // that header
+  await setup(surfaces.roadmap, list(...names4), { delta: "horizon" });
+  await page.setViewportSize({ width: 1700, height: 230 });
+  await lane(page, "pending").locator(".cards").evaluate((el) => (el.scrollTop = 60));
+  const scrolled = await lane(page, "pending").locator(".cards").evaluate((el) => el.scrollTop);
+  await pick(page, surfaces.roadmap.item("delta"));
+  await over(page, surfaces.roadmap.header("pending"));
+  check("order: a header over scrolled cards is the lane, not the card behind it", scrolled > 20 && (await marks()) === 0, { scrolled, marks: await marks() });
+  await release(page);
+  check("order: and a drop there leaves the order alone", await until(() => read(echo, itemRel("delta")) === asChanged("delta", "pending")) && order() === list(...names4), order());
+
+  // a pointer held on the lane's own edge, off every card, still scrolls it
+  await setup(surfaces.roadmap, list(...names4));
+  const cards = lane(page, "pending").locator(".cards");
+  await cards.evaluate((el) => (el.scrollTop = 0));
+  await pick(page, surfaces.roadmap.item("alpha"));
+  const edge = await lane(page, "pending").boundingBox();
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height - 3, { steps: 15 });
+  const bottomed = await until(() => cards.evaluate((el) => el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 1), 3000);
+  check("order: a lane scrolls under a pointer held on its own edge", bottomed && (await marks()) === 0, { top: await cards.evaluate((el) => el.scrollTop), marks: await marks() });
+  await release(page);
+  check("order: and a drop there writes nothing", order() === list(...names4), order());
+  await page.setViewportSize(size);
+
+  // in a window too narrow for the lanes the board scrolls under a still
+  // pointer. the drop goes where the line was when it was let go.
+  await setup(surfaces.roadmap, list(...names4), { bravo: "building", charlie: "evaluating" });
+  const board = page.locator(".board");
+  await pick(page, surfaces.roadmap.item("delta"));
+  const first = await surfaces.roadmap.item("bravo").boundingBox();
+  await page.mouse.move(size.width - 60, first.y + first.height * 0.75, { steps: 15 });
+  let left = -1;
+  await until(async () => {
+    const now = await board.evaluate((el) => el.scrollLeft);
+    const still = now > 0 && now === left;
+    left = now;
+    return still;
+  });
+  const held = await page.locator(".drop-before, .drop-after").evaluateAll((els) => els.map((el) => `${el.className} ${el.textContent}`));
+  await release(page);
+  check("order: a board scrolled under a still pointer marks the item now there", left > 0 && held.length === 1 && held[0].includes("drop-after") && held[0].includes("Item charlie"), { left, held });
+  check("order: and the drop goes there", await until(() => read(echo, itemRel("delta")) === asChanged("delta", "evaluating")) && order() === list(...names4), order());
+  page.off("request", onRequest);
 }
 
 // detection: an embedded view whose convention read fails, rejected or

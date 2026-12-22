@@ -1,5 +1,5 @@
 // Package model computes the v2 views, relationships, progress, and flags
-// from item facts and view membership.
+// from item facts and the shared order.
 package model
 
 import "strings"

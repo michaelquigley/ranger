@@ -547,7 +547,7 @@ func (s *Server) handleDeleteItemRequest(args [2]string, argsEscaped bool, w htt
 
 // handleDeleteV2ItemRequest handles deleteV2Item operation.
 //
-// Remove an item's directory and its lines in both view files.
+// Remove an item's directory and every line the order file holds for it.
 //
 // POST /projects/{project}/v2/items/{slug}/delete
 func (s *Server) handleDeleteV2ItemRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -654,7 +654,7 @@ func (s *Server) handleDeleteV2ItemRequest(args [2]string, argsEscaped bool, w h
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    DeleteV2ItemOperation,
-			OperationSummary: "remove an item's directory and its lines in both view files",
+			OperationSummary: "remove an item's directory and every line the order file holds for it",
 			OperationID:      "deleteV2Item",
 			Body:             request,
 			RawBody:          rawBody,
@@ -1326,7 +1326,7 @@ func (s *Server) handleGetV2ItemRequest(args [2]string, argsEscaped bool, w http
 
 // handleGetV2ProjectRequest handles getV2Project operation.
 //
-// Both v2 views and their shared item summaries from a fresh load.
+// The v2 collection in both views' lane orders, with item summaries, from a fresh load.
 //
 // GET /projects/{project}/v2/project
 func (s *Server) handleGetV2ProjectRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -1418,7 +1418,7 @@ func (s *Server) handleGetV2ProjectRequest(args [1]string, argsEscaped bool, w h
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetV2ProjectOperation,
-			OperationSummary: "both v2 views and their shared item summaries from a fresh load",
+			OperationSummary: "the v2 collection in both views' lane orders, with item summaries, from a fresh load",
 			OperationID:      "getV2Project",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -1659,16 +1659,16 @@ func (s *Server) handlePatchV2FieldsRequest(args [2]string, argsEscaped bool, w 
 
 // handlePlaceV2ItemRequest handles placeV2Item operation.
 //
-// Put an item's line in a view at an anchor, moving a line the view already holds.
+// Rank an item beside a neighbor in the lane it is already in.
 //
-// POST /projects/{project}/v2/views/{view}/place
-func (s *Server) handlePlaceV2ItemRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project}/v2/order/place
+func (s *Server) handlePlaceV2ItemRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("placeV2Item"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/projects/{project}/v2/views/{view}/place"),
+		semconv.HTTPRouteKey.String("/projects/{project}/v2/order/place"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -1766,7 +1766,7 @@ func (s *Server) handlePlaceV2ItemRequest(args [2]string, argsEscaped bool, w ht
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    PlaceV2ItemOperation,
-			OperationSummary: "put an item's line in a view at an anchor, moving a line the view already holds",
+			OperationSummary: "rank an item beside a neighbor in the lane it is already in",
 			OperationID:      "placeV2Item",
 			Body:             request,
 			RawBody:          rawBody,
@@ -1775,10 +1775,6 @@ func (s *Server) handlePlaceV2ItemRequest(args [2]string, argsEscaped bool, w ht
 					Name: "project",
 					In:   "path",
 				}: params.Project,
-				{
-					Name: "view",
-					In:   "path",
-				}: params.View,
 			},
 			Raw: r,
 		}
@@ -1822,179 +1818,6 @@ func (s *Server) handlePlaceV2ItemRequest(args [2]string, argsEscaped bool, w ht
 	}
 
 	if err := encodePlaceV2ItemResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
-// handleRemoveV2ItemRequest handles removeV2Item operation.
-//
-// Take every line that names a slug out of a view.
-//
-// POST /projects/{project}/v2/views/{view}/remove
-func (s *Server) handleRemoveV2ItemRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("removeV2Item"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/projects/{project}/v2/views/{view}/remove"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), RemoveV2ItemOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(codeAttr)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: RemoveV2ItemOperation,
-			ID:   "removeV2Item",
-		}
-	)
-	params, err := decodeRemoveV2ItemParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-	request, rawBody, close, err := s.decodeRemoveV2ItemRequest(r)
-	if err != nil {
-		err = &ogenerrors.DecodeRequestError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeRequest", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-	defer func() {
-		if err := close(); err != nil {
-			recordError("CloseRequest", err)
-		}
-	}()
-
-	var response RemoveV2ItemRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    RemoveV2ItemOperation,
-			OperationSummary: "take every line that names a slug out of a view",
-			OperationID:      "removeV2Item",
-			Body:             request,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "project",
-					In:   "path",
-				}: params.Project,
-				{
-					Name: "view",
-					In:   "path",
-				}: params.View,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = *RemoveV2ItemReq
-			Params   = RemoveV2ItemParams
-			Response = RemoveV2ItemRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackRemoveV2ItemParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.RemoveV2Item(ctx, request, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.RemoveV2Item(ctx, request, params)
-	}
-	if err != nil {
-		if errRes, ok := errors.Into[*ServerErrorStatusCode](err); ok {
-			if err := encodeErrorResponse(errRes, w, span); err != nil {
-				defer recordError("Internal", err)
-			}
-			return
-		}
-		if errors.Is(err, ht.ErrNotImplemented) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-		if err := encodeErrorResponse(s.h.NewError(ctx, err), w, span); err != nil {
-			defer recordError("Internal", err)
-		}
-		return
-	}
-
-	if err := encodeRemoveV2ItemResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -3536,7 +3359,8 @@ func (s *Server) handleSearchItemsRequest(args [1]string, argsEscaped bool, w ht
 
 // handleSetV2StateRequest handles setV2State operation.
 //
-// Set an item's state and since in index.md, and optionally place it in one view.
+// Set an item's state and since in index.md, and optionally rank it beside a neighbor in the
+// destination lane.
 //
 // POST /projects/{project}/v2/items/{slug}/state
 func (s *Server) handleSetV2StateRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -3643,7 +3467,7 @@ func (s *Server) handleSetV2StateRequest(args [2]string, argsEscaped bool, w htt
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    SetV2StateOperation,
-			OperationSummary: "set an item's state and since in index.md, and optionally place it in one view",
+			OperationSummary: "set an item's state and since in index.md, and optionally rank it beside a neighbor in the destination lane",
 			OperationID:      "setV2State",
 			Body:             request,
 			RawBody:          rawBody,

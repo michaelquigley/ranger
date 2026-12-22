@@ -13,8 +13,8 @@ import (
 	"github.com/michaelquigley/ranger/internal/config"
 )
 
-func laneItems(view api.V2View, state api.V2State) []string {
-	for _, lane := range view.Lanes {
+func laneItems(lanes []api.V2Lane, state api.V2State) []string {
+	for _, lane := range lanes {
 		if lane.State == state {
 			return lane.Items
 		}
@@ -37,12 +37,12 @@ func TestV2GesturesOverHTTP(t *testing.T) {
 		t.Fatalf("capture = %#v, %v", landed, err)
 	}
 
-	// out of the Inbox, placed in the queue before another item.
+	// out of the Inbox, placed before another item.
 	item := readV2Item(t, client, "screen", "queue-the-next-thing")
 	res, err := client.SetV2State(ctx, &api.SetV2StateReq{
 		State: api.V2StatePending, ExpectedHash: item.Hash,
 		Place: api.NewOptV2Placement(api.V2Placement{
-			View: api.V2PlacementViewQueue, Before: api.NewOptString(unwatched), ExpectedVersion: capture.Project.Queue.Version.Value,
+			Neighbor: unwatched, Side: api.V2PlacementSideBefore, ExpectedVersion: capture.Project.Order.Version.Value,
 		}),
 	}, api.SetV2StateParams{Project: "screen", Slug: "queue-the-next-thing"})
 	project, ok := res.(*api.V2Project)
@@ -54,21 +54,19 @@ func TestV2GesturesOverHTTP(t *testing.T) {
 		t.Errorf("since was not set: %+v", project.Items["queue-the-next-thing"])
 	}
 
-	// a move, then a removal, guarded by the queue's version.
+	// a move within the lane, guarded by the item and the order, reads the
+	// same in both views.
+	want := []string{unwatched, fullscreen, "queue-the-next-thing"}
 	placed, err := client.PlaceV2Item(ctx, &api.PlaceV2ItemReq{
-		Slug: unwatched, Before: api.NewOptString(fullscreen), ExpectedVersion: project.Queue.Version.Value,
-	}, api.PlaceV2ItemParams{Project: "screen", View: api.ViewQueue})
+		Slug: unwatched, ExpectedHash: project.Items[unwatched].Hash,
+		Place: api.V2Placement{Neighbor: fullscreen, Side: api.V2PlacementSideBefore, ExpectedVersion: project.Order.Version.Value},
+	}, api.PlaceV2ItemParams{Project: "screen"})
 	if project, ok = placed.(*api.V2Project); err != nil || !ok ||
-		!slices.Equal(laneItems(project.Queue, api.V2StatePending), []string{unwatched, fullscreen, "queue-the-next-thing"}) {
+		!slices.Equal(laneItems(project.Queue, api.V2StatePending), want) || !slices.Equal(laneItems(project.Roadmap, api.V2StatePending), want) {
 		t.Fatalf("place = %#v, %v", placed, err)
 	}
-	removed, err := client.RemoveV2Item(ctx, &api.RemoveV2ItemReq{Slug: unwatched, ExpectedVersion: project.Queue.Version.Value},
-		api.RemoveV2ItemParams{Project: "screen", View: api.ViewQueue})
-	if project, ok = removed.(*api.V2Project); err != nil || !ok || slices.Contains(laneItems(project.Queue, api.V2StatePending), unwatched) {
-		t.Fatalf("remove = %#v, %v", removed, err)
-	}
 
-	// a verbatim save, then a delete under the hash and both versions.
+	// a verbatim save, then a delete under the hash and the order's version.
 	item = readV2Item(t, client, "screen", fullscreen)
 	saved, err := client.SaveV2Content(ctx, &api.SaveV2ContentReq{Content: item.Content + "\nmore\n", ExpectedHash: item.Hash},
 		api.SaveV2ContentParams{Project: "screen", Slug: fullscreen})
@@ -77,7 +75,7 @@ func TestV2GesturesOverHTTP(t *testing.T) {
 	}
 	item = readV2Item(t, client, "screen", fullscreen)
 	deleted, err := client.DeleteV2Item(ctx, &api.DeleteV2ItemReq{
-		ExpectedHash: item.Hash, ExpectedRoadmapVersion: project.Roadmap.Version.Value, ExpectedQueueVersion: project.Queue.Version.Value,
+		ExpectedHash: item.Hash, ExpectedOrderVersion: project.Order.Version.Value,
 	}, api.DeleteV2ItemParams{Project: "screen", Slug: fullscreen})
 	if project, ok = deleted.(*api.V2Project); err != nil || !ok {
 		t.Fatalf("delete = %#v, %v", deleted, err)
@@ -104,16 +102,22 @@ func TestV2GestureRefusalsOverHTTP(t *testing.T) {
 	if c, ok := res.(*api.Conflict); err != nil || !ok || c.Reason != api.ConflictReasonItemConflict {
 		t.Errorf("stale hash = %#v, %v", res, err)
 	}
-	placed, err := client.PlaceV2Item(ctx, &api.PlaceV2ItemReq{Slug: fullscreen, ExpectedVersion: "stale"},
-		api.PlaceV2ItemParams{Project: "screen", View: api.ViewRoadmap})
-	if c, ok := placed.(*api.Conflict); err != nil || !ok || c.Reason != api.ConflictReasonViewConflict {
-		t.Errorf("stale view = %#v, %v", placed, err)
+	place := func(neighbor, version string) *api.PlaceV2ItemReq {
+		return &api.PlaceV2ItemReq{Slug: fullscreen, ExpectedHash: item.Hash,
+			Place: api.V2Placement{Neighbor: neighbor, Side: api.V2PlacementSideAfter, ExpectedVersion: version}}
 	}
-	placed, err = client.PlaceV2Item(ctx, &api.PlaceV2ItemReq{
-		Slug: fullscreen, Before: api.NewOptString("nowhere"), ExpectedVersion: project.Roadmap.Version.Value,
-	}, api.PlaceV2ItemParams{Project: "screen", View: api.ViewRoadmap})
+	placed, err := client.PlaceV2Item(ctx, place("mark-unwatched-leaves-a-resume-card", "stale"), api.PlaceV2ItemParams{Project: "screen"})
+	if c, ok := placed.(*api.Conflict); err != nil || !ok || c.Reason != api.ConflictReasonOrderConflict {
+		t.Errorf("stale order = %#v, %v", placed, err)
+	}
+	placed, err = client.PlaceV2Item(ctx, place("nowhere", project.Order.Version.Value), api.PlaceV2ItemParams{Project: "screen"})
 	if r, ok := placed.(*api.PlaceV2ItemBadRequest); err != nil || !ok || !strings.Contains(r.Message, "nowhere") {
-		t.Errorf("anchor not in view = %#v, %v", placed, err)
+		t.Errorf("neighbor not in the lane = %#v, %v", placed, err)
+	}
+	deleted, err := client.DeleteV2Item(ctx, &api.DeleteV2ItemReq{ExpectedHash: item.Hash, ExpectedOrderVersion: "stale"},
+		api.DeleteV2ItemParams{Project: "screen", Slug: fullscreen})
+	if c, ok := deleted.(*api.Conflict); err != nil || !ok || c.Reason != api.ConflictReasonOrderConflict {
+		t.Errorf("stale delete = %#v, %v", deleted, err)
 	}
 	landed, err := client.CaptureV2Item(ctx, &api.CaptureV2ItemReq{Title: "!!!"}, api.CaptureV2ItemParams{Project: "screen"})
 	if _, ok := landed.(*api.CaptureV2ItemBadRequest); err != nil || !ok {

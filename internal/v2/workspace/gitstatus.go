@@ -5,7 +5,6 @@ import (
 
 	"github.com/michaelquigley/ranger/internal/future"
 	"github.com/michaelquigley/ranger/internal/gitstatus"
-	"github.com/michaelquigley/ranger/internal/v2/model"
 )
 
 type GitMark struct {
@@ -18,11 +17,11 @@ type ProjectGitStatus struct {
 	Known bool
 	Dirty bool
 	Items map[string]GitMark
-	Views map[model.ViewName]GitMark
+	Order GitMark
 }
 
-// GitStatus combines path changes for each item and reports the two view
-// files. status comes from the worktree that holds the files; with none,
+// GitStatus combines path changes for each item and reports the order
+// file. status comes from the worktree that holds the files; with none,
 // the marks are unknown.
 func GitStatus(loc future.Location) ProjectGitStatus {
 	var git gitstatus.Status
@@ -31,12 +30,10 @@ func GitStatus(loc future.Location) ProjectGitStatus {
 	}
 	status := ProjectGitStatus{
 		Known: git.Known, Dirty: len(git.Paths) != 0,
-		Items: map[string]GitMark{}, Views: map[model.ViewName]GitMark{},
+		Items: map[string]GitMark{},
 	}
-	for _, view := range []model.ViewName{model.Roadmap, model.Queue} {
-		change := git.Paths[".ranger/"+string(view)+".yaml"]
-		status.Views[view] = GitMark{Staged: change.Staged, Unstaged: change.Unstaged, New: change.Untracked}
-	}
+	order := git.Paths[orderRel]
+	status.Order = GitMark{Staged: order.Staged, Unstaged: order.Unstaged, New: order.Untracked}
 	for path, change := range git.Paths {
 		slug, file, ok := strings.Cut(path, "/")
 		if !ok || strings.HasPrefix(slug, ".") {

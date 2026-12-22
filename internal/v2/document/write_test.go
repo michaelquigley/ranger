@@ -120,45 +120,44 @@ func TestSetStateJudgesTheRootMappingStyle(t *testing.T) {
 	}
 }
 
-const viewFile = "# ranked by hand\n- alpha\n- beta  # hot\n- gamma\n# trailing note\n"
+const orderFile = "# ranked by hand\n- alpha\n- beta  # hot\n- gamma\n# trailing note\n"
 
 func TestPlace(t *testing.T) {
 	for _, tt := range []struct {
-		name   string
-		in     string
-		slug   string
-		anchor Anchor
-		want   string
+		name     string
+		in       string
+		slug     string
+		lane     []string
+		neighbor string
+		side     Side
+		want     string
 	}{
-		{"new line at the end, above a trailing comment", viewFile, "delta", Anchor{},
-			"# ranked by hand\n- alpha\n- beta  # hot\n- gamma\n- delta\n# trailing note\n"},
-		{"new line before a slug", viewFile, "delta", Anchor{Before: "beta"},
+		{"new line before a ranked neighbor", orderFile, "delta", []string{"alpha", "delta", "beta", "gamma"}, "beta", Before,
 			"# ranked by hand\n- alpha\n- delta\n- beta  # hot\n- gamma\n# trailing note\n"},
-		{"new line after a slug", viewFile, "delta", Anchor{After: "gamma"},
+		{"new line after a ranked neighbor, above a trailing comment", orderFile, "delta", []string{"alpha", "beta", "gamma", "delta"}, "gamma", After,
 			"# ranked by hand\n- alpha\n- beta  # hot\n- gamma\n- delta\n# trailing note\n"},
-		{"an existing line moves byte for byte", viewFile, "beta", Anchor{After: "gamma"},
+		{"an existing line moves byte for byte", orderFile, "beta", []string{"alpha", "gamma", "beta"}, "gamma", After,
 			"# ranked by hand\n- alpha\n- gamma\n- beta  # hot\n# trailing note\n"},
-		{"an existing line moves up", viewFile, "gamma", Anchor{Before: "alpha"},
-			"# ranked by hand\n- gamma\n- alpha\n- beta  # hot\n# trailing note\n"},
-		{"anchored on itself is a no-op", viewFile, "beta", Anchor{Before: "beta"}, viewFile},
-		{"an absent file", "", "alpha", Anchor{}, "- alpha\n"},
-		{"a comment-only file", "# empty for now\n", "alpha", Anchor{}, "# empty for now\n- alpha\n"},
-		{"indentation follows the list", "  - alpha\n", "beta", Anchor{}, "  - alpha\n  - beta\n"},
-		{"a flow list becomes one per line", "# keep\n[alpha, beta]\n", "gamma", Anchor{After: "alpha"},
+		{"unranked items ahead are ranked, and the ones behind are not", orderFile, "delta", []string{"alpha", "one", "two", "delta", "three"}, "three", Before,
+			"# ranked by hand\n- alpha\n- beta  # hot\n- gamma\n- one\n- two\n- delta\n# trailing note\n"},
+		{"a ranked item moves in among the unranked", orderFile, "alpha", []string{"one", "alpha", "two"}, "one", After,
+			"# ranked by hand\n- beta  # hot\n- gamma\n- one\n- alpha\n# trailing note\n"},
+		{"the only entry, with no final newline", "- alpha", "alpha", []string{"one", "alpha"}, "one", After, "- one\n- alpha"},
+		{"later lines of the slug go, another slug's stay", "- a\n- d # first\n- b\n- d # again\n- b\n- c\n", "d", []string{"a", "b", "c", "d"}, "c", After,
+			"- a\n- b\n- b\n- c\n- d # first\n"},
+		{"beside the first line of a duplicated neighbor", "- a\n- b\n- c\n- b\n", "d", []string{"a", "b", "d", "c"}, "b", After, "- a\n- b\n- d\n- c\n- b\n"},
+		{"an absent file", "", "alpha", []string{"alpha", "beta"}, "beta", Before, "- alpha\n"},
+		{"a comment-only file", "# empty for now\n", "alpha", []string{"alpha", "beta"}, "beta", Before, "# empty for now\n- alpha\n"},
+		{"indentation follows the list", "  - alpha\n", "beta", []string{"alpha", "one", "beta"}, "one", After, "  - alpha\n  - one\n  - beta\n"},
+		{"a flow list becomes one per line", "# keep\n[alpha, beta]\n", "gamma", []string{"alpha", "gamma", "beta"}, "alpha", After,
 			"# keep\n- alpha\n- gamma\n- beta\n"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			out, err := Place([]byte(tt.in), tt.slug, tt.anchor)
+			out, err := Place([]byte(tt.in), tt.slug, tt.lane, tt.neighbor, tt.side)
 			if err != nil || string(out) != tt.want {
 				t.Fatalf("err = %v\n%q\nwant\n%q", err, out, tt.want)
 			}
 		})
-	}
-}
-
-func TestPlaceRefusesAnAnchorNotInTheView(t *testing.T) {
-	if _, err := Place([]byte(viewFile), "delta", Anchor{Before: "missing"}); err == nil {
-		t.Fatal("expected a refusal")
 	}
 }
 
@@ -171,11 +170,99 @@ func TestRemove(t *testing.T) {
 	if err != nil || string(out) != "# only comments survive\n" {
 		t.Fatalf("err = %v\n%q", err, out)
 	}
-	if _, err := ParseView(out); err != nil {
-		t.Fatalf("emptied view does not read: %v", err)
+	if _, err := ParseOrder(out); err != nil {
+		t.Fatalf("emptied order does not read: %v", err)
 	}
-	out, err = Remove([]byte("[alpha, beta]\n"), "alpha")
+	const flow = "[alpha, beta]\n"
+	if out, err = Remove([]byte(flow), "gamma"); err != nil || string(out) != flow {
+		t.Fatalf("a slug the order does not name: err = %v\n%q", err, out)
+	}
+	out, err = Remove([]byte(flow), "alpha")
 	if err != nil || strings.TrimSpace(string(out)) != "- beta" {
 		t.Fatalf("err = %v\n%q", err, out)
+	}
+}
+
+// expanding a bracketed list keeps the comments that stand on their own
+// lines in it, where they stood. a comment that trails a rewritten line may
+// go.
+func TestBracketedOrderKeepsStandaloneComments(t *testing.T) {
+	raw := []byte("# by hand\n[\n  # first up\n  alpha, bravo,\n\n  # waits on the vendor\n  charlie,\n  # nothing after this\n]\n# foot\n")
+
+	placed, err := Place(raw, "delta", []string{"alpha", "bravo", "delta", "charlie"}, "charlie", Before)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "# by hand\n  # first up\n- alpha\n- bravo\n  # waits on the vendor\n- delta\n- charlie\n  # nothing after this\n# foot\n"
+	if string(placed) != want {
+		t.Errorf("place:\n%s\nwant:\n%s", placed, want)
+	}
+
+	removed, err := Remove(raw, "charlie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = "# by hand\n  # first up\n- alpha\n- bravo\n  # waits on the vendor\n  # nothing after this\n# foot\n"
+	if string(removed) != want {
+		t.Errorf("remove:\n%s\nwant:\n%s", removed, want)
+	}
+	for _, out := range [][]byte{placed, removed} {
+		if order, err := ParseOrder(out); err != nil || order.Flow {
+			t.Errorf("reads back as %+v, %v", order, err)
+		}
+	}
+}
+
+// a slug that begins with a dash is one entry on one line. with its marker
+// on the line above, the slug's own dash is not taken for the marker.
+func TestDashedSlugNeedsItsMarkerOnTheSameLine(t *testing.T) {
+	split := []byte("-\n  -bravo\n- alpha\n")
+	if order, err := ParseOrder(split); err == nil || !strings.Contains(err.Error(), "expected one entry per line") {
+		t.Errorf("split entry read as %+v, %v", order, err)
+	}
+	if out, err := Place(split, "alpha", []string{"alpha", "-bravo"}, "-bravo", Before); err == nil {
+		t.Errorf("split entry patched to %q", out)
+	}
+	if out, err := Remove(split, "-bravo"); err == nil {
+		t.Errorf("split entry removed to %q", out)
+	}
+
+	for raw, want := range map[string]string{
+		"- -bravo\n- alpha\n":     "- alpha\n- -bravo\n",
+		"  - -bravo\n  - alpha\n": "  - alpha\n  - -bravo\n",
+	} {
+		out, err := Place([]byte(raw), "alpha", []string{"alpha", "-bravo"}, "-bravo", Before)
+		if err != nil || string(out) != want {
+			t.Errorf("place in %q = %q, %v, want %q", raw, out, err, want)
+		}
+	}
+	if out, err := Remove([]byte("- -bravo\n- alpha\n"), "-bravo"); err != nil || string(out) != "- alpha\n" {
+		t.Errorf("remove = %q, %v", out, err)
+	}
+}
+
+// taking out an unterminated last line leaves the line above its own
+// ending. a file holding nothing but that line comes out empty.
+func TestUnterminatedLastEntryKeepsTheLineAbove(t *testing.T) {
+	for raw, want := range map[string]struct{ removed, moved string }{
+		"- alpha\n- bravo":          {"- alpha\n", "- bravo\n- alpha\n"},
+		"- alpha\r\n- bravo":        {"- alpha\r\n", "- bravo\n- alpha\r\n"},
+		"- alpha\n- bravo\n- bravo": {"- alpha\n", "- bravo\n- alpha\n"},
+		"- alpha\r\n- bravo\r\n":    {"- alpha\r\n", "- bravo\r\n- alpha\r\n"},
+	} {
+		if out, err := Remove([]byte(raw), "bravo"); err != nil || string(out) != want.removed {
+			t.Errorf("remove from %q = %q, %v, want %q", raw, out, err, want.removed)
+		}
+		out, err := Place([]byte(raw), "bravo", []string{"bravo", "alpha"}, "alpha", Before)
+		if err != nil || string(out) != want.moved {
+			t.Errorf("move in %q = %q, %v, want %q", raw, out, err, want.moved)
+		}
+	}
+
+	if out, err := Remove([]byte("- bravo"), "bravo"); err != nil || len(out) != 0 {
+		t.Errorf("remove the only line = %q, %v", out, err)
+	}
+	if out, err := Place([]byte("- bravo"), "bravo", []string{"alpha", "bravo"}, "alpha", After); err != nil || string(out) != "- alpha\n- bravo" {
+		t.Errorf("move the only line = %q, %v", out, err)
 	}
 }

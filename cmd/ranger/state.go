@@ -55,9 +55,8 @@ func newStateCmd() *cobra.Command {
 	}
 }
 
-// runV2State sets a v2 item's state and since in its index.md, and touches
-// no view file. an item taken out of the Inbox this way is in no view until
-// someone adds it, and the flag says so.
+// runV2State sets a v2 item's state and since in its index.md, and leaves
+// the order file alone: the item keeps its rank, or its place by date.
 func runV2State(root future.Location, slug, name string) error {
 	state, ok := v2model.ParseState(name)
 	if !ok {

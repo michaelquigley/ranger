@@ -72,18 +72,18 @@ func TestCaptureRefusesAnAnchoredDraft(t *testing.T) {
 	assertTree(t, root, before, map[string]string{filepath.ToSlash(draft): anchored})
 }
 
-// the rule holds in the version marker, which fails the project, and in a
-// view, which fails only that view.
+// the rule holds in the version marker, which fails the project, and in the
+// order, which is reported while the lanes run by date.
 func TestAnchorsInConventionFiles(t *testing.T) {
 	root := copyFixture(t, "screeningroom")
-	writeFixtureFile(t, filepath.Join(root, FutureRel, rangerRel, "queue.yaml"), "- &first look-and-feel-pass\n- fullscreen-in-the-client\n")
+	writeFixtureFile(t, filepath.Join(root, FutureRel, orderRel), "- &first look-and-feel-pass\n- fullscreen-in-the-client\n")
 	snapshot, err := Load(at(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snapshot.Queue.Err == nil || !strings.Contains(snapshot.Queue.Err.Error(), "queue.yaml") ||
-		!strings.Contains(snapshot.Queue.Err.Error(), "&first") || snapshot.Roadmap.Err != nil || len(snapshot.Items) != 3 {
-		t.Errorf("queue = %+v, roadmap = %+v", snapshot.Queue, snapshot.Roadmap)
+	if snapshot.Order.Err == nil || !strings.Contains(snapshot.Order.Err.Error(), "order.yaml") ||
+		!strings.Contains(snapshot.Order.Err.Error(), "&first") || len(snapshot.Items) != 3 {
+		t.Errorf("order = %+v", snapshot.Order)
 	}
 
 	writeFixtureFile(t, filepath.Join(root, FutureRel, versionRel), "x: &v 2\nversion: *v\n")

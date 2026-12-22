@@ -15,14 +15,10 @@ const (
 	Queue   ViewName = "queue"
 )
 
-type ViewEntry struct {
+// OrderEntry is one line of the shared order: a slug and its one-based line.
+type OrderEntry struct {
 	Slug string
 	Line int
-}
-
-type Membership struct {
-	Entries  []ViewEntry
-	Readable bool
 }
 
 type Lane struct {
@@ -41,22 +37,21 @@ var viewLaneOrder = map[ViewName][]State{
 type FlagKind string
 
 const (
-	Malformed       FlagKind = "malformed"
-	SlugMismatch    FlagKind = "slug-mismatch"
-	StillBuilding   FlagKind = "still-building"
-	MissingLink     FlagKind = "missing-link"
-	MissingViewItem FlagKind = "missing-view-item"
-	InNeitherView   FlagKind = "in-neither-view"
-	MissingStage    FlagKind = "missing-stage"
-	UnlistedStage   FlagKind = "unlisted-stage"
-	UnreadablePlan  FlagKind = "unreadable-plan"
-	UnreadableStage FlagKind = "unreadable-stage"
+	Malformed        FlagKind = "malformed"
+	SlugMismatch     FlagKind = "slug-mismatch"
+	StillBuilding    FlagKind = "still-building"
+	MissingLink      FlagKind = "missing-link"
+	MissingOrderItem FlagKind = "missing-order-item"
+	MissingStage     FlagKind = "missing-stage"
+	UnlistedStage    FlagKind = "unlisted-stage"
+	UnreadablePlan   FlagKind = "unreadable-plan"
+	UnreadableStage  FlagKind = "unreadable-stage"
 )
 
+// Flag belongs to an item, or, with Item empty, to a line of the order file.
 type Flag struct {
 	Kind       FlagKind
 	Item       string
-	View       ViewName
 	Line       int
 	Target     string
 	Relation   Relation
@@ -79,25 +74,32 @@ type Project struct {
 	Flags   []Flag
 }
 
-// ComputeProject classifies both views and builds the item summaries and
-// project-wide lists from the same facts.
-func ComputeProject(items map[string]Item, directories map[string]bool, roadmap, queue Membership) Project {
+// Lane returns the slugs in state's lane, in the order every view shows them.
+func (p *Project) Lane(state State) []string {
+	for _, lane := range p.Roadmap {
+		if lane.State == state {
+			return lane.Items
+		}
+	}
+	return nil
+}
+
+// ComputeProject orders the whole collection once, arranges the lanes for
+// each view, and builds the item summaries and project-wide lists from the
+// same facts. an order that is absent or cannot be read has no entries, and
+// every lane then runs by date.
+func ComputeProject(items map[string]Item, directories map[string]bool, order []OrderEntry) Project {
 	project := Project{Items: make(map[string]*ItemSummary, len(items))}
 	slugs := slices.Sorted(maps.Keys(items))
-	// needs come before the views, because Building and Evaluating sort
-	// the items that need you first.
 	stageNames := make(map[string][]string, len(slugs))
-	needsYou := map[string]bool{}
 	for _, slug := range slugs {
 		stageNames[slug] = itemStageNames(items[slug])
-		summary := &ItemSummary{Needs: itemNeeds(slug, items[slug], stageNames[slug])}
-		project.Items[slug] = summary
-		needsYou[slug] = len(summary.Needs) > 0
+		project.Items[slug] = &ItemSummary{Needs: itemNeeds(slug, items[slug], stageNames[slug])}
 	}
 
-	var roadmapMembers, queueMembers map[string]bool
-	project.Roadmap, roadmapMembers = project.computeView(Roadmap, roadmap, items, slugs, needsYou)
-	project.Queue, queueMembers = project.computeView(Queue, queue, items, slugs, needsYou)
+	lanes := project.computeLanes(items, slugs, order)
+	project.Roadmap = arrange(Roadmap, lanes)
+	project.Queue = arrange(Queue, lanes)
 
 	for _, slug := range slugs {
 		item := items[slug]
@@ -107,10 +109,6 @@ func ComputeProject(items map[string]Item, directories map[string]bool, roadmap,
 			summary.Progress = BuildingProgress(item)
 		}
 		project.classifyItem(slug, item, stageNames[slug])
-		if roadmap.Readable && queue.Readable && item.Lane() != Inbox &&
-			!roadmapMembers[slug] && !queueMembers[slug] {
-			project.flag(Flag{Kind: InNeitherView, Item: slug})
-		}
 		for _, link := range itemLinks(slug, item, items, directories) {
 			summary.LinksOut = append(summary.LinksOut, link)
 			if link.Target.Project != "" {
@@ -126,52 +124,54 @@ func ComputeProject(items map[string]Item, directories map[string]bool, roadmap,
 	return project
 }
 
-func (p *Project) computeView(name ViewName, view Membership, items map[string]Item, slugs []string, needsYou map[string]bool) ([]Lane, map[string]bool) {
-	if !view.Readable {
-		return nil, nil
-	}
-	byState := map[State][]string{}
-	seen := map[string]bool{}
-	for _, entry := range view.Entries {
-		item, exists := items[entry.Slug]
-		if !exists {
-			p.flag(Flag{Kind: MissingViewItem, View: name, Line: entry.Line, Target: entry.Slug})
+// computeLanes puts every item in its state's lane. ranked items lead, by
+// their first line in the order. the rest follow by date: the oldest
+// capture first before Building, the newest arrival first from there on.
+func (p *Project) computeLanes(items map[string]Item, slugs []string, order []OrderEntry) map[State][]string {
+	ranks := map[string]int{}
+	for i, entry := range order {
+		if _, exists := items[entry.Slug]; !exists {
+			p.flag(Flag{Kind: MissingOrderItem, Line: entry.Line, Target: entry.Slug})
 			continue
 		}
-		if seen[entry.Slug] {
-			continue
-		}
-		seen[entry.Slug] = true
-		if state := item.Lane(); state != Inbox {
-			byState[state] = append(byState[state], entry.Slug)
+		if _, ranked := ranks[entry.Slug]; !ranked {
+			ranks[entry.Slug] = i
 		}
 	}
+	lanes := map[State][]string{}
 	for _, slug := range slugs {
-		if items[slug].Lane() == Inbox {
-			byState[Inbox] = append(byState[Inbox], slug)
-		}
+		state := items[slug].Lane()
+		lanes[state] = append(lanes[state], slug)
 	}
-	slices.SortFunc(byState[Inbox], func(a, b string) int {
-		return dateOrder(items[a].Created, items[b].Created, a, b, false)
-	})
-	for _, state := range []State{Building, Evaluating} {
-		slices.SortFunc(byState[state], func(a, b string) int {
-			if needsYou[a] != needsYou[b] {
-				if needsYou[a] {
-					return -1
-				}
+	for state, lane := range lanes {
+		slices.SortFunc(lane, func(a, b string) int {
+			rankA, rankedA := ranks[a]
+			rankB, rankedB := ranks[b]
+			switch {
+			case rankedA && rankedB:
+				return cmp.Compare(rankA, rankB)
+			case rankedA:
+				return -1
+			case rankedB:
 				return 1
+			case state == Building || state == Evaluating:
+				return dateOrder(items[a].Since, items[b].Since, a, b, true)
+			default:
+				return dateOrder(items[a].Created, items[b].Created, a, b, false)
 			}
-			return dateOrder(items[a].Since, items[b].Since, a, b, true)
 		})
 	}
+	return lanes
+}
 
+// arrange lists the lanes in one view's order, empty ones included.
+func arrange(name ViewName, lanes map[State][]string) []Lane {
 	order := viewLaneOrder[name]
-	lanes := make([]Lane, 0, len(order))
+	out := make([]Lane, 0, len(order))
 	for _, state := range order {
-		lanes = append(lanes, Lane{State: state, Items: byState[state]})
+		out = append(out, Lane{State: state, Items: lanes[state]})
 	}
-	return lanes, seen
+	return out
 }
 
 func dateOrder(a, b, slugA, slugB string, newestFirst bool) int {

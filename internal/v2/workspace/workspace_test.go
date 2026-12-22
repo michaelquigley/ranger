@@ -93,7 +93,7 @@ func TestTitleEditAndMissingTargets(t *testing.T) {
 		t.Errorf("renamed title flags = %+v", flags)
 	}
 	if len(summary.LinksIn) != 2 || !slices.Equal(laneItems(snapshot.Project.Queue, model.Pending), []string{slug, "mark-unwatched-leaves-a-resume-card"}) {
-		t.Errorf("title edit lost membership or links: %+v, %+v", snapshot.Project.Queue, summary)
+		t.Errorf("title edit lost its place or links: %+v, %+v", snapshot.Project.Queue, summary)
 	}
 
 	if err := os.RemoveAll(filepath.Dir(path)); err != nil {
@@ -104,7 +104,7 @@ func TestTitleEditAndMissingTargets(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []model.Flag{
-		{Kind: model.MissingViewItem, View: model.Queue, Target: slug, Line: 2},
+		{Kind: model.MissingOrderItem, Target: slug, Line: 2},
 		{Kind: model.MissingLink, Item: "look-and-feel-pass", Target: slug, Relation: model.Includes},
 		{Kind: model.MissingLink, Item: "look-and-feel-pass", Target: slug, Relation: model.BodyLink},
 	}
@@ -113,30 +113,35 @@ func TestTitleEditAndMissingTargets(t *testing.T) {
 	}
 }
 
-func TestViewErrorsAreIndependent(t *testing.T) {
-	for _, name := range []model.ViewName{model.Roadmap, model.Queue} {
-		t.Run(string(name), func(t *testing.T) {
-			root := copyFixture(t, "screeningroom")
-			path := filepath.Join(root, FutureRel, rangerRel, string(name)+".yaml")
-			writeFixtureFile(t, path, "malformed: [")
-			snapshot, err := Load(at(t, root))
-			if err != nil {
-				t.Fatal(err)
-			}
-			broken, good := snapshot.Roadmap, snapshot.Queue
-			brokenLanes, goodLanes := snapshot.Project.Roadmap, snapshot.Project.Queue
-			if name == model.Queue {
-				broken, good = good, broken
-				brokenLanes, goodLanes = goodLanes, brokenLanes
-			}
-			if broken.Err == nil || !strings.Contains(broken.Err.Error(), filepath.Base(path)) ||
-				broken.Version != "" || len(brokenLanes) != 0 || good.Err != nil || len(goodLanes) != 5 {
-				t.Fatalf("broken view = %+v, intact view = %+v", broken, good)
-			}
-			if len(snapshot.Items) != 3 || len(snapshot.Project.Flags) != 0 {
-				t.Errorf("items = %v, flags = %+v", len(snapshot.Items), snapshot.Project.Flags)
-			}
-		})
+// an unreadable order is reported with no version, and every lane still
+// shows, by date.
+func TestUnreadableOrderShowsEveryLaneByDate(t *testing.T) {
+	root := copyFixture(t, "screeningroom")
+	path := filepath.Join(root, FutureRel, orderRel)
+	pending := []string{"fullscreen-in-the-client", "mark-unwatched-leaves-a-resume-card"}
+	writeFixtureFile(t, path, "- "+pending[1]+"\n")
+	snapshot, err := Load(at(t, root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := snapshot.Project.Lane(model.Pending); !slices.Equal(got, []string{pending[1], pending[0]}) {
+		t.Fatalf("ranked pending = %v", got)
+	}
+	writeFixtureFile(t, path, "malformed: [")
+	if snapshot, err = Load(at(t, root)); err != nil {
+		t.Fatal(err)
+	}
+	if order := snapshot.Order; order.Err == nil || !strings.Contains(order.Err.Error(), path) || order.Version != "" || len(order.Entries) != 0 {
+		t.Errorf("order = %+v", order)
+	}
+	for _, lanes := range [][]model.Lane{snapshot.Project.Roadmap, snapshot.Project.Queue} {
+		if len(lanes) != 5 || !slices.Equal(laneItems(lanes, model.Pending), pending) ||
+			!slices.Equal(laneItems(lanes, model.Building), []string{"look-and-feel-pass"}) {
+			t.Errorf("lanes = %+v", lanes)
+		}
+	}
+	if len(snapshot.Items) != 3 || len(snapshot.Project.Flags) != 0 {
+		t.Errorf("items = %v, flags = %+v", len(snapshot.Items), snapshot.Project.Flags)
 	}
 }
 
@@ -168,8 +173,7 @@ func TestDetectionAndSparseProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(snapshot.Items) != 1 || snapshot.Roadmap.Version != shared.VersionAbsent ||
-		snapshot.Queue.Version != shared.VersionAbsent {
+	if len(snapshot.Items) != 1 || snapshot.Order.Version != shared.VersionAbsent || snapshot.Order.Err != nil {
 		t.Errorf("sparse snapshot = %+v", snapshot)
 	}
 	for _, lanes := range [][]model.Lane{snapshot.Project.Roadmap, snapshot.Project.Queue} {
@@ -179,15 +183,18 @@ func TestDetectionAndSparseProject(t *testing.T) {
 	}
 	writeFixtureFile(t, filepath.Join(root, FutureRel, "roadmap", "index.md"),
 		"---\ntitle: Roadmap\nstate: pending\ncreated: 2026-11-24\n---\n")
-	writeFixtureFile(t, filepath.Join(root, FutureRel, rangerRel, "roadmap.yaml"), "- roadmap\n")
-	writeFixtureFile(t, filepath.Join(root, FutureRel, rangerRel, "queue.yaml"), "# no queue entries\n")
+	writeFixtureFile(t, filepath.Join(root, FutureRel, orderRel), "# nothing ranked\n")
 	snapshot, err = Load(at(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(snapshot.Project.Roadmap[2].Items, []string{"roadmap"}) || len(snapshot.Project.Queue[2].Items) != 0 ||
-		snapshot.Queue.Version != shared.Hash([]byte("# no queue entries\n")) {
-		t.Errorf("views = %+v, %+v", snapshot.Project.Roadmap, snapshot.Project.Queue)
+	for _, lanes := range [][]model.Lane{snapshot.Project.Roadmap, snapshot.Project.Queue} {
+		if !slices.Equal(laneItems(lanes, model.Pending), []string{"roadmap"}) {
+			t.Errorf("lanes = %+v", lanes)
+		}
+	}
+	if snapshot.Order.Version != shared.Hash([]byte("# nothing ranked\n")) || len(snapshot.Project.Flags) != 0 {
+		t.Errorf("order = %+v, flags = %+v", snapshot.Order, snapshot.Project.Flags)
 	}
 }
 

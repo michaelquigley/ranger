@@ -41,10 +41,6 @@ type PlaceV2ItemRes interface {
 	placeV2ItemRes()
 }
 
-type RemoveV2ItemRes interface {
-	removeV2ItemRes()
-}
-
 type RemoveV2SearchRes interface {
 	removeV2SearchRes()
 }

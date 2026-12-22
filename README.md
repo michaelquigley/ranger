@@ -12,7 +12,7 @@ The roadmap is files in the working tree because that's where both kinds of coll
 
 ## The convention
 
-This section and the next describe v1. v2 is on trial: item directories under `docs/future/` and two flat view files, read and edited in their own UI. Its convention is in [docs/current/v2-convention.md](docs/current/v2-convention.md).
+This section and the next describe v1. v2 is on trial: item directories under `docs/future/` and one optional order file, read and edited in their own UI. Its convention is in [docs/current/v2-convention.md](docs/current/v2-convention.md).
 
 A roadmap is a directory: `docs/future/roadmap/`, one markdown file per item. An item is YAML frontmatter over a free markdown body:
 
@@ -87,7 +87,7 @@ ranger list
 ranger state retry-semantics-v2 horizon
 ```
 
-In a v2 project, capture lands the item as `docs/future/<slug>/index.md`, `ranger state <item> <state>` sets the state and `since` in that file alone, and `ranger list` refuses. `ranger serve` serves the v2 UI at the address it prints, where capture, drag, the view control, raw edit and delete work in the browser, and `ranger roadmap`, `ranger queue`, `ranger needs`, `ranger show <item>` and `ranger flags` print the same surfaces in the terminal.
+In a v2 project, capture lands the item as `docs/future/<slug>/index.md`, `ranger state <item> <state>` sets the state and `since` in that file alone, and `ranger list` refuses. `ranger serve` serves the v2 UI at the address it prints, where capture, drag, raw edit and delete work in the browser, and `ranger roadmap`, `ranger queue`, `ranger needs`, `ranger show <item>` and `ranger flags` print the same surfaces in the terminal.
 
 Root discovery walks upward. At each directory, Ranger checks for a symlink at `docs/future`, then `docs/future/roadmap/` and `docs/future/.ranger/`, before checking for a `.git` entry. The first directory that claims the walk becomes the project root, so a nested repository keeps its own items.
 

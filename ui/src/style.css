@@ -20,6 +20,8 @@ html {
   /* the dirty-git accent: the accent blue's red-600 sibling, a pure red
      rather than the warn amber — dirty is its own signal, not a warning */
   --dirty: #dc2626;
+  /* the drop mark's slate */
+  --drop: #46576b;
   /* the faces, which an embedded view takes from its host */
   --ranger-serif: "Source Serif 4 Variable", serif;
   --ranger-mono: "Source Code Pro Variable", monospace;
@@ -876,13 +878,17 @@ a.v2-card {
   align-self: center;
 }
 
-.view-status {
+.order-status {
   display: flex;
   gap: 0.6rem;
   align-items: baseline;
   margin: 0 1rem 0.5rem;
   font-size: 0.8rem;
   color: var(--dim);
+}
+
+.order-error {
+  color: var(--dirty);
 }
 
 .v2-table {
@@ -1059,38 +1065,38 @@ a.v2-card {
   color: inherit;
 }
 
-/* the view control: a chip per view, solid with × when the view lists
-   the item, dashed with + when it does not */
-.view-toggles {
-  margin-top: 0.45rem;
-  display: flex;
-  gap: 0.3rem;
-  flex-wrap: wrap;
+/* where a drop would land: the dirty mark's 3px inset turned onto the top or
+   bottom edge of the card or row the pointer is against, so it curls at the
+   corners the same way. it's a layer of its own, above the dragged card,
+   which is as large as the card it is over and would hide a mark drawn on
+   it. dnd-kit puts that card at 999. the red mark stays under it on the
+   left. only the marked row is positioned: Firefox paints a positioned
+   row's background over the table's hairlines. */
+:is(.v2-card, .queue-row):is(.drop-before, .drop-after) {
+  position: relative;
 }
 
-.meta-value .view-toggles {
-  margin-top: 0;
+:is(.v2-card, .queue-row):is(.drop-before, .drop-after)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  z-index: 1000;
+  pointer-events: none;
 }
 
-.view-toggle {
-  font-size: 0.65rem;
-  font-weight: 700;
-  padding: 0.05rem 0.45rem;
-  border-radius: 3px;
-  border: 1px dashed var(--card-edge);
-  color: var(--dim);
-  cursor: pointer;
-  line-height: 1.35;
+/* over the card's own border, so both insets start at the same line */
+.v2-card:is(.drop-before, .drop-after)::after {
+  inset: -1px;
+  border: 1px solid transparent;
 }
 
-.view-toggle:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+:is(.v2-card, .queue-row).drop-before::after {
+  box-shadow: inset 0 3px 0 var(--drop);
 }
 
-.view-in {
-  border-style: solid;
-  background: var(--lane);
+:is(.v2-card, .queue-row).drop-after::after {
+  box-shadow: inset 0 -3px 0 var(--drop);
 }
 
 .queue-row {
@@ -1098,56 +1104,12 @@ a.v2-card {
   background: var(--card);
 }
 
-/* the row's tint ties a title to its toggles across the table. it is the
+/* the row's tint follows a title across the table. it is the
    accent's palest, as on the needs-you block: the lane gray would read as
    another lane header */
 .queue-row:hover,
 .queue-row:focus-within {
   background: #eef3fe;
-}
-
-/* the last column is as narrow as its pair of buttons */
-.queue-views {
-  width: 1px;
-}
-
-/* the view control in a queue row: a glyph per view. each button is taller
-   than the row's first line, and the negative margin lets it reach into the
-   cell's padding rather than raise the row or widen the column */
-.queue-toggles {
-  display: flex;
-  margin: -0.2rem -0.3rem;
-}
-
-.queue-toggle-slot {
-  flex: none;
-  width: 1.65rem;
-  height: 1.675rem;
-}
-
-.queue-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--dim);
-  font: inherit;
-  cursor: pointer;
-}
-
-.queue-toggle:hover {
-  background: var(--lane);
-  color: var(--accent);
-}
-
-.queue-toggle:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
 }
 
 .item-title-row {
@@ -1286,6 +1248,9 @@ a.v2-card {
   --dim: var(--muted, #69707d);
   --warn: #b45309;
   --dirty: var(--error, #dc2626);
+  /* follows the host's color-scheme, which inherits into the shadow root.
+     vite.embed.config.ts keeps light-dark() from being compiled away */
+  --drop: light-dark(#46576b, #bed0e1);
   --ranger-serif: var(--serif, "Source Serif 4 Variable", serif);
   --ranger-mono: var(--mono, "Source Code Pro Variable", monospace);
   height: 100%;

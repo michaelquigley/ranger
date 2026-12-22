@@ -917,8 +917,6 @@ func (s *ConflictReason) Decode(d *jx.Decoder) error {
 		*s = ConflictReasonOrderConflict
 	case ConflictReasonFiltersConflict:
 		*s = ConflictReasonFiltersConflict
-	case ConflictReasonViewConflict:
-		*s = ConflictReasonViewConflict
 	case ConflictReasonSearchesConflict:
 		*s = ConflictReasonSearchesConflict
 	case ConflictReasonSlugCollision:
@@ -1431,19 +1429,14 @@ func (s *DeleteV2ItemReq) encodeFields(e *jx.Encoder) {
 		e.Str(s.ExpectedHash)
 	}
 	{
-		e.FieldStart("expectedRoadmapVersion")
-		e.Str(s.ExpectedRoadmapVersion)
-	}
-	{
-		e.FieldStart("expectedQueueVersion")
-		e.Str(s.ExpectedQueueVersion)
+		e.FieldStart("expectedOrderVersion")
+		e.Str(s.ExpectedOrderVersion)
 	}
 }
 
-var jsonFieldsNameOfDeleteV2ItemReq = [3]string{
+var jsonFieldsNameOfDeleteV2ItemReq = [2]string{
 	0: "expectedHash",
-	1: "expectedRoadmapVersion",
-	2: "expectedQueueVersion",
+	1: "expectedOrderVersion",
 }
 
 // Decode decodes DeleteV2ItemReq from json.
@@ -1467,29 +1460,17 @@ func (s *DeleteV2ItemReq) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"expectedHash\"")
 			}
-		case "expectedRoadmapVersion":
+		case "expectedOrderVersion":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
-				s.ExpectedRoadmapVersion = string(v)
+				s.ExpectedOrderVersion = string(v)
 				if err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"expectedRoadmapVersion\"")
-			}
-		case "expectedQueueVersion":
-			requiredBitSet[0] |= 1 << 2
-			if err := func() error {
-				v, err := d.Str()
-				s.ExpectedQueueVersion = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"expectedQueueVersion\"")
+				return errors.Wrap(err, "decode field \"expectedOrderVersion\"")
 			}
 		default:
 			return d.Skip()
@@ -1501,7 +1482,7 @@ func (s *DeleteV2ItemReq) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -2488,39 +2469,6 @@ func (s *OptV2DocumentDiagnostic) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes V2FlagView as json.
-func (o OptV2FlagView) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	e.Str(string(o.Value))
-}
-
-// Decode decodes V2FlagView from json.
-func (o *OptV2FlagView) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptV2FlagView to nil")
-	}
-	o.Set = true
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptV2FlagView) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptV2FlagView) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes V2GitMark as json.
 func (o OptV2GitMark) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -3175,28 +3123,19 @@ func (s *PlaceV2ItemReq) encodeFields(e *jx.Encoder) {
 		e.Str(s.Slug)
 	}
 	{
-		if s.Before.Set {
-			e.FieldStart("before")
-			s.Before.Encode(e)
-		}
+		e.FieldStart("expectedHash")
+		e.Str(s.ExpectedHash)
 	}
 	{
-		if s.After.Set {
-			e.FieldStart("after")
-			s.After.Encode(e)
-		}
-	}
-	{
-		e.FieldStart("expectedVersion")
-		e.Str(s.ExpectedVersion)
+		e.FieldStart("place")
+		s.Place.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfPlaceV2ItemReq = [4]string{
+var jsonFieldsNameOfPlaceV2ItemReq = [3]string{
 	0: "slug",
-	1: "before",
-	2: "after",
-	3: "expectedVersion",
+	1: "expectedHash",
+	2: "place",
 }
 
 // Decode decodes PlaceV2ItemReq from json.
@@ -3220,37 +3159,27 @@ func (s *PlaceV2ItemReq) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"slug\"")
 			}
-		case "before":
-			if err := func() error {
-				s.Before.Reset()
-				if err := s.Before.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"before\"")
-			}
-		case "after":
-			if err := func() error {
-				s.After.Reset()
-				if err := s.After.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"after\"")
-			}
-		case "expectedVersion":
-			requiredBitSet[0] |= 1 << 3
+		case "expectedHash":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
-				s.ExpectedVersion = string(v)
+				s.ExpectedHash = string(v)
 				if err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"expectedVersion\"")
+				return errors.Wrap(err, "decode field \"expectedHash\"")
+			}
+		case "place":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Place.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"place\"")
 			}
 		default:
 			return d.Skip()
@@ -3262,7 +3191,7 @@ func (s *PlaceV2ItemReq) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001001,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -3623,195 +3552,6 @@ func (s ProjectStatusConvention) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ProjectStatusConvention) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes RemoveV2ItemBadRequest as json.
-func (s *RemoveV2ItemBadRequest) Encode(e *jx.Encoder) {
-	unwrapped := (*ErrorResponse)(s)
-
-	unwrapped.Encode(e)
-}
-
-// Decode decodes RemoveV2ItemBadRequest from json.
-func (s *RemoveV2ItemBadRequest) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode RemoveV2ItemBadRequest to nil")
-	}
-	var unwrapped ErrorResponse
-	if err := func() error {
-		if err := unwrapped.Decode(d); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return errors.Wrap(err, "alias")
-	}
-	*s = RemoveV2ItemBadRequest(unwrapped)
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *RemoveV2ItemBadRequest) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *RemoveV2ItemBadRequest) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes RemoveV2ItemNotFound as json.
-func (s *RemoveV2ItemNotFound) Encode(e *jx.Encoder) {
-	unwrapped := (*ErrorResponse)(s)
-
-	unwrapped.Encode(e)
-}
-
-// Decode decodes RemoveV2ItemNotFound from json.
-func (s *RemoveV2ItemNotFound) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode RemoveV2ItemNotFound to nil")
-	}
-	var unwrapped ErrorResponse
-	if err := func() error {
-		if err := unwrapped.Decode(d); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return errors.Wrap(err, "alias")
-	}
-	*s = RemoveV2ItemNotFound(unwrapped)
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *RemoveV2ItemNotFound) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *RemoveV2ItemNotFound) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *RemoveV2ItemReq) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *RemoveV2ItemReq) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("slug")
-		e.Str(s.Slug)
-	}
-	{
-		e.FieldStart("expectedVersion")
-		e.Str(s.ExpectedVersion)
-	}
-}
-
-var jsonFieldsNameOfRemoveV2ItemReq = [2]string{
-	0: "slug",
-	1: "expectedVersion",
-}
-
-// Decode decodes RemoveV2ItemReq from json.
-func (s *RemoveV2ItemReq) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode RemoveV2ItemReq to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "slug":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Slug = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"slug\"")
-			}
-		case "expectedVersion":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.ExpectedVersion = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"expectedVersion\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode RemoveV2ItemReq")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfRemoveV2ItemReq) {
-					name = jsonFieldsNameOfRemoveV2ItemReq[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *RemoveV2ItemReq) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *RemoveV2ItemReq) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -6512,12 +6252,6 @@ func (s *V2Flag) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
-		if s.View.Set {
-			e.FieldStart("view")
-			s.View.Encode(e)
-		}
-	}
-	{
 		if s.Line.Set {
 			e.FieldStart("line")
 			s.Line.Encode(e)
@@ -6543,14 +6277,13 @@ func (s *V2Flag) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfV2Flag = [7]string{
+var jsonFieldsNameOfV2Flag = [6]string{
 	0: "kind",
 	1: "item",
-	2: "view",
-	3: "line",
-	4: "target",
-	5: "relation",
-	6: "diagnostic",
+	2: "line",
+	3: "target",
+	4: "relation",
+	5: "diagnostic",
 }
 
 // Decode decodes V2Flag from json.
@@ -6581,16 +6314,6 @@ func (s *V2Flag) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"item\"")
-			}
-		case "view":
-			if err := func() error {
-				s.View.Reset()
-				if err := s.View.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"view\"")
 			}
 		case "line":
 			if err := func() error {
@@ -6712,10 +6435,8 @@ func (s *V2FlagKind) Decode(d *jx.Decoder) error {
 		*s = V2FlagKindStillBuilding
 	case V2FlagKindMissingLink:
 		*s = V2FlagKindMissingLink
-	case V2FlagKindMissingViewItem:
-		*s = V2FlagKindMissingViewItem
-	case V2FlagKindInNeitherView:
-		*s = V2FlagKindInNeitherView
+	case V2FlagKindMissingOrderItem:
+		*s = V2FlagKindMissingOrderItem
 	case V2FlagKindMissingStage:
 		*s = V2FlagKindMissingStage
 	case V2FlagKindUnlistedStage:
@@ -6740,46 +6461,6 @@ func (s V2FlagKind) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *V2FlagKind) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes V2FlagView as json.
-func (s V2FlagView) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes V2FlagView from json.
-func (s *V2FlagView) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode V2FlagView to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch V2FlagView(v) {
-	case V2FlagViewRoadmap:
-		*s = V2FlagViewRoadmap
-	case V2FlagViewQueue:
-		*s = V2FlagViewQueue
-	default:
-		*s = V2FlagView(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s V2FlagView) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *V2FlagView) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -8368,6 +8049,103 @@ func (s *V2Need) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *V2Order) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *V2Order) encodeFields(e *jx.Encoder) {
+	{
+		if s.Version.Set {
+			e.FieldStart("version")
+			s.Version.Encode(e)
+		}
+	}
+	{
+		if s.Error.Set {
+			e.FieldStart("error")
+			s.Error.Encode(e)
+		}
+	}
+	{
+		if s.Git.Set {
+			e.FieldStart("git")
+			s.Git.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfV2Order = [3]string{
+	0: "version",
+	1: "error",
+	2: "git",
+}
+
+// Decode decodes V2Order from json.
+func (s *V2Order) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode V2Order to nil")
+	}
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "version":
+			if err := func() error {
+				s.Version.Reset()
+				if err := s.Version.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		case "error":
+			if err := func() error {
+				s.Error.Reset()
+				if err := s.Error.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"error\"")
+			}
+		case "git":
+			if err := func() error {
+				s.Git.Reset()
+				if err := s.Git.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"git\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode V2Order")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *V2Order) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *V2Order) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *V2Placement) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -8377,20 +8155,12 @@ func (s *V2Placement) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *V2Placement) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("view")
-		s.View.Encode(e)
+		e.FieldStart("neighbor")
+		e.Str(s.Neighbor)
 	}
 	{
-		if s.Before.Set {
-			e.FieldStart("before")
-			s.Before.Encode(e)
-		}
-	}
-	{
-		if s.After.Set {
-			e.FieldStart("after")
-			s.After.Encode(e)
-		}
+		e.FieldStart("side")
+		s.Side.Encode(e)
 	}
 	{
 		e.FieldStart("expectedVersion")
@@ -8398,11 +8168,10 @@ func (s *V2Placement) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfV2Placement = [4]string{
-	0: "view",
-	1: "before",
-	2: "after",
-	3: "expectedVersion",
+var jsonFieldsNameOfV2Placement = [3]string{
+	0: "neighbor",
+	1: "side",
+	2: "expectedVersion",
 }
 
 // Decode decodes V2Placement from json.
@@ -8414,38 +8183,30 @@ func (s *V2Placement) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "view":
+		case "neighbor":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				if err := s.View.Decode(d); err != nil {
+				v, err := d.Str()
+				s.Neighbor = string(v)
+				if err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"view\"")
+				return errors.Wrap(err, "decode field \"neighbor\"")
 			}
-		case "before":
+		case "side":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				s.Before.Reset()
-				if err := s.Before.Decode(d); err != nil {
+				if err := s.Side.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"before\"")
-			}
-		case "after":
-			if err := func() error {
-				s.After.Reset()
-				if err := s.After.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"after\"")
+				return errors.Wrap(err, "decode field \"side\"")
 			}
 		case "expectedVersion":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.ExpectedVersion = string(v)
@@ -8466,7 +8227,7 @@ func (s *V2Placement) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001001,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -8512,42 +8273,42 @@ func (s *V2Placement) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes V2PlacementView as json.
-func (s V2PlacementView) Encode(e *jx.Encoder) {
+// Encode encodes V2PlacementSide as json.
+func (s V2PlacementSide) Encode(e *jx.Encoder) {
 	e.Str(string(s))
 }
 
-// Decode decodes V2PlacementView from json.
-func (s *V2PlacementView) Decode(d *jx.Decoder) error {
+// Decode decodes V2PlacementSide from json.
+func (s *V2PlacementSide) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode V2PlacementView to nil")
+		return errors.New("invalid: unable to decode V2PlacementSide to nil")
 	}
 	v, err := d.StrBytes()
 	if err != nil {
 		return err
 	}
 	// Try to use constant string.
-	switch V2PlacementView(v) {
-	case V2PlacementViewRoadmap:
-		*s = V2PlacementViewRoadmap
-	case V2PlacementViewQueue:
-		*s = V2PlacementViewQueue
+	switch V2PlacementSide(v) {
+	case V2PlacementSideBefore:
+		*s = V2PlacementSideBefore
+	case V2PlacementSideAfter:
+		*s = V2PlacementSideAfter
 	default:
-		*s = V2PlacementView(v)
+		*s = V2PlacementSide(v)
 	}
 
 	return nil
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s V2PlacementView) MarshalJSON() ([]byte, error) {
+func (s V2PlacementSide) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *V2PlacementView) UnmarshalJSON(data []byte) error {
+func (s *V2PlacementSide) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -8921,11 +8682,23 @@ func (s *V2Project) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("roadmap")
-		s.Roadmap.Encode(e)
+		e.ArrStart()
+		for _, elem := range s.Roadmap {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
 	}
 	{
 		e.FieldStart("queue")
-		s.Queue.Encode(e)
+		e.ArrStart()
+		for _, elem := range s.Queue {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("order")
+		s.Order.Encode(e)
 	}
 	{
 		e.FieldStart("items")
@@ -8957,15 +8730,16 @@ func (s *V2Project) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfV2Project = [8]string{
+var jsonFieldsNameOfV2Project = [9]string{
 	0: "project",
 	1: "roadmap",
 	2: "queue",
-	3: "items",
-	4: "search",
-	5: "savedSearches",
-	6: "needs",
-	7: "flags",
+	3: "order",
+	4: "items",
+	5: "search",
+	6: "savedSearches",
+	7: "needs",
+	8: "flags",
 }
 
 // Decode decodes V2Project from json.
@@ -8973,7 +8747,7 @@ func (s *V2Project) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode V2Project to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -8992,7 +8766,15 @@ func (s *V2Project) Decode(d *jx.Decoder) error {
 		case "roadmap":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				if err := s.Roadmap.Decode(d); err != nil {
+				s.Roadmap = make([]V2Lane, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem V2Lane
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Roadmap = append(s.Roadmap, elem)
+					return nil
+				}); err != nil {
 					return err
 				}
 				return nil
@@ -9002,15 +8784,33 @@ func (s *V2Project) Decode(d *jx.Decoder) error {
 		case "queue":
 			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
-				if err := s.Queue.Decode(d); err != nil {
+				s.Queue = make([]V2Lane, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem V2Lane
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Queue = append(s.Queue, elem)
+					return nil
+				}); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"queue\"")
 			}
-		case "items":
+		case "order":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Order.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"order\"")
+			}
+		case "items":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Items.Decode(d); err != nil {
 					return err
@@ -9020,7 +8820,7 @@ func (s *V2Project) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"items\"")
 			}
 		case "search":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Search.Decode(d); err != nil {
 					return err
@@ -9030,7 +8830,7 @@ func (s *V2Project) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"search\"")
 			}
 		case "savedSearches":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.SavedSearches.Decode(d); err != nil {
 					return err
@@ -9040,7 +8840,7 @@ func (s *V2Project) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"savedSearches\"")
 			}
 		case "needs":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				s.Needs = make([]V2Need, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -9058,7 +8858,7 @@ func (s *V2Project) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"needs\"")
 			}
 		case "flags":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				s.Flags = make([]V2Flag, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -9084,8 +8884,9 @@ func (s *V2Project) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
+	for i, mask := range [2]uint8{
 		0b11111111,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -10419,163 +10220,6 @@ func (s V2VerdictBroker) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *V2VerdictBroker) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *V2View) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *V2View) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("lanes")
-		e.ArrStart()
-		for _, elem := range s.Lanes {
-			elem.Encode(e)
-		}
-		e.ArrEnd()
-	}
-	{
-		if s.Version.Set {
-			e.FieldStart("version")
-			s.Version.Encode(e)
-		}
-	}
-	{
-		if s.Error.Set {
-			e.FieldStart("error")
-			s.Error.Encode(e)
-		}
-	}
-	{
-		if s.Git.Set {
-			e.FieldStart("git")
-			s.Git.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfV2View = [4]string{
-	0: "lanes",
-	1: "version",
-	2: "error",
-	3: "git",
-}
-
-// Decode decodes V2View from json.
-func (s *V2View) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode V2View to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "lanes":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				s.Lanes = make([]V2Lane, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem V2Lane
-					if err := elem.Decode(d); err != nil {
-						return err
-					}
-					s.Lanes = append(s.Lanes, elem)
-					return nil
-				}); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"lanes\"")
-			}
-		case "version":
-			if err := func() error {
-				s.Version.Reset()
-				if err := s.Version.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"version\"")
-			}
-		case "error":
-			if err := func() error {
-				s.Error.Reset()
-				if err := s.Error.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"error\"")
-			}
-		case "git":
-			if err := func() error {
-				s.Git.Reset()
-				if err := s.Git.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"git\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode V2View")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000001,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfV2View) {
-					name = jsonFieldsNameOfV2View[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *V2View) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *V2View) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

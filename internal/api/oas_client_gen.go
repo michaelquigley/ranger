@@ -48,7 +48,7 @@ type Invoker interface {
 	DeleteItem(ctx context.Context, request *DeleteItemReq, params DeleteItemParams) (DeleteItemRes, error)
 	// DeleteV2Item invokes deleteV2Item operation.
 	//
-	// Remove an item's directory and its lines in both view files.
+	// Remove an item's directory and every line the order file holds for it.
 	//
 	// POST /projects/{project}/v2/items/{slug}/delete
 	DeleteV2Item(ctx context.Context, request *DeleteV2ItemReq, params DeleteV2ItemParams) (DeleteV2ItemRes, error)
@@ -79,7 +79,7 @@ type Invoker interface {
 	GetV2Item(ctx context.Context, params GetV2ItemParams) (GetV2ItemRes, error)
 	// GetV2Project invokes getV2Project operation.
 	//
-	// Both v2 views and their shared item summaries from a fresh load.
+	// The v2 collection in both views' lane orders, with item summaries, from a fresh load.
 	//
 	// GET /projects/{project}/v2/project
 	GetV2Project(ctx context.Context, params GetV2ProjectParams) (GetV2ProjectRes, error)
@@ -97,16 +97,10 @@ type Invoker interface {
 	PatchV2Fields(ctx context.Context, request *PatchV2FieldsReq, params PatchV2FieldsParams) (PatchV2FieldsRes, error)
 	// PlaceV2Item invokes placeV2Item operation.
 	//
-	// Put an item's line in a view at an anchor, moving a line the view already holds.
+	// Rank an item beside a neighbor in the lane it is already in.
 	//
-	// POST /projects/{project}/v2/views/{view}/place
+	// POST /projects/{project}/v2/order/place
 	PlaceV2Item(ctx context.Context, request *PlaceV2ItemReq, params PlaceV2ItemParams) (PlaceV2ItemRes, error)
-	// RemoveV2Item invokes removeV2Item operation.
-	//
-	// Take every line that names a slug out of a view.
-	//
-	// POST /projects/{project}/v2/views/{view}/remove
-	RemoveV2Item(ctx context.Context, request *RemoveV2ItemReq, params RemoveV2ItemParams) (RemoveV2ItemRes, error)
 	// RemoveV2Search invokes removeV2Search operation.
 	//
 	// Remove one named search under the searches file version.
@@ -164,7 +158,8 @@ type Invoker interface {
 	SearchItems(ctx context.Context, params SearchItemsParams) (SearchItemsRes, error)
 	// SetV2State invokes setV2State operation.
 	//
-	// Set an item's state and since in index.md, and optionally place it in one view.
+	// Set an item's state and since in index.md, and optionally rank it beside a neighbor in the
+	// destination lane.
 	//
 	// POST /projects/{project}/v2/items/{slug}/state
 	SetV2State(ctx context.Context, request *SetV2StateReq, params SetV2StateParams) (SetV2StateRes, error)
@@ -525,7 +520,7 @@ func (c *Client) sendDeleteItem(ctx context.Context, request *DeleteItemReq, par
 
 // DeleteV2Item invokes deleteV2Item operation.
 //
-// Remove an item's directory and its lines in both view files.
+// Remove an item's directory and every line the order file holds for it.
 //
 // POST /projects/{project}/v2/items/{slug}/delete
 func (c *Client) DeleteV2Item(ctx context.Context, request *DeleteV2ItemReq, params DeleteV2ItemParams) (DeleteV2ItemRes, error) {
@@ -1030,7 +1025,7 @@ func (c *Client) sendGetV2Item(ctx context.Context, params GetV2ItemParams) (res
 
 // GetV2Project invokes getV2Project operation.
 //
-// Both v2 views and their shared item summaries from a fresh load.
+// The v2 collection in both views' lane orders, with item summaries, from a fresh load.
 //
 // GET /projects/{project}/v2/project
 func (c *Client) GetV2Project(ctx context.Context, params GetV2ProjectParams) (GetV2ProjectRes, error) {
@@ -1244,9 +1239,9 @@ func (c *Client) sendPatchV2Fields(ctx context.Context, request *PatchV2FieldsRe
 
 // PlaceV2Item invokes placeV2Item operation.
 //
-// Put an item's line in a view at an anchor, moving a line the view already holds.
+// Rank an item beside a neighbor in the lane it is already in.
 //
-// POST /projects/{project}/v2/views/{view}/place
+// POST /projects/{project}/v2/order/place
 func (c *Client) PlaceV2Item(ctx context.Context, request *PlaceV2ItemReq, params PlaceV2ItemParams) (PlaceV2ItemRes, error) {
 	res, err := c.sendPlaceV2Item(ctx, request, params)
 	return res, err
@@ -1256,7 +1251,7 @@ func (c *Client) sendPlaceV2Item(ctx context.Context, request *PlaceV2ItemReq, p
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("placeV2Item"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/projects/{project}/v2/views/{view}/place"),
+		semconv.URLTemplateKey.String("/projects/{project}/v2/order/place"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -1289,7 +1284,7 @@ func (c *Client) sendPlaceV2Item(ctx context.Context, request *PlaceV2ItemReq, p
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [5]string
+	var pathParts [3]string
 	pathParts[0] = "/projects/"
 	{
 		// Encode "project" parameter.
@@ -1309,26 +1304,7 @@ func (c *Client) sendPlaceV2Item(ctx context.Context, request *PlaceV2ItemReq, p
 		}
 		pathParts[1] = encoded
 	}
-	pathParts[2] = "/v2/views/"
-	{
-		// Encode "view" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "view",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			return e.EncodeValue(conv.StringToString(string(params.View)))
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[3] = encoded
-	}
-	pathParts[4] = "/place"
+	pathParts[2] = "/v2/order/place"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -1350,121 +1326,6 @@ func (c *Client) sendPlaceV2Item(ctx context.Context, request *PlaceV2ItemReq, p
 
 	stage = "DecodeResponse"
 	result, err := decodePlaceV2ItemResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// RemoveV2Item invokes removeV2Item operation.
-//
-// Take every line that names a slug out of a view.
-//
-// POST /projects/{project}/v2/views/{view}/remove
-func (c *Client) RemoveV2Item(ctx context.Context, request *RemoveV2ItemReq, params RemoveV2ItemParams) (RemoveV2ItemRes, error) {
-	res, err := c.sendRemoveV2Item(ctx, request, params)
-	return res, err
-}
-
-func (c *Client) sendRemoveV2Item(ctx context.Context, request *RemoveV2ItemReq, params RemoveV2ItemParams) (res RemoveV2ItemRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("removeV2Item"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/projects/{project}/v2/views/{view}/remove"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, RemoveV2ItemOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [5]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.Project))
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/v2/views/"
-	{
-		// Encode "view" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "view",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			return e.EncodeValue(conv.StringToString(string(params.View)))
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[3] = encoded
-	}
-	pathParts[4] = "/remove"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeRemoveV2ItemRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer body.Close()
-
-	stage = "DecodeResponse"
-	result, err := decodeRemoveV2ItemResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -2448,7 +2309,8 @@ func (c *Client) sendSearchItems(ctx context.Context, params SearchItemsParams) 
 
 // SetV2State invokes setV2State operation.
 //
-// Set an item's state and since in index.md, and optionally place it in one view.
+// Set an item's state and since in index.md, and optionally rank it beside a neighbor in the
+// destination lane.
 //
 // POST /projects/{project}/v2/items/{slug}/state
 func (c *Client) SetV2State(ctx context.Context, request *SetV2StateReq, params SetV2StateParams) (SetV2StateRes, error) {

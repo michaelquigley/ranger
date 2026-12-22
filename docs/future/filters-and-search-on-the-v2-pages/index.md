@@ -1,8 +1,8 @@
 ---
 title: filters and search on the v2 pages
 kind: story
-state: building
-since: 2026-12-10
+state: evaluating
+since: 2026-12-21
 created: 2026-11-30
 ---
 

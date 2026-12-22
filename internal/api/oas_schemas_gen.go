@@ -339,7 +339,6 @@ func (*Conflict) deleteItemRes()     {}
 func (*Conflict) deleteV2ItemRes()   {}
 func (*Conflict) patchV2FieldsRes()  {}
 func (*Conflict) placeV2ItemRes()    {}
-func (*Conflict) removeV2ItemRes()   {}
 func (*Conflict) removeV2SearchRes() {}
 func (*Conflict) renameToSlugRes()   {}
 func (*Conflict) reorderLaneRes()    {}
@@ -357,7 +356,6 @@ const (
 	ConflictReasonItemConflict     ConflictReason = "item_conflict"
 	ConflictReasonOrderConflict    ConflictReason = "order_conflict"
 	ConflictReasonFiltersConflict  ConflictReason = "filters_conflict"
-	ConflictReasonViewConflict     ConflictReason = "view_conflict"
 	ConflictReasonSearchesConflict ConflictReason = "searches_conflict"
 	ConflictReasonSlugCollision    ConflictReason = "slug_collision"
 )
@@ -368,7 +366,6 @@ func (ConflictReason) AllValues() []ConflictReason {
 		ConflictReasonItemConflict,
 		ConflictReasonOrderConflict,
 		ConflictReasonFiltersConflict,
-		ConflictReasonViewConflict,
 		ConflictReasonSearchesConflict,
 		ConflictReasonSlugCollision,
 	}
@@ -382,8 +379,6 @@ func (s ConflictReason) MarshalText() ([]byte, error) {
 	case ConflictReasonOrderConflict:
 		return []byte(s), nil
 	case ConflictReasonFiltersConflict:
-		return []byte(s), nil
-	case ConflictReasonViewConflict:
 		return []byte(s), nil
 	case ConflictReasonSearchesConflict:
 		return []byte(s), nil
@@ -405,9 +400,6 @@ func (s *ConflictReason) UnmarshalText(data []byte) error {
 		return nil
 	case ConflictReasonFiltersConflict:
 		*s = ConflictReasonFiltersConflict
-		return nil
-	case ConflictReasonViewConflict:
-		*s = ConflictReasonViewConflict
 		return nil
 	case ConflictReasonSearchesConflict:
 		*s = ConflictReasonSearchesConflict
@@ -513,9 +505,8 @@ type DeleteV2ItemNotFound ErrorResponse
 func (*DeleteV2ItemNotFound) deleteV2ItemRes() {}
 
 type DeleteV2ItemReq struct {
-	ExpectedHash           string `json:"expectedHash"`
-	ExpectedRoadmapVersion string `json:"expectedRoadmapVersion"`
-	ExpectedQueueVersion   string `json:"expectedQueueVersion"`
+	ExpectedHash         string `json:"expectedHash"`
+	ExpectedOrderVersion string `json:"expectedOrderVersion"`
 }
 
 // GetExpectedHash returns the value of ExpectedHash.
@@ -523,14 +514,9 @@ func (s *DeleteV2ItemReq) GetExpectedHash() string {
 	return s.ExpectedHash
 }
 
-// GetExpectedRoadmapVersion returns the value of ExpectedRoadmapVersion.
-func (s *DeleteV2ItemReq) GetExpectedRoadmapVersion() string {
-	return s.ExpectedRoadmapVersion
-}
-
-// GetExpectedQueueVersion returns the value of ExpectedQueueVersion.
-func (s *DeleteV2ItemReq) GetExpectedQueueVersion() string {
-	return s.ExpectedQueueVersion
+// GetExpectedOrderVersion returns the value of ExpectedOrderVersion.
+func (s *DeleteV2ItemReq) GetExpectedOrderVersion() string {
+	return s.ExpectedOrderVersion
 }
 
 // SetExpectedHash sets the value of ExpectedHash.
@@ -538,14 +524,9 @@ func (s *DeleteV2ItemReq) SetExpectedHash(val string) {
 	s.ExpectedHash = val
 }
 
-// SetExpectedRoadmapVersion sets the value of ExpectedRoadmapVersion.
-func (s *DeleteV2ItemReq) SetExpectedRoadmapVersion(val string) {
-	s.ExpectedRoadmapVersion = val
-}
-
-// SetExpectedQueueVersion sets the value of ExpectedQueueVersion.
-func (s *DeleteV2ItemReq) SetExpectedQueueVersion(val string) {
-	s.ExpectedQueueVersion = val
+// SetExpectedOrderVersion sets the value of ExpectedOrderVersion.
+func (s *DeleteV2ItemReq) SetExpectedOrderVersion(val string) {
+	s.ExpectedOrderVersion = val
 }
 
 // Ref: #/components/schemas/errorResponse
@@ -1048,52 +1029,6 @@ func (o OptV2DocumentDiagnostic) Or(d V2DocumentDiagnostic) V2DocumentDiagnostic
 	return d
 }
 
-// NewOptV2FlagView returns new OptV2FlagView with value set to v.
-func NewOptV2FlagView(v V2FlagView) OptV2FlagView {
-	return OptV2FlagView{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptV2FlagView is optional V2FlagView.
-type OptV2FlagView struct {
-	Value V2FlagView
-	Set   bool
-}
-
-// IsSet returns true if OptV2FlagView was set.
-func (o OptV2FlagView) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptV2FlagView) Reset() {
-	var v V2FlagView
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptV2FlagView) SetTo(v V2FlagView) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptV2FlagView) Get() (v V2FlagView, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptV2FlagView) Or(d V2FlagView) V2FlagView {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptV2GitMark returns new OptV2GitMark with value set to v.
 func NewOptV2GitMark(v V2GitMark) OptV2GitMark {
 	return OptV2GitMark{
@@ -1561,10 +1496,10 @@ type PlaceV2ItemNotFound ErrorResponse
 func (*PlaceV2ItemNotFound) placeV2ItemRes() {}
 
 type PlaceV2ItemReq struct {
-	Slug            string    `json:"slug"`
-	Before          OptString `json:"before"`
-	After           OptString `json:"after"`
-	ExpectedVersion string    `json:"expectedVersion"`
+	Slug string `json:"slug"`
+	// The moved item's index.md hash. index.md is not written.
+	ExpectedHash string      `json:"expectedHash"`
+	Place        V2Placement `json:"place"`
 }
 
 // GetSlug returns the value of Slug.
@@ -1572,19 +1507,14 @@ func (s *PlaceV2ItemReq) GetSlug() string {
 	return s.Slug
 }
 
-// GetBefore returns the value of Before.
-func (s *PlaceV2ItemReq) GetBefore() OptString {
-	return s.Before
+// GetExpectedHash returns the value of ExpectedHash.
+func (s *PlaceV2ItemReq) GetExpectedHash() string {
+	return s.ExpectedHash
 }
 
-// GetAfter returns the value of After.
-func (s *PlaceV2ItemReq) GetAfter() OptString {
-	return s.After
-}
-
-// GetExpectedVersion returns the value of ExpectedVersion.
-func (s *PlaceV2ItemReq) GetExpectedVersion() string {
-	return s.ExpectedVersion
+// GetPlace returns the value of Place.
+func (s *PlaceV2ItemReq) GetPlace() V2Placement {
+	return s.Place
 }
 
 // SetSlug sets the value of Slug.
@@ -1592,19 +1522,14 @@ func (s *PlaceV2ItemReq) SetSlug(val string) {
 	s.Slug = val
 }
 
-// SetBefore sets the value of Before.
-func (s *PlaceV2ItemReq) SetBefore(val OptString) {
-	s.Before = val
+// SetExpectedHash sets the value of ExpectedHash.
+func (s *PlaceV2ItemReq) SetExpectedHash(val string) {
+	s.ExpectedHash = val
 }
 
-// SetAfter sets the value of After.
-func (s *PlaceV2ItemReq) SetAfter(val OptString) {
-	s.After = val
-}
-
-// SetExpectedVersion sets the value of ExpectedVersion.
-func (s *PlaceV2ItemReq) SetExpectedVersion(val string) {
-	s.ExpectedVersion = val
+// SetPlace sets the value of Place.
+func (s *PlaceV2ItemReq) SetPlace(val V2Placement) {
+	s.Place = val
 }
 
 // Ref: #/components/schemas/projectIndex
@@ -1710,39 +1635,6 @@ func (ProjectStatusConvention) AllValues() []ProjectStatusConvention {
 		ProjectStatusConvention1,
 		ProjectStatusConvention2,
 	}
-}
-
-type RemoveV2ItemBadRequest ErrorResponse
-
-func (*RemoveV2ItemBadRequest) removeV2ItemRes() {}
-
-type RemoveV2ItemNotFound ErrorResponse
-
-func (*RemoveV2ItemNotFound) removeV2ItemRes() {}
-
-type RemoveV2ItemReq struct {
-	Slug            string `json:"slug"`
-	ExpectedVersion string `json:"expectedVersion"`
-}
-
-// GetSlug returns the value of Slug.
-func (s *RemoveV2ItemReq) GetSlug() string {
-	return s.Slug
-}
-
-// GetExpectedVersion returns the value of ExpectedVersion.
-func (s *RemoveV2ItemReq) GetExpectedVersion() string {
-	return s.ExpectedVersion
-}
-
-// SetSlug sets the value of Slug.
-func (s *RemoveV2ItemReq) SetSlug(val string) {
-	s.Slug = val
-}
-
-// SetExpectedVersion sets the value of ExpectedVersion.
-func (s *RemoveV2ItemReq) SetExpectedVersion(val string) {
-	s.ExpectedVersion = val
 }
 
 type RemoveV2SearchBadRequest ErrorResponse
@@ -2552,9 +2444,9 @@ func (s *V2FieldDiagnosticField) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/v2Flag
 type V2Flag struct {
-	Kind       V2FlagKind    `json:"kind"`
-	Item       OptString     `json:"item"`
-	View       OptV2FlagView `json:"view"`
+	Kind V2FlagKind `json:"kind"`
+	Item OptString  `json:"item"`
+	// The order file's line, on a flag that belongs to no item.
 	Line       OptInt        `json:"line"`
 	Target     OptString     `json:"target"`
 	Relation   OptV2Relation `json:"relation"`
@@ -2569,11 +2461,6 @@ func (s *V2Flag) GetKind() V2FlagKind {
 // GetItem returns the value of Item.
 func (s *V2Flag) GetItem() OptString {
 	return s.Item
-}
-
-// GetView returns the value of View.
-func (s *V2Flag) GetView() OptV2FlagView {
-	return s.View
 }
 
 // GetLine returns the value of Line.
@@ -2606,11 +2493,6 @@ func (s *V2Flag) SetItem(val OptString) {
 	s.Item = val
 }
 
-// SetView sets the value of View.
-func (s *V2Flag) SetView(val OptV2FlagView) {
-	s.View = val
-}
-
 // SetLine sets the value of Line.
 func (s *V2Flag) SetLine(val OptInt) {
 	s.Line = val
@@ -2634,16 +2516,15 @@ func (s *V2Flag) SetDiagnostic(val OptString) {
 type V2FlagKind string
 
 const (
-	V2FlagKindMalformed       V2FlagKind = "malformed"
-	V2FlagKindSlugMismatch    V2FlagKind = "slug-mismatch"
-	V2FlagKindStillBuilding   V2FlagKind = "still-building"
-	V2FlagKindMissingLink     V2FlagKind = "missing-link"
-	V2FlagKindMissingViewItem V2FlagKind = "missing-view-item"
-	V2FlagKindInNeitherView   V2FlagKind = "in-neither-view"
-	V2FlagKindMissingStage    V2FlagKind = "missing-stage"
-	V2FlagKindUnlistedStage   V2FlagKind = "unlisted-stage"
-	V2FlagKindUnreadablePlan  V2FlagKind = "unreadable-plan"
-	V2FlagKindUnreadableStage V2FlagKind = "unreadable-stage"
+	V2FlagKindMalformed        V2FlagKind = "malformed"
+	V2FlagKindSlugMismatch     V2FlagKind = "slug-mismatch"
+	V2FlagKindStillBuilding    V2FlagKind = "still-building"
+	V2FlagKindMissingLink      V2FlagKind = "missing-link"
+	V2FlagKindMissingOrderItem V2FlagKind = "missing-order-item"
+	V2FlagKindMissingStage     V2FlagKind = "missing-stage"
+	V2FlagKindUnlistedStage    V2FlagKind = "unlisted-stage"
+	V2FlagKindUnreadablePlan   V2FlagKind = "unreadable-plan"
+	V2FlagKindUnreadableStage  V2FlagKind = "unreadable-stage"
 )
 
 // AllValues returns all V2FlagKind values.
@@ -2653,8 +2534,7 @@ func (V2FlagKind) AllValues() []V2FlagKind {
 		V2FlagKindSlugMismatch,
 		V2FlagKindStillBuilding,
 		V2FlagKindMissingLink,
-		V2FlagKindMissingViewItem,
-		V2FlagKindInNeitherView,
+		V2FlagKindMissingOrderItem,
 		V2FlagKindMissingStage,
 		V2FlagKindUnlistedStage,
 		V2FlagKindUnreadablePlan,
@@ -2673,9 +2553,7 @@ func (s V2FlagKind) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case V2FlagKindMissingLink:
 		return []byte(s), nil
-	case V2FlagKindMissingViewItem:
-		return []byte(s), nil
-	case V2FlagKindInNeitherView:
+	case V2FlagKindMissingOrderItem:
 		return []byte(s), nil
 	case V2FlagKindMissingStage:
 		return []byte(s), nil
@@ -2705,11 +2583,8 @@ func (s *V2FlagKind) UnmarshalText(data []byte) error {
 	case V2FlagKindMissingLink:
 		*s = V2FlagKindMissingLink
 		return nil
-	case V2FlagKindMissingViewItem:
-		*s = V2FlagKindMissingViewItem
-		return nil
-	case V2FlagKindInNeitherView:
-		*s = V2FlagKindInNeitherView
+	case V2FlagKindMissingOrderItem:
+		*s = V2FlagKindMissingOrderItem
 		return nil
 	case V2FlagKindMissingStage:
 		*s = V2FlagKindMissingStage
@@ -2722,47 +2597,6 @@ func (s *V2FlagKind) UnmarshalText(data []byte) error {
 		return nil
 	case V2FlagKindUnreadableStage:
 		*s = V2FlagKindUnreadableStage
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type V2FlagView string
-
-const (
-	V2FlagViewRoadmap V2FlagView = "roadmap"
-	V2FlagViewQueue   V2FlagView = "queue"
-)
-
-// AllValues returns all V2FlagView values.
-func (V2FlagView) AllValues() []V2FlagView {
-	return []V2FlagView{
-		V2FlagViewRoadmap,
-		V2FlagViewQueue,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s V2FlagView) MarshalText() ([]byte, error) {
-	switch s {
-	case V2FlagViewRoadmap:
-		return []byte(s), nil
-	case V2FlagViewQueue:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *V2FlagView) UnmarshalText(data []byte) error {
-	switch V2FlagView(data) {
-	case V2FlagViewRoadmap:
-		*s = V2FlagViewRoadmap
-		return nil
-	case V2FlagViewQueue:
-		*s = V2FlagViewQueue
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -3395,30 +3229,66 @@ func (s *V2Need) SetAcceptance(val bool) {
 	s.Acceptance = val
 }
 
-// Puts the item's line in one view: directly before one slug's line, directly after one, or at the
-// end with neither. Building and Evaluating take no position, and a move into the Inbox never places.
+// The optional shared order file, .ranger/order.yaml.
+// Ref: #/components/schemas/v2Order
+type V2Order struct {
+	// The order file's hash, or "absent" if it does not exist.
+	Version OptString `json:"version"`
+	// When set, there is no version and every lane runs by date.
+	Error OptString    `json:"error"`
+	Git   OptV2GitMark `json:"git"`
+}
+
+// GetVersion returns the value of Version.
+func (s *V2Order) GetVersion() OptString {
+	return s.Version
+}
+
+// GetError returns the value of Error.
+func (s *V2Order) GetError() OptString {
+	return s.Error
+}
+
+// GetGit returns the value of Git.
+func (s *V2Order) GetGit() OptV2GitMark {
+	return s.Git
+}
+
+// SetVersion sets the value of Version.
+func (s *V2Order) SetVersion(val OptString) {
+	s.Version = val
+}
+
+// SetError sets the value of Error.
+func (s *V2Order) SetError(val OptString) {
+	s.Error = val
+}
+
+// SetGit sets the value of Git.
+func (s *V2Order) SetGit(val OptV2GitMark) {
+	s.Git = val
+}
+
+// Ranks the item on one side of a neighbor in its lane. a drop that leaves the lane as it reads
+// writes nothing to the order file.
 // Ref: #/components/schemas/v2Placement
 type V2Placement struct {
-	View   V2PlacementView `json:"view"`
-	Before OptString       `json:"before"`
-	After  OptString       `json:"after"`
-	// The view file's hash, or "absent" to create it.
+	// The slug dropped against. it must be in the item's lane, or in the destination lane of a state
+	// change.
+	Neighbor string          `json:"neighbor"`
+	Side     V2PlacementSide `json:"side"`
+	// The order file's hash, or "absent" to create it.
 	ExpectedVersion string `json:"expectedVersion"`
 }
 
-// GetView returns the value of View.
-func (s *V2Placement) GetView() V2PlacementView {
-	return s.View
+// GetNeighbor returns the value of Neighbor.
+func (s *V2Placement) GetNeighbor() string {
+	return s.Neighbor
 }
 
-// GetBefore returns the value of Before.
-func (s *V2Placement) GetBefore() OptString {
-	return s.Before
-}
-
-// GetAfter returns the value of After.
-func (s *V2Placement) GetAfter() OptString {
-	return s.After
+// GetSide returns the value of Side.
+func (s *V2Placement) GetSide() V2PlacementSide {
+	return s.Side
 }
 
 // GetExpectedVersion returns the value of ExpectedVersion.
@@ -3426,19 +3296,14 @@ func (s *V2Placement) GetExpectedVersion() string {
 	return s.ExpectedVersion
 }
 
-// SetView sets the value of View.
-func (s *V2Placement) SetView(val V2PlacementView) {
-	s.View = val
+// SetNeighbor sets the value of Neighbor.
+func (s *V2Placement) SetNeighbor(val string) {
+	s.Neighbor = val
 }
 
-// SetBefore sets the value of Before.
-func (s *V2Placement) SetBefore(val OptString) {
-	s.Before = val
-}
-
-// SetAfter sets the value of After.
-func (s *V2Placement) SetAfter(val OptString) {
-	s.After = val
+// SetSide sets the value of Side.
+func (s *V2Placement) SetSide(val V2PlacementSide) {
+	s.Side = val
 }
 
 // SetExpectedVersion sets the value of ExpectedVersion.
@@ -3446,27 +3311,27 @@ func (s *V2Placement) SetExpectedVersion(val string) {
 	s.ExpectedVersion = val
 }
 
-type V2PlacementView string
+type V2PlacementSide string
 
 const (
-	V2PlacementViewRoadmap V2PlacementView = "roadmap"
-	V2PlacementViewQueue   V2PlacementView = "queue"
+	V2PlacementSideBefore V2PlacementSide = "before"
+	V2PlacementSideAfter  V2PlacementSide = "after"
 )
 
-// AllValues returns all V2PlacementView values.
-func (V2PlacementView) AllValues() []V2PlacementView {
-	return []V2PlacementView{
-		V2PlacementViewRoadmap,
-		V2PlacementViewQueue,
+// AllValues returns all V2PlacementSide values.
+func (V2PlacementSide) AllValues() []V2PlacementSide {
+	return []V2PlacementSide{
+		V2PlacementSideBefore,
+		V2PlacementSideAfter,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s V2PlacementView) MarshalText() ([]byte, error) {
+func (s V2PlacementSide) MarshalText() ([]byte, error) {
 	switch s {
-	case V2PlacementViewRoadmap:
+	case V2PlacementSideBefore:
 		return []byte(s), nil
-	case V2PlacementViewQueue:
+	case V2PlacementSideAfter:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -3474,13 +3339,13 @@ func (s V2PlacementView) MarshalText() ([]byte, error) {
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *V2PlacementView) UnmarshalText(data []byte) error {
-	switch V2PlacementView(data) {
-	case V2PlacementViewRoadmap:
-		*s = V2PlacementViewRoadmap
+func (s *V2PlacementSide) UnmarshalText(data []byte) error {
+	switch V2PlacementSide(data) {
+	case V2PlacementSideBefore:
+		*s = V2PlacementSideBefore
 		return nil
-	case V2PlacementViewQueue:
-		*s = V2PlacementViewQueue
+	case V2PlacementSideAfter:
+		*s = V2PlacementSideAfter
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -3663,9 +3528,12 @@ func (s *V2ProgressPosition) UnmarshalText(data []byte) error {
 // Ref: #/components/schemas/v2Project
 type V2Project struct {
 	Project string `json:"project"`
-	Roadmap V2View `json:"roadmap"`
-	Queue   V2View `json:"queue"`
-	// All current items keyed by directory slug, including items in neither view.
+	// Every item, in the roadmap's lane order.
+	Roadmap []V2Lane `json:"roadmap"`
+	// Every item, in the queue's lane order. each lane reads as it does in roadmap.
+	Queue []V2Lane `json:"queue"`
+	Order V2Order  `json:"order"`
+	// All current items keyed by directory slug.
 	Items V2ProjectItems `json:"items"`
 	// Additional search fields keyed by the same item slugs as items.
 	Search        V2ProjectSearch `json:"search"`
@@ -3680,13 +3548,18 @@ func (s *V2Project) GetProject() string {
 }
 
 // GetRoadmap returns the value of Roadmap.
-func (s *V2Project) GetRoadmap() V2View {
+func (s *V2Project) GetRoadmap() []V2Lane {
 	return s.Roadmap
 }
 
 // GetQueue returns the value of Queue.
-func (s *V2Project) GetQueue() V2View {
+func (s *V2Project) GetQueue() []V2Lane {
 	return s.Queue
+}
+
+// GetOrder returns the value of Order.
+func (s *V2Project) GetOrder() V2Order {
+	return s.Order
 }
 
 // GetItems returns the value of Items.
@@ -3720,13 +3593,18 @@ func (s *V2Project) SetProject(val string) {
 }
 
 // SetRoadmap sets the value of Roadmap.
-func (s *V2Project) SetRoadmap(val V2View) {
+func (s *V2Project) SetRoadmap(val []V2Lane) {
 	s.Roadmap = val
 }
 
 // SetQueue sets the value of Queue.
-func (s *V2Project) SetQueue(val V2View) {
+func (s *V2Project) SetQueue(val []V2Lane) {
 	s.Queue = val
+}
+
+// SetOrder sets the value of Order.
+func (s *V2Project) SetOrder(val V2Order) {
+	s.Order = val
 }
 
 // SetItems sets the value of Items.
@@ -3758,13 +3636,12 @@ func (*V2Project) deleteV2ItemRes()   {}
 func (*V2Project) getV2ProjectRes()   {}
 func (*V2Project) patchV2FieldsRes()  {}
 func (*V2Project) placeV2ItemRes()    {}
-func (*V2Project) removeV2ItemRes()   {}
 func (*V2Project) removeV2SearchRes() {}
 func (*V2Project) saveV2ContentRes()  {}
 func (*V2Project) saveV2SearchRes()   {}
 func (*V2Project) setV2StateRes()     {}
 
-// All current items keyed by directory slug, including items in neither view.
+// All current items keyed by directory slug.
 type V2ProjectItems map[string]V2ItemSummary
 
 func (s *V2ProjectItems) init() V2ProjectItems {
@@ -4294,97 +4171,6 @@ func (s *V2VerdictBroker) UnmarshalText(data []byte) error {
 		return nil
 	case V2VerdictBrokerTerminus:
 		*s = V2VerdictBrokerTerminus
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Ref: #/components/schemas/v2View
-type V2View struct {
-	Lanes []V2Lane `json:"lanes"`
-	// The view file's hash, or "absent" if it does not exist.
-	Version OptString `json:"version"`
-	// When set, this view has no lanes or version.
-	Error OptString    `json:"error"`
-	Git   OptV2GitMark `json:"git"`
-}
-
-// GetLanes returns the value of Lanes.
-func (s *V2View) GetLanes() []V2Lane {
-	return s.Lanes
-}
-
-// GetVersion returns the value of Version.
-func (s *V2View) GetVersion() OptString {
-	return s.Version
-}
-
-// GetError returns the value of Error.
-func (s *V2View) GetError() OptString {
-	return s.Error
-}
-
-// GetGit returns the value of Git.
-func (s *V2View) GetGit() OptV2GitMark {
-	return s.Git
-}
-
-// SetLanes sets the value of Lanes.
-func (s *V2View) SetLanes(val []V2Lane) {
-	s.Lanes = val
-}
-
-// SetVersion sets the value of Version.
-func (s *V2View) SetVersion(val OptString) {
-	s.Version = val
-}
-
-// SetError sets the value of Error.
-func (s *V2View) SetError(val OptString) {
-	s.Error = val
-}
-
-// SetGit sets the value of Git.
-func (s *V2View) SetGit(val OptV2GitMark) {
-	s.Git = val
-}
-
-type View string
-
-const (
-	ViewRoadmap View = "roadmap"
-	ViewQueue   View = "queue"
-)
-
-// AllValues returns all View values.
-func (View) AllValues() []View {
-	return []View{
-		ViewRoadmap,
-		ViewQueue,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s View) MarshalText() ([]byte, error) {
-	switch s {
-	case ViewRoadmap:
-		return []byte(s), nil
-	case ViewQueue:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *View) UnmarshalText(data []byte) error {
-	switch View(data) {
-	case ViewRoadmap:
-		*s = ViewRoadmap
-		return nil
-	case ViewQueue:
-		*s = ViewQueue
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

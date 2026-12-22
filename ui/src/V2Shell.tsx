@@ -14,8 +14,8 @@ import { SearchPage } from "./V2Search";
 import { addressOf, embedded } from "./where";
 
 // V2Actions is what a surface needs to write: the project-bound API and
-// the shell's outcome path. drag, the view control, delete and saved
-// searches resolve every outcome through apply. capture keeps a validation
+// the shell's outcome path. drag, delete and saved searches
+// resolve every outcome through apply. capture keeps a validation
 // refusal or collision in its modal and passes the rest. the item page's two editors
 // pass it only a successful save; on a conflict or refusal the editor shows
 // the message inline and keeps the draft open. holdDraft is the item page
@@ -199,7 +199,7 @@ export function V2Shell({ project }: { project: string }) {
 }
 
 function conflictNotice(conflict: Conflict): string {
-  if (conflict.reason === "item_conflict" || conflict.reason === "view_conflict" || conflict.reason === "searches_conflict") {
+  if (conflict.reason === "item_conflict" || conflict.reason === "order_conflict" || conflict.reason === "searches_conflict") {
     return `changed on disk — reloaded (${conflict.message})`;
   }
   return conflict.message;
