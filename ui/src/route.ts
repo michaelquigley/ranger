@@ -1,10 +1,10 @@
 // a v2 project's surface lives in the URL beside its name, with no router
 // library: /p/{name} is the roadmap, then /p/{name}/queue,
-// /p/{name}/needs, /p/{name}/flags, /p/{name}/search and /p/{name}/i/{slug}. the project
+// /p/{name}/needs, /p/{name}/flags and /p/{name}/i/{slug}. the project
 // segment is taken verbatim, as v1 takes it; the item segment is the
 // item's directory name, encoded because a hand-made directory need not
-// be slug-shaped.
-export type Surface = "roadmap" | "queue" | "needs" | "flags" | "search" | "item";
+// be slug-shaped. the roadmap and the queue take a filter in the query.
+export type Surface = "roadmap" | "queue" | "needs" | "flags" | "item";
 
 export type Route = {
   project: string;
@@ -17,7 +17,7 @@ export function routeFromPath(pathname: string): Route | null {
   if (!m) return null;
   const project = m[1];
   const rest = m[2].replace(/\/$/, "");
-  if (rest === "queue" || rest === "needs" || rest === "flags" || rest === "search") {
+  if (rest === "queue" || rest === "needs" || rest === "flags") {
     return { project, surface: rest };
   }
   const item = rest.match(/^i\/([^/]+)$/);
@@ -41,6 +41,18 @@ export function routePath(route: Route): string {
     default:
       return `${base}/${route.surface}`;
   }
+}
+
+// viewPath is a view with its filter. an empty filter is written out, as
+// everything asked for by name. leaving it undefined asks for nothing.
+export function viewPath(project: string, surface: "roadmap" | "queue", filter: string | undefined): string {
+  const path = routePath({ project, surface });
+  return filter === undefined ? path : `${path}?${new URLSearchParams({ filter })}`;
+}
+
+// filterIn is viewPath's dual: the filter in a route's query.
+export function filterIn(query: string): string | undefined {
+  return new URLSearchParams(query).get("filter") ?? undefined;
 }
 
 export function itemPath(project: string, slug: string): string {

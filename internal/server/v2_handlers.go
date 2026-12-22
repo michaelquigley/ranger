@@ -20,16 +20,29 @@ func (s *Server) GetV2Project(_ context.Context, params api.GetV2ProjectParams) 
 	if wrong != nil {
 		return wrong, nil
 	}
-	return freshV2Project(project.Location(), params.Project)
-}
-
-// freshV2Project reads the project from disk and translates it to the
-// wire, one status call included. mutations answer with it too, so the
-// response is the disk's truth after the write.
-func freshV2Project(root future.Location, name string) (*api.V2Project, error) {
-	snap, err := v2.Load(root)
+	snap, out, err := loadV2Project(project.Location(), params.Project)
 	if err != nil {
 		return nil, err
+	}
+	if params.Filter.Set {
+		out.Filter = api.NewOptV2Filter(wireV2Filter(snap, params.Filter.Value))
+	}
+	return out, nil
+}
+
+// freshV2Project is what mutations answer with, so the response is the
+// disk's truth after the write. it carries no filter's answer.
+func freshV2Project(root future.Location, name string) (*api.V2Project, error) {
+	_, out, err := loadV2Project(root, name)
+	return out, err
+}
+
+// loadV2Project reads the project from disk and translates it to the wire,
+// one status call included.
+func loadV2Project(root future.Location, name string) (*v2.Snapshot, *api.V2Project, error) {
+	snap, err := v2.Load(root)
+	if err != nil {
+		return nil, nil, err
 	}
 	git := v2.GitStatus(root)
 	out := &api.V2Project{
@@ -38,18 +51,14 @@ func freshV2Project(root future.Location, name string) (*api.V2Project, error) {
 		Queue:   wireV2Lanes(snap.Project.Queue),
 		Order:   wireV2Order(snap.Order, git),
 		Items:   make(api.V2ProjectItems, len(snap.Items)),
-		Search:  make(api.V2ProjectSearch, len(snap.Items)),
+		Terms:   snap.FilterTerms(),
 		Needs:   wireV2Needs(snap.Project.Needs),
 		Flags:   wireV2Flags(snap.Project.Flags),
 	}
 	for slug, item := range snap.Items {
 		out.Items[slug] = wireV2Summary(item, snap.Project.Items[slug], wireV2Git(git.Known, git.Items[slug]))
-		out.Search[slug] = api.V2SearchFields{
-			Body: item.Body, Subsystems: append([]string{}, item.Subsystems...), Milestone: optText(item.Milestone),
-		}
 	}
-	out.SavedSearches = wireV2SavedSearches(v2.LoadSavedSearches(root))
-	return out, nil
+	return snap, out, nil
 }
 
 func (s *Server) GetV2Item(_ context.Context, params api.GetV2ItemParams) (api.GetV2ItemRes, error) {

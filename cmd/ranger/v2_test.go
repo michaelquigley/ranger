@@ -62,6 +62,46 @@ func TestV2CLIReadsLeaveRehearsalsUnchanged(t *testing.T) {
 	}
 }
 
+// a filter narrows either view and changes nothing it keeps: lane order,
+// links, progress and needs come from the whole project.
+func TestV2CLIFiltersBothViews(t *testing.T) {
+	root := t.TempDir()
+	fixture := filepath.Join("..", "..", "internal", "v2", "workspace", "testdata", "baab")
+	if err := os.CopyFS(root, os.DirFS(fixture)); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(root)
+	before := cliTreeHash(t, root)
+	const score = "agent-mcp-score-creation-from-a-local-file"
+	for _, view := range []string{"roadmap", "queue"} {
+		whole, err := runCLI(view)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out, err := runCLI(view, "--filter", " "); err != nil || out != whole {
+			t.Errorf("%s with an empty filter = %q, %v, want %q", view, out, err, whole)
+		}
+		out, err := runCLI(view, "--filter", "is:awaiting-acceptance")
+		if err != nil || !strings.HasPrefix(out, "building:\n") || strings.Count(out, "  - ") != 1 || !strings.Contains(out, score) {
+			t.Errorf("%s narrowed = %q, %v", view, out, err)
+		}
+		for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+			if !strings.Contains(whole, line+"\n") {
+				t.Errorf("%s narrowed says %q, which the whole view does not: %q", view, line, whole)
+			}
+		}
+		if out, err := runCLI(view, "--filter", "kind:nonsense"); err != nil || !strings.HasSuffix(out, "no matching items\n") {
+			t.Errorf("%s with no match = %q, %v", view, out, err)
+		}
+		if out, err := runCLI(view, "--filter", "state:building kin:epic"); err == nil || !strings.Contains(err.Error(), "--filter column 16: kin is not a field") || strings.Contains(out, score) {
+			t.Errorf("%s with a bad filter = %q, %v", view, out, err)
+		}
+	}
+	if after := cliTreeHash(t, root); after != before {
+		t.Error("filtering modified the project tree")
+	}
+}
+
 func TestV1CaptureStillWorksWithQuotedCommandWord(t *testing.T) {
 	root := t.TempDir()
 	roadmap := filepath.Join(root, "docs", "future", "roadmap")

@@ -1,5 +1,7 @@
 ---
 title: Filter both views
+status: built
+terminus: clean a657c900dcb7
 ---
 
 ## Stage 2

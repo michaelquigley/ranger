@@ -2,6 +2,7 @@
 title: Order the collection
 status: built
 terminus: not_clean 2309cf630fe6
+accepted: 2026-12-22
 needs:
   - Decide by the switch whether design agents may rank items in the shared order. The trial paragraph doesn't say.
 ---

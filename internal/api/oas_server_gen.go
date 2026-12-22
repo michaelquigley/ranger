@@ -82,12 +82,6 @@ type Handler interface {
 	//
 	// POST /projects/{project}/v2/order/place
 	PlaceV2Item(ctx context.Context, req *PlaceV2ItemReq, params PlaceV2ItemParams) (PlaceV2ItemRes, error)
-	// RemoveV2Search implements removeV2Search operation.
-	//
-	// Remove one named search under the searches file version.
-	//
-	// POST /projects/{project}/v2/searches/remove
-	RemoveV2Search(ctx context.Context, req *RemoveV2SearchReq, params RemoveV2SearchParams) (RemoveV2SearchRes, error)
 	// RenameToSlug implements renameToSlug operation.
 	//
 	// Repair the filename-mismatch flag with one rename.
@@ -125,12 +119,6 @@ type Handler interface {
 	//
 	// PUT /projects/{project}/v2/items/{slug}/content
 	SaveV2Content(ctx context.Context, req *SaveV2ContentReq, params SaveV2ContentParams) (SaveV2ContentRes, error)
-	// SaveV2Search implements saveV2Search operation.
-	//
-	// Append a named search or replace its criteria in place.
-	//
-	// POST /projects/{project}/v2/searches
-	SaveV2Search(ctx context.Context, req *SaveV2SearchReq, params SaveV2SearchParams) (SaveV2SearchRes, error)
 	// SearchItems implements searchItems operation.
 	//
 	// Case-insensitive substring search over item titles and bodies, against a fresh read of the disk.

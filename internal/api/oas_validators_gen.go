@@ -138,8 +138,6 @@ func (s ConflictReason) Validate() error {
 		return nil
 	case "filters_conflict":
 		return nil
-	case "searches_conflict":
-		return nil
 	case "slug_collision":
 		return nil
 	default:
@@ -1337,24 +1335,13 @@ func (s *V2Project) Validate() error {
 		})
 	}
 	if err := func() error {
-		if err := s.Search.Validate(); err != nil {
-			return err
+		if s.Terms == nil {
+			return errors.New("nil is invalid value")
 		}
 		return nil
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
-			Name:  "search",
-			Error: err,
-		})
-	}
-	if err := func() error {
-		if err := s.SavedSearches.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "savedSearches",
+			Name:  "terms",
 			Error: err,
 		})
 	}
@@ -1425,28 +1412,6 @@ func (s V2ProjectItems) Validate() error {
 	return nil
 }
 
-func (s V2ProjectSearch) Validate() error {
-	var failures []validate.FieldError
-	for key, elem := range s {
-		if err := func() error {
-			if err := elem.Validate(); err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			failures = append(failures, validate.FieldError{
-				Name:  key,
-				Error: err,
-			})
-		}
-	}
-
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-	return nil
-}
-
 func (s V2Relation) Validate() error {
 	switch s {
 	case "includes":
@@ -1460,52 +1425,6 @@ func (s V2Relation) Validate() error {
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
-}
-
-func (s *V2SavedSearches) Validate() error {
-	if s == nil {
-		return validate.ErrNilPointer
-	}
-
-	var failures []validate.FieldError
-	if err := func() error {
-		if s.Entries == nil {
-			return errors.New("nil is invalid value")
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "entries",
-			Error: err,
-		})
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-	return nil
-}
-
-func (s *V2SearchFields) Validate() error {
-	if s == nil {
-		return validate.ErrNilPointer
-	}
-
-	var failures []validate.FieldError
-	if err := func() error {
-		if s.Subsystems == nil {
-			return errors.New("nil is invalid value")
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "subsystems",
-			Error: err,
-		})
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-	return nil
 }
 
 func (s *V2Stage) Validate() error {

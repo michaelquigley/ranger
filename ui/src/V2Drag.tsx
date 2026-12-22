@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   PointerSensor,
   getScrollableAncestors,
@@ -12,7 +12,8 @@ import {
   type DragStartEvent,
   type DroppableContainer,
 } from "@dnd-kit/core";
-import type { V2Lane, V2Outcome, V2Project, V2State } from "./api";
+import type { V2Lane, V2Outcome, V2State } from "./api";
+import type { Shown } from "./expression";
 import { itemOf } from "./v2";
 import { afterDrop, contains, gestureFor, laneOf, sameTarget, sideAt, type DropTarget, type Neighbor, type Side, type ViewName } from "./v2drag";
 import type { V2Actions } from "./V2Shell";
@@ -64,15 +65,17 @@ function targetOf(lanes: V2Lane[], e: DragMoveEvent): DropTarget | null {
 // useViewDrag is a view's drag. from the press until the gesture's answer
 // the view shows held, the project as it stood when the drag began, so a
 // poll moves nothing under the pointer. the gesture computes against that
-// same project. one target drives both the line that marks the drop and
-// the write that makes it. a drop shows where it landed until the answer's
-// fresh payload replaces it. a failed one lets the payload show through
-// again, and the outcome path reloads it.
-export function useViewDrag(name: ViewName, data: V2Project, actions: V2Actions) {
-  const [held, setHeld] = useState<V2Project | null>(null);
+// same project, whose lanes are whole whatever the filter leaves out. one
+// target drives both the line that marks the drop and the write that makes
+// it. a drop shows where it landed until the answer's fresh payload replaces
+// it, and under a filter until that payload's own matches are in. a failed
+// one lets the payload show through again, and the outcome path reloads it.
+export function useViewDrag(name: ViewName, live: Shown, actions: V2Actions) {
+  const [held, setHeld] = useState<Shown | null>(null);
+  const [settling, setSettling] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   const [target, setTarget] = useState<DropTarget | null>(null);
-  const snapshot = useRef<V2Project | null>(null);
+  const snapshot = useRef<Shown | null>(null);
   const latest = useRef<DropTarget | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
@@ -82,16 +85,24 @@ export function useViewDrag(name: ViewName, data: V2Project, actions: V2Actions)
     setTarget(next);
   };
 
+  useEffect(() => {
+    if (!settling || active || !live.answered) return;
+    setHeld(null);
+    setSettling(false);
+  }, [settling, active, live.answered]);
+
   const onDragStart = (e: DragStartEvent) => {
-    snapshot.current = data;
-    setHeld(data);
+    // a drag begun before the last one settled still shows what it showed.
+    const from = live.answered ? live : { ...live, selected: live.selected ?? held?.selected };
+    snapshot.current = from;
+    setHeld(from);
     setActive(String(e.active.id));
   };
 
   // a move is reported for every step of the pointer and of a scroll under
   // it, so the side follows it across the middle of one item.
   const onDragMove = (e: DragMoveEvent) => {
-    if (snapshot.current) aim(targetOf(snapshot.current[name], e));
+    if (snapshot.current) aim(targetOf(snapshot.current.project[name], e));
   };
 
   const finish = () => {
@@ -104,16 +115,18 @@ export function useViewDrag(name: ViewName, data: V2Project, actions: V2Actions)
 
   const onDragEnd = async (e: DragEndEvent) => {
     const { snap, drop } = finish();
+    setSettling(false);
     const slug = String(e.active.id);
-    const origin = snap && laneOf(snap[name], slug);
+    const origin = snap && laneOf(snap.project[name], slug);
     const gesture = origin && drop ? gestureFor(origin, drop) : undefined;
     if (!snap || !drop || !gesture || gesture.kind === "none") {
       setHeld(null);
       return;
     }
-    setHeld({ ...snap, [name]: afterDrop(snap[name], slug, drop) });
-    const hash = itemOf(snap.items, slug)?.hash ?? "";
-    const guarded = (at: Neighbor) => ({ ...at, expectedVersion: snap.order.version ?? "" });
+    const project = snap.project;
+    setHeld({ ...snap, project: { ...project, [name]: afterDrop(project[name], slug, drop) } });
+    const hash = itemOf(project.items, slug)?.hash ?? "";
+    const guarded = (at: Neighbor) => ({ ...at, expectedVersion: project.order.version ?? "" });
     let outcome: V2Outcome;
     try {
       outcome =
@@ -127,7 +140,7 @@ export function useViewDrag(name: ViewName, data: V2Project, actions: V2Actions)
       outcome = { kind: "fault", message: `no answer to the move (${why}), so whether it was made is not known; check before moving it again` };
     }
     actions.apply(outcome);
-    setHeld(null);
+    setSettling(true);
   };
 
   const onDragCancel = () => {
@@ -136,7 +149,7 @@ export function useViewDrag(name: ViewName, data: V2Project, actions: V2Actions)
   };
 
   return {
-    project: held ?? data,
+    shown: held ?? live,
     active,
     at: target?.at,
     dndProps: { sensors, collisionDetection: underPointer, onDragStart, onDragMove, onDragEnd, onDragCancel },

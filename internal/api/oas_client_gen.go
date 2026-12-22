@@ -101,12 +101,6 @@ type Invoker interface {
 	//
 	// POST /projects/{project}/v2/order/place
 	PlaceV2Item(ctx context.Context, request *PlaceV2ItemReq, params PlaceV2ItemParams) (PlaceV2ItemRes, error)
-	// RemoveV2Search invokes removeV2Search operation.
-	//
-	// Remove one named search under the searches file version.
-	//
-	// POST /projects/{project}/v2/searches/remove
-	RemoveV2Search(ctx context.Context, request *RemoveV2SearchReq, params RemoveV2SearchParams) (RemoveV2SearchRes, error)
 	// RenameToSlug invokes renameToSlug operation.
 	//
 	// Repair the filename-mismatch flag with one rename.
@@ -144,12 +138,6 @@ type Invoker interface {
 	//
 	// PUT /projects/{project}/v2/items/{slug}/content
 	SaveV2Content(ctx context.Context, request *SaveV2ContentReq, params SaveV2ContentParams) (SaveV2ContentRes, error)
-	// SaveV2Search invokes saveV2Search operation.
-	//
-	// Append a named search or replace its criteria in place.
-	//
-	// POST /projects/{project}/v2/searches
-	SaveV2Search(ctx context.Context, request *SaveV2SearchReq, params SaveV2SearchParams) (SaveV2SearchRes, error)
 	// SearchItems invokes searchItems operation.
 	//
 	// Case-insensitive substring search over item titles and bodies, against a fresh read of the disk.
@@ -1093,6 +1081,27 @@ func (c *Client) sendGetV2Project(ctx context.Context, params GetV2ProjectParams
 	pathParts[2] = "/v2/project"
 	uri.AddPathParts(u, pathParts[:]...)
 
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "filter" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "filter",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Filter.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
 	if err != nil {
@@ -1326,102 +1335,6 @@ func (c *Client) sendPlaceV2Item(ctx context.Context, request *PlaceV2ItemReq, p
 
 	stage = "DecodeResponse"
 	result, err := decodePlaceV2ItemResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// RemoveV2Search invokes removeV2Search operation.
-//
-// Remove one named search under the searches file version.
-//
-// POST /projects/{project}/v2/searches/remove
-func (c *Client) RemoveV2Search(ctx context.Context, request *RemoveV2SearchReq, params RemoveV2SearchParams) (RemoveV2SearchRes, error) {
-	res, err := c.sendRemoveV2Search(ctx, request, params)
-	return res, err
-}
-
-func (c *Client) sendRemoveV2Search(ctx context.Context, request *RemoveV2SearchReq, params RemoveV2SearchParams) (res RemoveV2SearchRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("removeV2Search"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/projects/{project}/v2/searches/remove"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, RemoveV2SearchOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.Project))
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/v2/searches/remove"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeRemoveV2SearchRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer body.Close()
-
-	stage = "DecodeResponse"
-	result, err := decodeRemoveV2SearchResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -2093,102 +2006,6 @@ func (c *Client) sendSaveV2Content(ctx context.Context, request *SaveV2ContentRe
 
 	stage = "DecodeResponse"
 	result, err := decodeSaveV2ContentResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// SaveV2Search invokes saveV2Search operation.
-//
-// Append a named search or replace its criteria in place.
-//
-// POST /projects/{project}/v2/searches
-func (c *Client) SaveV2Search(ctx context.Context, request *SaveV2SearchReq, params SaveV2SearchParams) (SaveV2SearchRes, error) {
-	res, err := c.sendSaveV2Search(ctx, request, params)
-	return res, err
-}
-
-func (c *Client) sendSaveV2Search(ctx context.Context, request *SaveV2SearchReq, params SaveV2SearchParams) (res SaveV2SearchRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("saveV2Search"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/projects/{project}/v2/searches"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, SaveV2SearchOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.Project))
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/v2/searches"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeSaveV2SearchRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer body.Close()
-
-	stage = "DecodeResponse"
-	result, err := decodeSaveV2SearchResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

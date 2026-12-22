@@ -94,20 +94,6 @@ func encodePlaceV2ItemRequest(
 	return nil
 }
 
-func encodeRemoveV2SearchRequest(
-	req *RemoveV2SearchReq,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
 func encodeRenameToSlugRequest(
 	req *RenameToSlugReq,
 	r *http.Request,
@@ -180,20 +166,6 @@ func encodeSaveFiltersRequest(
 
 func encodeSaveV2ContentRequest(
 	req *SaveV2ContentReq,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeSaveV2SearchRequest(
-	req *SaveV2SearchReq,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"

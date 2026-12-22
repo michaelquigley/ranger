@@ -11,7 +11,6 @@ import {
   itemTextPaths,
   needLines,
   needText,
-  occupiedLanes,
   progressText,
   stageRows,
   verdictText,
@@ -195,19 +194,6 @@ describe("itemOf", () => {
     expect(itemOf(items, "real")).toBe(1);
     expect(itemOf(items, "constructor")).toBeUndefined();
     expect(itemOf(items, "toString")).toBeUndefined();
-  });
-});
-
-describe("occupiedLanes", () => {
-  it("keeps the lanes' order and leaves out empty ones", () => {
-    const lanes = occupiedLanes([
-      { state: "inbox", items: [] },
-      { state: "building", items: ["b"] },
-      { state: "pending", items: [] },
-      { state: "evaluating", items: ["e"] },
-      { state: "horizon", items: ["h"] },
-    ]);
-    expect(lanes.map((l) => l.state)).toEqual(["building", "evaluating", "horizon"]);
   });
 });
 

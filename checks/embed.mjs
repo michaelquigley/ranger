@@ -4,8 +4,8 @@
 //   node checks/embed.mjs       with ui/dist already built
 //
 // it builds a scratch binary from this tree (go build, never go install),
-// makes four disposable git checkouts, alpha (v1, the server's default),
-// bravo (v2), charlie (v1) and echo (v2), and runs `ranger serve --config` over them
+// makes five disposable git checkouts, alpha (v1, the server's default),
+// bravo (v2), charlie (v1), echo (v2) and foxtrot (v2), and runs `ranger serve --config` over them
 // with the config in scratch. a small Node server plays mega: it serves
 // checks/host.html and maps /ranger/{id}/ onto Ranger, giving each project
 // its own module URL. it passes only the embedded build, that project's
@@ -15,12 +15,11 @@
 // the steps: serve from the command line first (flag exclusivity,
 // discovery from --project, port precedence and config reload), then
 // standalone, then bravo's v2 shell and charlie's v1 board mounted in the
-// host (search, filters, Back, a link in a new tab, a named search, saves,
-// conflicts, an unfinished edit hidden and shown again, polling while
+// host (filters, Back, a link in a new tab, saves, conflicts, an unfinished edit hidden and shown again, polling while
 // hidden, palette and isolation, unmount and remount), then bravo's
 // drags with their answers lost, then charlie's failed convention read,
-// then echo's shared order dragged in standalone Ranger, then standalone
-// again. lines marked OBSERVED are measurements, not pass/fail steps, and
+// then echo's shared order dragged in standalone Ranger, whole and filtered,
+// then foxtrot's filters against the command line's, then standalone again. lines marked OBSERVED are measurements, not pass/fail steps, and
 // shots/ in the scratch directory holds screenshots of the embedded views
 // for a look by eye.
 //
@@ -104,6 +103,7 @@ const bravo = project("bravo", {
   "docs/future/lantern-beacon-two/index.md": v2("Lantern beacon two", "pending", "story", ["beacon"], "A second lantern, also a beacon."),
   "docs/future/lantern-without-beacon/index.md": v2("Lantern without beacon", "pending", "story", ["other"], "A lantern that is no beacon."),
   "docs/future/compass-rose/index.md": v2("Compass rose", "horizon", "story", ["needle"], "No light here."),
+  "docs/future/signal-review/index.md": v2("Signal review", "evaluating", "defect", ["'C++ & #review'"], "A review of the signals."),
   "docs/future/staged-work/index.md": v2("Staged work", "building", "epic", [], "Work with a plan."),
   "docs/future/staged-work/plan.md": "---\nstages:\n  - one\n---\n\nThe plan's own words.\n",
   "docs/future/staged-work/stages/one.md": "---\nstatus: built\n---\n\nStage one text from the stage file.\n",
@@ -123,8 +123,29 @@ const echo = project("echo", {
   "docs/future/.ranger/version.yaml": "version: 2\n",
   ...Object.fromEntries(names4.map((slug) => [itemRel(slug), ordered(slug, slug === "delta" ? "inbox" : "pending")])),
 });
-const roots = [alpha, bravo, charlie, echo];
-const served = "alpha:true bravo:true charlie:true echo:true";
+// foxtrot has something for every field and condition a filter knows, and
+// five captures waiting in Inbox.
+const filterItem = (title, fields, body) => `---\ntitle: ${title}\ncreated: ${created}\n${fields}\n---\n\n${body}\n`;
+const captures = [1, 2, 3, 4, 5].map((n) => `capture-${n}`);
+const searchesRel = "docs/future/.ranger/searches.yaml";
+const oldSearches = '"beacons": {q: "lantern", tag: "beacon"}\n';
+const foxtrot = project("foxtrot", {
+  "docs/future/.ranger/version.yaml": "version: 2\n",
+  "docs/future/.ranger/order.yaml": "- playback\n- capture-3\n- device-audio\n",
+  [searchesRel]: oldSearches,
+  ...Object.fromEntries(captures.map((slug, i) => [itemRel(slug), filterItem(`Capture ${i + 1}`, "state: inbox", i ? "Later." : "The device goes\n  quiet. alpha")])),
+  [itemRel("playback")]: filterItem("Playback", "state: horizon\nkind: epic\ntags: [strategic, spike]\nmilestone: beta", "Either this OR that, in beta. See [the cursor](../cursor-drift/index.md)."),
+  [itemRel("cursor-drift")]: filterItem("Cursor drift", "state: pending\nkind: defect\ntags: ['C++ & #review']\nsubsystems: [ui, viewer]\nsource: journal (May)\nrequires: [gone-missing]", 'Say "hi" to C:\\audio.'),
+  [itemRel("device-audio")]: filterItem("Device audio", "state: building\nkind: story", "A tale of lanterns."),
+  "docs/future/device-audio/design.md": "The design.\n",
+  "docs/future/device-audio/plan.md": "---\nmercurius: ready_to_build\nstages: [one]\n---\n\nThe plan.\n",
+  "docs/future/device-audio/stages/one.md": "---\ntitle: One\n---\n\nStage one.\n",
+  [itemRel("beacon")]: filterItem("Beacon", "state: building\nkind: story\ntags: [spike]", "The second lantern tale."),
+  "docs/future/beacon/plan.md": "---\nstages: [one]\n---\n\nThe plan.\n",
+  "docs/future/beacon/stages/one.md": "---\nstatus: built\n---\n\nStage one.\n",
+});
+const roots = [alpha, bravo, charlie, echo, foxtrot];
+const served = "alpha:true bravo:true charlie:true echo:true foxtrot:true";
 // status is git's porcelain lines, sorted.
 const status = (root) => git(root, "status", "--porcelain").split("\n").filter(Boolean).sort().join("\n");
 const read = (root, rel) => fs.readFileSync(path.join(root, rel), "utf8");
@@ -221,6 +242,7 @@ async function main() {
   await lostAnswers(page);
   await detection(page);
   await ordering(page);
+  await filtering(page);
   await standalone(page, "after");
 
   check("the host refused no request", violations.length === 0, violations);
@@ -321,14 +343,15 @@ async function standalone(page, when) {
       return getComputedStyle(document.body).fontFamily.includes("Source Serif 4 Variable") && faces.length > 0;
     }),
   );
-  await page.goto(`${ranger}/p/bravo/search?q=lantern`);
-  await page.locator(".search-count", { hasText: "3 items" }).waitFor();
-  await page.locator(".search-results").getByRole("link", { name: "Lantern beacon one" }).click();
+  await page.goto(`${ranger}/p/bravo?filter=lantern`);
+  await filteredTo(page, ["lantern-beacon-one", "lantern-beacon-two", "lantern-without-beacon"]);
+  await page.locator("a.v2-card", { hasText: "Lantern beacon one" }).click();
   await page.waitForURL(`${ranger}/p/bravo/i/lantern-beacon-one`);
   await page.locator(".item-title-row h2", { hasText: "Lantern beacon one" }).waitFor();
   await page.goBack();
-  await page.waitForURL(`${ranger}/p/bravo/search?q=lantern`);
-  check(`standalone ${when}: search, an item and Back`, (await page.getByLabel("Words in title or body").inputValue()) === "lantern");
+  await page.waitForURL(`${ranger}/p/bravo?filter=lantern`);
+  await filteredTo(page, ["lantern-beacon-one", "lantern-beacon-two", "lantern-without-beacon"]);
+  check(`standalone ${when}: a filter, an item and Back`, (await filterBox(page).inputValue()) === "lantern" && (await listed(page)).length === 3, await listed(page));
   check(`standalone ${when}: the tab title is Ranger's`, (await page.title()) === "bravo — ranger");
 }
 
@@ -384,7 +407,8 @@ const header = (pane, state) => lane(pane, state).locator("h2");
 // drag moves a card with the pointer, as dnd-kit needs: press, a small
 // move past its activation distance, then on to the target and release.
 // dnd-kit swallows every click on the document for 50 ms after a drag
-// ends, the host's included, so it waits that out as a hand would.
+// ends, the host's included, and the dragged copy flies home over 250 ms
+// and takes any press on it, so it waits both out as a hand would.
 async function drag(page, source, target, down) {
   await pick(page, source);
   await over(page, target, down);
@@ -409,7 +433,7 @@ async function over(page, target, down) {
 
 async function release(page) {
   await page.mouse.up();
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(320);
 }
 
 async function until(test, ms = 5000) {
@@ -418,6 +442,69 @@ async function until(test, ms = 5000) {
   }
   return test();
 }
+
+// a view's filter: its input, the slugs it leaves in view in order, and a
+// wait for them. a pane is an embedded view, or the page standalone.
+const filterBox = (pane) => pane.getByRole("combobox", { name: /^filter the/ });
+const listed = (pane) =>
+  pane.locator("a.v2-card, tr.queue-row td:first-child > a.item-link").evaluateAll((els) => els.map((el) => decodeURIComponent(el.href.split("/i/")[1])));
+async function filteredTo(pane, want) {
+  let seen;
+  const ok = await until(async () => same((seen = (await listed(pane)).sort()), [...want].sort()));
+  if (!ok) throw new Error(`the view shows ${JSON.stringify(seen)}, not ${JSON.stringify(want)}`);
+}
+// asked runs the same filter in the CLI and returns the slugs, in its order.
+function asked(root, view, expression) {
+  const run = spawnSync(bin, [view, "--filter", expression], { cwd: root, env: serveEnv, encoding: "utf8" });
+  const slugs = run.stdout.split("\n").filter((l) => l.startsWith("  - ")).map((l) => l.match(/^  - (?:.*\(([^()]+)\)|(\S+))/).slice(1).find(Boolean));
+  return { ok: run.status === 0, slugs, error: run.stderr };
+}
+// midTerm types kind: in a view that shows the items in before, and checks where
+// the diagnostic is while the completion menu is open and after it closes.
+async function midTerm(page, pane, name, before) {
+  const box = filterBox(pane);
+  const said = pane.locator(".view-filter-error");
+  const top = async () => (await pane.locator(".board, .v2-table").boundingBox()).y;
+  // what a pointer on the message's middle would touch, and where it sits.
+  const place = () =>
+    said.evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      const seen = [0.1, 0.9].every((at) => el.contains(el.getRootNode().elementFromPoint(b.x + 8, b.y + b.height * at)));
+      return { seen, menu: Boolean(el.closest(".view-filter-menu")), option: Boolean(el.closest("[role=listbox], [role=option]")) };
+    });
+  await box.fill("");
+  await filteredTo(pane, before);
+  const still = await top();
+  const tops = [];
+  for (const key of "kind:") {
+    await box.press(key);
+    await page.waitForTimeout(120);
+    tops.push(await top());
+  }
+  await said.waitFor();
+  const open = await place();
+  check(`menu, ${name}: the diagnostic shows whole in the open menu, apart from its terms`, (await said.count()) === 1 && open.seen && open.menu && !open.option, open);
+  await shot(page, `menu-${name}`);
+  await said.click();
+  check(`menu, ${name}: a click on it picks nothing and closes nothing`, (await box.inputValue()) === "kind:" && (await place()).menu);
+  await box.press("Escape");
+  const closed = await place();
+  check(`menu, ${name}: closed, the diagnostic is under the line`, (await said.count()) === 1 && closed.seen && !closed.menu && (await pane.locator(".view-filter [role=option]").count()) === 0, closed);
+  await shot(page, `menu-${name}-closed`);
+  await box.press("ArrowDown");
+  await pane.locator(".view-filter [role=option]").first().waitFor();
+  tops.push(await top());
+  for (let i = 0; i < 8; i++) await box.press("ArrowDown");
+  check(`menu, ${name}: the arrows stop at the last term`, (await pane.locator("[role=option][aria-selected=true]").textContent()) === "kind:story" && (await place()).menu);
+  await box.press("Enter");
+  tops.push(await top());
+  await page.waitForTimeout(200);
+  tops.push(await top());
+  check(`menu, ${name}: a term is finished without moving the view`, (await box.inputValue()) === "kind:story " && (await said.count()) === 0 && tops.every((y) => y === still), { still, tops });
+  await box.fill("");
+  await filteredTo(pane, before);
+}
+const lanterns = ["lantern-beacon-one", "lantern-beacon-two"];
 
 async function embeddedV2(context, page) {
   await page.goto(`${hostOrigin}/#/c/1`);
@@ -436,27 +523,46 @@ async function embeddedV2(context, page) {
   check("bravo: no mark, selector or index in the embedded header", (await pane.locator(".mark, .project-selector").count()) === 0);
   check("bravo: the host keeps its tab title", (await page.title()) === "embed host");
 
-  // search, filter, an item and Back, all inside the prefix
-  await pane.getByRole("link", { name: "search", exact: true }).click();
-  await hashIs(page, "#/r/7/search");
-  await pane.getByLabel("Words in title or body").fill("lantern");
-  await hashIs(page, "#/r/7/search?q=lantern");
-  await pane.locator(".search-count", { hasText: "3 items" }).waitFor();
-  await pane.getByLabel("Tag", { exact: true }).selectOption("beacon");
-  await hashIs(page, "#/r/7/search?q=lantern&tag=beacon");
-  await pane.locator(".search-count", { hasText: "2 items" }).waitFor();
-  const resultHref = await pane.locator(".search-results").getByRole("link", { name: "Lantern beacon one" }).getAttribute("href");
-  check("bravo: a result's href is a host address", resultHref === "/#/r/7/i/lantern-beacon-one", resultHref);
-  await pane.locator(".search-results").getByRole("link", { name: "Lantern beacon two" }).click();
-  await hashIs(page, "#/r/7/i/lantern-beacon-two");
-  await pane.locator(".item-title-row h2", { hasText: "Lantern beacon two" }).waitFor();
+  // a filter with every character an address could trip on, in the queue
+  const odd = 'tag:"C++ & #review"';
+  const inHash = () => page.evaluate(() => new URLSearchParams(location.hash.split("?")[1]).get("filter"));
+  await pane.getByRole("link", { name: "queue", exact: true }).click();
+  await hashIs(page, "#/r/7/queue");
+  const oddFrom = await logLength(page);
+  await filterBox(pane).fill(odd);
+  await filteredTo(pane, ["signal-review"]);
+  const oddCli = () => asked(bravo, "queue", odd).slugs;
+  const oddReads = (await logSince(page, oddFrom)).filter((e) => e.path.includes("/v2/project?"));
+  check("bravo: the host's fragment decodes to the filter", (await inHash()) === odd, await page.evaluate(() => location.hash));
+  check("bravo: and so does the project read", oddReads.length > 0 && oddReads.every((e) => new URL(e.path, hostOrigin).searchParams.get("filter") === odd), oddReads);
+  check("bravo: the queue shows what the CLI selects", same(await listed(pane), oddCli()), [await listed(pane), oddCli()]);
+  await shot(page, "bravo-queue-filtered");
+  await pane.getByRole("link", { name: "Signal review" }).click();
+  await hashIs(page, "#/r/7/i/signal-review");
+  await pane.locator(".item-title-row h2", { hasText: "Signal review" }).waitFor();
   await page.goBack();
-  await hashIs(page, "#/r/7/search?q=lantern&tag=beacon");
-  await pane.locator(".search-count", { hasText: "2 items" }).waitFor();
-  check(
-    "bravo: Back restores the query and the filter",
-    (await pane.getByLabel("Words in title or body").inputValue()) === "lantern" && (await pane.getByLabel("Tag", { exact: true }).inputValue()) === "beacon",
-  );
+  await filteredTo(pane, ["signal-review"]);
+  check("bravo: Back from the match restores the filter whole", (await inHash()) === odd && (await filterBox(pane).inputValue()) === odd && same(await listed(pane), oddCli()));
+
+  // the roadmap keeps a filter of its own, and both survive the host
+  // showing something else
+  await pane.getByRole("link", { name: "roadmap", exact: true }).click();
+  await hashIs(page, "#/r/7");
+  await filterBox(pane).fill("lantern tag:beacon");
+  await hashIs(page, "#/r/7?filter=lantern+tag%3Abeacon");
+  await filteredTo(pane, lanterns);
+  const resultHref = await pane.locator("a.v2-card", { hasText: "Lantern beacon one" }).getAttribute("href");
+  check("bravo: a result's href is a host address", resultHref === "/#/r/7/i/lantern-beacon-one", resultHref);
+  await page.getByRole("button", { name: "conversation" }).click();
+  await hashIs(page, "#/c/1");
+  const filteredHidden = await quiet(page, "bravo", 4500);
+  check("bravo: a filtered view reads nothing while hidden", filteredHidden.length === 0, filteredHidden);
+  await page.getByRole("button", { name: "Ranger for bravo" }).click();
+  await hashIs(page, "#/r/7?filter=lantern+tag%3Abeacon");
+  check("bravo: coming back from the host leaves the same work in view", (await filterBox(pane).inputValue()) === "lantern tag:beacon" && same((await listed(pane)).sort(), lanterns), await listed(pane));
+  await pane.getByRole("link", { name: "queue", exact: true }).click();
+  await filteredTo(pane, ["signal-review"]);
+  check("bravo: each view kept its own filter", (await filterBox(pane).inputValue()) === odd);
 
   // the same link opened in another tab
   const tab = await context.newPage();
@@ -464,20 +570,6 @@ async function embeddedV2(context, page) {
   await tab.locator("#pane-bravo .item-title-row h2", { hasText: "Lantern beacon one" }).waitFor();
   check("bravo: the link opens the item in another tab", true);
   await tab.close();
-
-  // a named search, saved and reopened
-  await pane.getByRole("button", { name: "Save search" }).click();
-  await pane.getByLabel("Search name").fill("beacons");
-  await pane.getByRole("button", { name: "Save", exact: true }).click();
-  const shortcut = pane.getByRole("navigation", { name: "Saved searches" }).getByRole("link", { name: "beacons" });
-  await shortcut.waitFor();
-  check("bravo: the named search is in bravo's searches.yaml", read(bravo, "docs/future/.ranger/searches.yaml").includes("beacons"));
-  await pane.getByRole("link", { name: "roadmap", exact: true }).click();
-  await hashIs(page, "#/r/7");
-  await shortcut.click();
-  await hashIs(page, "#/r/7/search?q=lantern&tag=beacon");
-  await pane.locator(".search-count", { hasText: "2 items" }).waitFor();
-  check("bravo: the shortcut reopens the search", (await pane.getByLabel("Words in title or body").inputValue()) === "lantern");
 
   // a stage section link and a stage file read through the host's fetch
   await page.evaluate(() => (location.hash = "#/r/7/i/staged-work"));
@@ -502,7 +594,7 @@ async function embeddedV2(context, page) {
   check("bravo: the save went through the supplied fetch", (await page.evaluate(() => window.host.log)).some((e) => e.method === "PATCH" && e.path.endsWith("/v2/items/compass-rose/fields")));
   check(
     "bravo: only bravo's intended files changed",
-    status(bravo) === [" M docs/future/compass-rose/index.md", "?? docs/future/.ranger/searches.yaml"].sort().join("\n"),
+    status(bravo) === " M docs/future/compass-rose/index.md",
     status(bravo),
   );
   check("bravo: alpha and charlie are clean", status(alpha) === "" && status(charlie) === "");
@@ -602,9 +694,16 @@ async function embeddedV2(context, page) {
   await page.evaluate(() => (location.hash = "#/r/7/queue"));
   await pane.locator(".queue-row", { hasText: "Lantern beacon two" }).hover();
   await shot(page, "bravo-queue-dark");
-  await page.evaluate(() => (location.hash = "#/r/7/search?q=beacon"));
-  await pane.locator(".search-count", { hasText: "3 items" }).waitFor();
-  await shot(page, "bravo-search-dark");
+  await page.evaluate(() => (location.hash = "#/r/7/queue?filter=beacon"));
+  await filteredTo(pane, [...lanterns, "lantern-without-beacon"]);
+  await filterBox(pane).press("End");
+  await filterBox(pane).pressSequentially(" ki");
+  await pane.getByRole("option", { name: "kind:story" }).waitFor();
+  await shot(page, "bravo-filter-dark");
+  const all = [...bravoSlugs, "signal-review"];
+  await midTerm(page, pane, "embedded-queue-dark", all);
+  await pane.getByRole("link", { name: "roadmap", exact: true }).click();
+  await midTerm(page, pane, "embedded-roadmap-dark", all);
   await page.evaluate(() => (location.hash = "#/r/7"));
   await pane.locator("a.v2-card", { hasText: "Lantern beacon one" }).waitFor();
   check("palette: and follows the host to its dark palette", dark.bg === "rgb(23, 24, 27)" && dark.text === "rgb(230, 227, 218)" && dark.lane === "rgb(32, 34, 39)", dark);
@@ -1025,6 +1124,97 @@ async function ordering(page) {
     await drag(page, view.item("alpha"), view.header("evaluating"));
     check(`order, ${name}: an empty lane takes a drop`, await until(() => read(echo, itemRel("alpha")) === asChanged("alpha", "evaluating")) && order() === ranks);
 
+    // filtered: bravo is hidden, and a drop beside what shows still lands
+    // where the whole lane puts it
+    const hide = async (expression, ...want) => {
+      await filterBox(page).fill(expression);
+      await filteredTo(page, want);
+    };
+    const pending = () => view.lane("pending");
+    for (const [start, before, after] of [
+      [ranks, list("alpha", "bravo", "delta", "charlie"), list("alpha", "delta", "bravo", "charlie")],
+      [null, list("alpha", "bravo", "delta"), list("alpha", "delta")],
+    ]) {
+      const from = start === null ? "with no order file" : "ranked";
+      await setup(view, start);
+      await hide("-bravo", "alpha", "charlie", "delta");
+      await pick(page, view.item("delta"));
+      await over(page, view.item("charlie"), 0.8);
+      const under = await view.item("charlie").getAttribute("class");
+      await over(page, view.item("charlie"), 0.2);
+      const above = await view.item("charlie").getAttribute("class");
+      if (start) await shot(page, `order-${name}-filtered`);
+      await release(page);
+      check(`filtered, ${name}, ${from}: the mark follows the pointer to charlie's top edge`, under.includes("drop-after") && above.includes("drop-before") && (await marks()) === 0, { under, above });
+      check(`filtered, ${name}, ${from}: a drop before charlie`, await until(() => order() === before), order());
+      check(`filtered, ${name}, ${from}: the view stays filtered`, (await filterBox(page).inputValue()) === "-bravo" && (await until(async () => same(await pending(), ["alpha", "delta", "charlie"]))), await pending());
+      check(`filtered, ${name}, ${from}: and unfiltered both views agree`, ...(await reads("alpha", "bravo", "delta", "charlie")));
+
+      await setup(view, start);
+      await hide("-bravo", "alpha", "charlie", "delta");
+      await drag(page, view.item("delta"), view.item("alpha"), 0.75);
+      check(`filtered, ${name}, ${from}: a drop after alpha is another place`, await until(() => order() === after), order());
+      check(`filtered, ${name}, ${from}: and unfiltered both views agree on it`, ...(await reads("alpha", "delta", "bravo", "charlie")));
+    }
+
+    // an order the filter hides: nothing moves in view, and bravo is passed
+    await setup(view, list("alpha", "bravo", "charlie"), { delta: "inbox" });
+    await hide("state:pending -bravo", "alpha", "charlie");
+    await drag(page, view.item("charlie"), view.item("alpha"), 0.75);
+    check(`filtered, ${name}: a drop that moves nothing in view still ranks`, await until(() => order() === list("alpha", "charlie", "bravo")), order());
+    check(`filtered, ${name}: with the view as it was`, same(await pending(), ["alpha", "charlie"]), await pending());
+    const stamp = fs.statSync(path.join(echo, orderRel)).mtimeMs;
+    posts.length = 0;
+    await drag(page, view.item("charlie"), view.item("alpha"), 0.75);
+    await page.waitForTimeout(400);
+    check(`filtered, ${name}: the same drop again leaves the file untouched`, posts.length === 1 && order() === list("alpha", "charlie", "bravo") && fs.statSync(path.join(echo, orderRel)).mtimeMs === stamp, posts);
+    check(`filtered, ${name}: and unfiltered both views agree on that`, ...(await reads("alpha", "charlie", "bravo")));
+
+    // onto another lane, with some of its items hidden and then all of them
+    for (const [expression, ...want] of [["-bravo", "alpha", "charlie", "delta"], ["-alpha -bravo", "charlie", "delta"]]) {
+      await setup(view, ranks, { alpha: "horizon", bravo: "horizon" });
+      await hide(expression, ...want);
+      posts.length = 0;
+      await pick(page, view.item("delta"));
+      if (want.includes("alpha")) await settle("horizon");
+      else await over(page, view.header("horizon"));
+      await release(page);
+      check(`filtered, ${name}, ${expression}: a drop on the lane changes the state alone`, await until(() => read(echo, itemRel("delta")) === asChanged("delta", "horizon")) && posts.length === 1 && !("place" in posts[0].body), posts);
+      check(`filtered, ${name}, ${expression}: and leaves the order file as it was`, order() === ranks, order());
+      await filteredTo(page, want);
+      await page.getByRole("button", { name: "clear" }).click();
+      await filteredTo(page, names4);
+      check(`filtered, ${name}, ${expression}: clearing shows delta in its rank`, same(await view.lane("horizon"), ["alpha", "bravo", "delta"]), await view.lane("horizon"));
+    }
+
+    // a filter the moved item no longer matches lets it go
+    await setup(view, ranks, { alpha: "horizon" });
+    await hide("state:pending", "bravo", "charlie", "delta");
+    await drag(page, view.item("charlie"), view.header("horizon"));
+    await filteredTo(page, ["bravo", "delta"]);
+    check(`filtered, ${name}: an item moved out of the filter's state leaves the view`, read(echo, itemRel("charlie")) === asChanged("charlie", "horizon") && order() === ranks, order());
+
+    // a read that was on its way when the move was made says nothing
+    await setup(view, ranks, { alpha: "horizon" });
+    await hide("-bravo", "alpha", "charlie", "delta");
+    let letGo;
+    const gate = new Promise((resolve) => (letGo = resolve));
+    let holding = false;
+    await page.route("**/v2/project?*", async (route) => {
+      if (holding) return route.continue();
+      holding = true;
+      const old = await route.fetch();
+      await gate;
+      await route.fulfill({ response: old });
+    });
+    check(`filtered, ${name}: a poll is held`, await until(() => holding));
+    await drag(page, view.item("charlie"), view.header("horizon"));
+    await until(async () => same(await view.lane("horizon"), ["alpha", "charlie"]));
+    letGo();
+    await page.waitForTimeout(400);
+    check(`filtered, ${name}: a read from before the move does not undo it`, same(await view.lane("horizon"), ["alpha", "charlie"]) && same(await pending(), ["delta"]), [await view.lane("horizon"), await pending()]);
+    await page.unrouteAll({ behavior: "wait" });
+
     // duplicates: the moved item's go, another's stay
     for (const [dup, want] of [
       [list("alpha", "delta", "bravo", "delta", "charlie"), list("alpha", "bravo", "charlie", "delta")],
@@ -1050,7 +1240,7 @@ async function ordering(page) {
   // a card scrolled up behind its lane's header is not under a pointer on
   // that header
   await setup(surfaces.roadmap, list(...names4), { delta: "horizon" });
-  await page.setViewportSize({ width: 1700, height: 230 });
+  await page.setViewportSize({ width: 1700, height: 272 });
   await lane(page, "pending").locator(".cards").evaluate((el) => (el.scrollTop = 60));
   const scrolled = await lane(page, "pending").locator(".cards").evaluate((el) => el.scrollTop);
   await pick(page, surfaces.roadmap.item("delta"));
@@ -1091,6 +1281,187 @@ async function ordering(page) {
   check("order: a board scrolled under a still pointer marks the item now there", left > 0 && held.length === 1 && held[0].includes("drop-after") && held[0].includes("Item charlie"), { left, held });
   check("order: and the drop goes there", await until(() => read(echo, itemRel("delta")) === asChanged("delta", "evaluating")) && order() === list(...names4), order());
   page.off("request", onRequest);
+}
+
+// filtering: the views' filter on foxtrot in standalone Ranger, against the
+// same expression in the CLI, then the ways in and out of a filtered view.
+async function filtering(page) {
+  const url = (view, expression) => `${ranger}/p/foxtrot${view === "queue" ? "/queue" : ""}${expression === undefined ? "" : `?${new URLSearchParams({ filter: expression })}`}`;
+  const box = filterBox(page);
+  const diagnostic = page.locator(".view-filter-error");
+  const everything = [...captures, "playback", "cursor-drift", "device-audio", "beacon"];
+  const inboxCount = (view) => page.locator(view === "queue" ? "tr.table-lane th" : ".lane h2", { hasText: "inbox" });
+  const filterIn = () => new URL(page.url()).searchParams.get("filter");
+
+  for (const view of ["roadmap", "queue"]) {
+    await page.goto(url(view));
+    await filteredTo(page, everything);
+    for (const [expression, ...want] of [
+      ["device audio", "device-audio"],
+      ['"goes quiet"', "capture-1"],
+      ['"audio device"'],
+      ["kind:story -tag:spike", "device-audio"],
+      ['"OR"', "playback", "cursor-drift"],
+      ["alpha OR beta", "capture-1", "playback"],
+      ["state:inbox OR (kind:epic AND -tag:spike)", ...captures],
+      ["kind:epic OR kind:story has:design", "playback", "device-audio"],
+      ["no:kind -state:inbox"],
+      ["has:milestone", "playback"],
+      ['source:"journal (May)" subsystem:viewer', "cursor-drift"],
+      ["has:design", "device-audio"],
+      ["has:plan", "device-audio", "beacon"],
+      ["has:flags", "cursor-drift"],
+      ["is:ready", "device-audio"],
+      ["is:awaiting-acceptance", "beacon"],
+      ["kind:nonsense"],
+    ]) {
+      await box.fill(expression);
+      const seen = await until(async () => same((await listed(page)).sort(), [...want].sort()));
+      const cli = asked(foxtrot, view, expression);
+      check(`filter, ${view}: ${expression}`, seen && cli.ok && same(await listed(page), cli.slugs), { browser: await listed(page), cli: cli.slugs, want });
+    }
+    check(`filter, ${view}: no match is not an error`, (await diagnostic.count()) === 0 && (await page.locator(".view-filter .count").textContent()) === `0 of ${everything.length}`);
+
+    for (const expression of ["audio (device", "kind:", 'say "hi', "kindly:epic", "is:done"]) {
+      await box.fill(expression);
+      await diagnostic.waitFor();
+      const cli = asked(foxtrot, view, expression);
+      const said = () => diagnostic.textContent();
+      const agrees = await until(async () => cli.error.includes(await said()));
+      check(`filter, ${view}: ${expression} is explained as the CLI does`, agrees && !cli.ok, { browser: await said(), cli: cli.error });
+      check(`filter, ${view}: and stays put, with nothing shown for it`, (await box.inputValue()) === expression && (await listed(page)).length === 0 && (await inboxCount(view).count()) === 1);
+    }
+    await shot(page, `filter-${view}-error`);
+
+    await box.fill("-state:inbox");
+    await filteredTo(page, everything.filter((s) => !captures.includes(s)));
+    const waiting = () => inboxCount(view).textContent();
+    check(`filter, ${view}: an Inbox filtered out still counts its captures`, (await waiting()) === "inbox 0 of 5", await waiting());
+    await shot(page, `filter-${view}-inbox`);
+    await page.getByRole("button", { name: "clear" }).click();
+    await filteredTo(page, everything);
+    check(`filter, ${view}: clearing brings all five back and says so in the address`, (await waiting()) === "inbox 5" && filterIn() === "", await waiting());
+  }
+
+  for (const view of ["roadmap", "queue"]) {
+    await page.goto(url(view));
+    await midTerm(page, page, view, everything);
+  }
+
+  // typing: completion takes a term only when one is picked, one Back undoes
+  // the whole edit, and metadata adds to what is there
+  await page.goto(url("roadmap"));
+  await box.click();
+  await box.pressSequentially("lantern kind:st", { delay: 15 });
+  await page.getByRole("option", { name: "kind:story" }).waitFor();
+  await shot(page, "filter-completion");
+  await box.press("ArrowDown");
+  await box.press("Enter");
+  check("filter: completion finishes the word", (await box.inputValue()) === "lantern kind:story ", await box.inputValue());
+  await box.pressSequentially("-tag:sp");
+  await box.press("Enter");
+  check("filter: Enter with nothing picked changes nothing", (await box.inputValue()) === "lantern kind:story -tag:sp", await box.inputValue());
+  await page.goBack();
+  await filteredTo(page, everything);
+  check("filter: one Back undoes one continuous edit", filterIn() === null && (await box.inputValue()) === "");
+  await box.fill("playback OR lantern");
+  await filteredTo(page, ["playback", "device-audio", "beacon"]);
+  await page.locator("a.v2-card", { hasText: "Beacon" }).locator(".tag-click", { hasText: "spike" }).click();
+  await filteredTo(page, ["playback", "beacon"]);
+  check("filter: a clicked tag narrows all of an OR", (await box.inputValue()) === "(playback OR lantern) tag:spike", await box.inputValue());
+  await page.locator("a.v2-card", { hasText: "Playback" }).locator(".tag-click", { hasText: "epic" }).click({ modifiers: ["Alt"] });
+  await filteredTo(page, ["beacon"]);
+  check("filter: an alt-click excludes, and neither opens the item", (await box.inputValue()) === "(playback OR lantern) tag:spike -kind:epic" && !page.url().includes("/i/"));
+  await page.goBack();
+  await filteredTo(page, ["playback", "beacon"]);
+
+  // each view keeps its filter while the project is open; an address wins
+  await page.getByRole("link", { name: "queue", exact: true }).click();
+  await filteredTo(page, everything);
+  await box.fill("spike OR kind:epic OR kind:defect");
+  await filteredTo(page, ["playback", "cursor-drift"]);
+  await page.getByRole("link", { name: "roadmap", exact: true }).click();
+  await filteredTo(page, ["playback", "beacon"]);
+  await page.getByRole("link", { name: "flags", exact: false }).first().click();
+  await page.waitForURL(`${ranger}/p/foxtrot/flags`);
+  await page.getByRole("link", { name: "queue", exact: true }).click();
+  await filteredTo(page, ["playback", "cursor-drift"]);
+  check("filter: switching views keeps both", (await box.inputValue()) === "spike OR kind:epic OR kind:defect");
+
+  // an item, a link from it, and Back twice
+  await page.getByRole("link", { name: "Playback" }).click();
+  await page.locator(".item-title-row h2", { hasText: "Playback" }).waitFor();
+  await page.getByRole("link", { name: "the cursor" }).click();
+  await page.locator(".item-title-row h2", { hasText: "Cursor drift" }).waitFor();
+  await page.goBack();
+  await page.goBack();
+  await filteredTo(page, ["playback", "cursor-drift"]);
+  check("filter: an item, a link and Back return to the filter", filterIn() === "spike OR kind:epic OR kind:defect");
+  await page.goto(url("queue", "kind:story"));
+  await filteredTo(page, ["device-audio", "beacon"]);
+  check("filter: a direct address opens on its own filter", (await box.inputValue()) === "kind:story");
+
+  // Save goes back by the address the item's history entry carries, not by
+  // history itself. it takes an item out of the filter whether the view
+  // opened it or a link from another item did
+  await page.goto(url("roadmap", "say OR beta"));
+  await filteredTo(page, ["playback", "cursor-drift"]);
+  await page.locator("a.v2-card", { hasText: "Playback" }).click();
+  await page.getByRole("link", { name: "the cursor" }).click();
+  await page.locator(".item-title-row h2", { hasText: "Cursor drift" }).waitFor();
+  await page.getByRole("button", { name: "edit", exact: true }).click();
+  await page.locator("#editor-body").fill("It drifts.");
+  await page.getByRole("button", { name: "save", exact: true }).click();
+  await page.waitForURL(url("roadmap", "say OR beta"));
+  await filteredTo(page, ["playback"]);
+  check(
+    "filter: saving a linked item returns to the filter it all started from, with fresh results",
+    (await box.inputValue()) === "say OR beta" && (await page.locator(".view-filter .count").textContent()) === `1 of ${everything.length}` && read(foxtrot, itemRel("cursor-drift")).includes("It drifts."),
+  );
+  await page.goto(url("roadmap", "lantern"));
+  await filteredTo(page, ["device-audio", "beacon"]);
+  await page.locator("a.v2-card", { hasText: "Device audio" }).click();
+  await page.getByRole("button", { name: "edit", exact: true }).click();
+  await page.locator("#editor-body").fill("No light in this story now.");
+  await page.getByRole("button", { name: "save", exact: true }).click();
+  await page.waitForURL(url("roadmap", "lantern"));
+  await filteredTo(page, ["beacon"]);
+  check("filter: a saved item that no longer matches is gone on return", (await box.inputValue()) === "lantern");
+  await page.locator("a.v2-card", { hasText: "Beacon" }).click();
+  await page.getByRole("button", { name: "delete item", exact: true }).click();
+  await page.locator(".delete-button").click();
+  await page.waitForURL(url("roadmap", "lantern"));
+  await filteredTo(page, []);
+  await until(async () => (await page.locator(".view-filter .count").textContent()) === `0 of ${everything.length - 1}`);
+  check("filter: Delete returns to the filter with fresh counts", !fs.existsSync(path.join(foxtrot, "docs/future/beacon")) && (await page.locator(".view-filter .count").textContent()) === `0 of ${everything.length - 1}`);
+
+  // an answer to text already replaced says nothing, however late it lands
+  const slow = [];
+  await page.route("**/v2/project?*", async (route) => {
+    const filter = new URL(route.request().url()).searchParams.get("filter");
+    if (filter === "capture") {
+      const old = await route.fetch();
+      await page.waitForTimeout(700);
+      slow.push(filter);
+      return route.fulfill({ response: old });
+    }
+    return route.continue();
+  });
+  await box.fill("capture");
+  await page.waitForTimeout(100);
+  await box.fill("playback");
+  await filteredTo(page, ["playback"]);
+  await until(() => slow.length > 0);
+  await page.waitForTimeout(200);
+  check("filter: a late answer to earlier text is ignored", same(await listed(page), ["playback"]) && (await box.inputValue()) === "playback", await listed(page));
+  await page.unrouteAll({ behavior: "wait" });
+  await box.fill("");
+  await box.pressSequentially("kind:defect OR tag:strategic", { delay: 5 });
+  await filteredTo(page, ["playback", "cursor-drift"]);
+  check("filter: rapid typing loses no letters", (await box.inputValue()) === "kind:defect OR tag:strategic" && filterIn() === "kind:defect OR tag:strategic");
+
+  check("filter: the old searches file is left as it was", read(foxtrot, searchesRel) === oldSearches);
+  check("filter: filtering wrote nothing else", same(status(foxtrot).split("\n").filter((l) => !l.includes("/beacon/")), [" M docs/future/cursor-drift/index.md", " M docs/future/device-audio/index.md"]), status(foxtrot));
 }
 
 // detection: an embedded view whose convention read fails, rejected or

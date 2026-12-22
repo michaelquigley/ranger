@@ -14,7 +14,6 @@ import (
 
 	"github.com/michaelquigley/ranger/internal/api"
 	"github.com/michaelquigley/ranger/internal/config"
-	"github.com/michaelquigley/ranger/internal/document"
 	"github.com/michaelquigley/ranger/internal/server"
 )
 
@@ -285,10 +284,6 @@ func TestLinkedV2FromTheCodeCheckout(t *testing.T) {
 	} else if _, ok := res.(*api.V2Project); !ok {
 		t.Fatalf("placement = %#v", res)
 	}
-	search := &api.SaveV2SearchReq{Name: "mine", Criteria: api.V2SearchCriteria{Q: "kept"}, ExpectedVersion: document.VersionAbsent}
-	if _, err := client.SaveV2Search(ctx, search, api.SaveV2SearchParams{Project: zrokID}); err != nil {
-		t.Fatal(err)
-	}
 	project = readProject(t, client)
 	del := &api.DeleteV2ItemReq{
 		ExpectedHash:         project.Items["doomed"].Hash,
@@ -309,7 +304,6 @@ func TestLinkedV2FromTheCodeCheckout(t *testing.T) {
 		" M future/.ranger/order.yaml":     true,
 		" M future/kept/index.md":          true,
 		" D future/doomed/index.md":        true,
-		"?? future/.ranger/searches.yaml":  true,
 		"?? future/captured-here/index.md": true,
 		"?? outside.txt":                   true,
 	}

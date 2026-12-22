@@ -60,7 +60,7 @@ func readV2Item(t *testing.T, client *api.Client, name, slug string) *api.V2Item
 	return nil
 }
 
-func TestV2ProjectCarriesUnrankedItemsWithSearchFields(t *testing.T) {
+func TestV2ProjectCarriesUnrankedItems(t *testing.T) {
 	root := t.TempDir()
 	writeFuture(t, root, ".ranger/version.yaml", "version: 2\n")
 	writeFuture(t, root, "unranked/index.md", "---\ntitle: Unranked\nstate: pending\ncreated: 2026-12-10\n"+
@@ -75,10 +75,57 @@ func TestV2ProjectCarriesUnrankedItemsWithSearchFields(t *testing.T) {
 	if project.Order.Version.Value != document.VersionAbsent || project.Order.Error.Set {
 		t.Errorf("absent order = %+v", project.Order)
 	}
-	item, fields := project.Items["unranked"], project.Search["unranked"]
-	if item.Title != "Unranked" || item.Kind.Value != api.V2ItemSummaryKindDefect || !slices.Equal(item.Tags, []string{"hand-entered"}) ||
-		fields.Body != "Body words here.\n" || !slices.Equal(fields.Subsystems, []string{"reader"}) || fields.Milestone.Value != "beta" {
-		t.Fatalf("unranked item = %+v, search fields = %+v", item, fields)
+	item := project.Items["unranked"]
+	if item.Title != "Unranked" || item.Kind.Value != api.V2ItemSummaryKindDefect || !slices.Equal(item.Tags, []string{"hand-entered"}) {
+		t.Fatalf("unranked item = %+v", item)
+	}
+}
+
+// a filter answers beside the whole project, whatever it selects, and one
+// that cannot be read is an answer too: 400 would mean the wrong convention.
+func TestV2ProjectAnswersAFilter(t *testing.T) {
+	root := t.TempDir()
+	writeFuture(t, root, ".ranger/version.yaml", "version: 2\n")
+	writeFuture(t, root, "alpha/index.md", "---\ntitle: Alpha\nstate: pending\ncreated: 2026-12-10\ntags: ['C++ & #review']\n---\nLantern words.\n")
+	writeFuture(t, root, "bravo/index.md", "---\ntitle: Bravo\nstate: pending\ncreated: 2026-12-11\nkind: defect\n---\n")
+	client := v2FixtureClient(t, config.ProjectRef{Root: root, Name: "trial"})
+	ask := func(filter api.OptString) *api.V2Project {
+		t.Helper()
+		res, err := client.GetV2Project(context.Background(), api.GetV2ProjectParams{Project: "trial", Filter: filter})
+		project, ok := res.(*api.V2Project)
+		if err != nil || !ok {
+			t.Fatalf("filter %q = %#v, %v", filter.Value, res, err)
+		}
+		if len(project.Items) != 2 || !slices.Equal(laneItems(project.Queue, api.V2StatePending), []string{"alpha", "bravo"}) {
+			t.Errorf("filter %q left the project short: %+v", filter.Value, project.Queue)
+		}
+		for _, term := range []string{`tag:"C++ & #review"`, "kind:defect", "no:kind", "is:ready"} {
+			if !slices.Contains(project.Terms, term) {
+				t.Errorf("terms are missing %s: %q", term, project.Terms)
+			}
+		}
+		return project
+	}
+	if project := ask(api.OptString{}); project.Filter.Set {
+		t.Errorf("a read without a filter = %+v", project.Filter.Value)
+	}
+	for _, tt := range []struct {
+		expression string
+		want       []string
+	}{
+		{"", []string{"alpha", "bravo"}},
+		{`tag:"C++ & #review"`, []string{"alpha"}},
+		{"lantern OR kind:defect ", []string{"alpha", "bravo"}},
+		{"kind:epic", []string{}},
+	} {
+		got := ask(api.NewOptString(tt.expression)).Filter.Value
+		if got.Expression != tt.expression || got.Matches == nil || !slices.Equal(got.Matches, tt.want) || got.Error.Set {
+			t.Errorf("filter %q = %+v, want %q", tt.expression, got, tt.want)
+		}
+	}
+	got := ask(api.NewOptString("alpha kindly:epic")).Filter.Value
+	if got.Matches != nil || got.Error.Value.Column != 7 || got.Error.Value.Message == "" {
+		t.Errorf("an unknown field = %+v", got)
 	}
 }
 

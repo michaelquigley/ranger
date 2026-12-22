@@ -3,18 +3,19 @@ import { fetchProjects, makeV2Api, type Conflict, type ProjectIndex, type V2Api,
 import { CaptureModal } from "./CaptureModal";
 import { useLiveClock } from "./clock";
 import { CaptureIcon, RangerMark } from "./icons";
+import { shownBy, tally, termFor, withTerm, type Shown } from "./expression";
 import { freshest } from "./live";
-import { followLink, usePathAndQuery } from "./nav";
+import { followLink, navigate, usePathAndQuery } from "./nav";
 import { ProjectSelector } from "./ProjectSelector";
-import { routeFromPath, routePath, type Route, type Surface } from "./route";
-import { searchPath } from "./search";
-import { FlagsView, NeedsView, QueueView, RoadmapView } from "./V2Surfaces";
+import { filterIn, routeFromPath, routePath, viewPath, type Route, type Surface } from "./route";
+import type { ViewName } from "./v2drag";
+import { ViewFilter } from "./V2Filter";
+import { FlagsView, NeedsView, QueueView, RoadmapView, type Narrow } from "./V2Surfaces";
 import { ItemPage } from "./V2ItemPage";
-import { SearchPage } from "./V2Search";
 import { addressOf, embedded } from "./where";
 
 // V2Actions is what a surface needs to write: the project-bound API and
-// the shell's outcome path. drag, delete and saved searches
+// the shell's outcome path. drag and delete
 // resolve every outcome through apply. capture keeps a validation
 // refusal or collision in its modal and passes the rest. the item page's two editors
 // pass it only a successful save; on a conflict or refusal the editor shows
@@ -39,10 +40,23 @@ export type V2Actions = {
 // read replaces the surface, unless an editor is open, when the error shows
 // above the surface and the draft stays mounted. embedded, the host has the
 // project and the tab: no mark, no selector, no index and no title.
+//
+// the roadmap and the queue each have a filter, which is in the address. the
+// reads carry it and the server answers it, so what a view shows and the
+// project it shows come from one read. the shell remembers each view's filter
+// while it is mounted, and the links between surfaces carry it.
 export function V2Shell({ project }: { project: string }) {
   const api = useMemo(() => makeV2Api(project), [project]);
   const location = new URL(usePathAndQuery(), "http://route.invalid");
   const route: Route = routeFromPath(location.pathname) ?? { project, surface: "roadmap" };
+  const view: ViewName | null = route.surface === "roadmap" || route.surface === "queue" ? route.surface : null;
+  const filters = useRef<Partial<Record<ViewName, string>>>({});
+  if (view) filters.current[view] = filterIn(location.search);
+  const expression = (view && filters.current[view]) ?? "";
+  // what a read asks for and what its answer has to match. a blank filter
+  // needs no answer.
+  const asked = useRef("");
+  asked.current = expression.trim() ? expression : "";
   const [index, setIndex] = useState<ProjectIndex | null>(null);
   const [indexError, setIndexError] = useState<string | null>(null);
   const [data, setData] = useState<V2Project | null>(null);
@@ -50,9 +64,12 @@ export function V2Shell({ project }: { project: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [draftOpen, setDraftOpen] = useState(false);
-  const [removingSearch, setRemovingSearch] = useState(false);
-  // A poll already in flight must not overwrite a fresh mutation response.
+  // A poll already in flight must not overwrite a fresh mutation response,
+  // or one that answered after it.
   const writes = useRef(0);
+  const reads = useRef({ sent: 0, landed: 0 });
+  // the last answer this view showed, kept in place while the text changes.
+  const last = useRef<{ view: ViewName; shown: Shown } | null>(null);
 
   const refreshIndex = useCallback(() => {
     if (embedded()) return;
@@ -65,22 +82,34 @@ export function V2Shell({ project }: { project: string }) {
     );
   }, []);
 
-  const reload = useCallback(async () => {
+  const readProject = useCallback(async () => {
+    const filter = asked.current;
     const version = writes.current;
-    refreshIndex();
+    const turn = ++reads.current.sent;
+    const late = () => version !== writes.current || filter !== asked.current || turn < reads.current.landed;
     try {
-      const fresh = await api.fetchProject();
-      if (version !== writes.current) return;
+      const fresh = await api.fetchProject(filter);
+      if (late()) return;
+      reads.current.landed = turn;
       setData((prev) => freshest(prev, fresh));
       setLoadError(null);
     } catch (err) {
-      if (version === writes.current) setLoadError(err instanceof Error ? err.message : String(err));
+      if (late()) return;
+      reads.current.landed = turn;
+      setLoadError(err instanceof Error ? err.message : String(err));
     }
-  }, [api, refreshIndex]);
+  }, [api]);
 
+  const reload = useCallback(async () => {
+    refreshIndex();
+    await readProject();
+  }, [refreshIndex, readProject]);
+
+  useEffect(refreshIndex, [refreshIndex]);
+  const asking = asked.current;
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    void readProject();
+  }, [readProject, asking]);
   useLiveClock(reload);
 
   // the shared outcome path, as v1's: a fresh project replaces the
@@ -92,7 +121,10 @@ export function V2Shell({ project }: { project: string }) {
       switch (outcome.kind) {
         case "ok":
           writes.current++;
+          last.current = null;
           setData(outcome.project);
+          // a write answers with the project and no filter's matches.
+          if (asked.current) void readProject();
           setLoadError(null);
           setNotice(null);
           refreshIndex();
@@ -108,21 +140,19 @@ export function V2Shell({ project }: { project: string }) {
           return false;
       }
     },
-    [reload, refreshIndex],
+    [reload, readProject, refreshIndex],
   );
   const actions = useMemo(() => ({ api, apply, holdDraft: setDraftOpen }), [api, apply]);
-  const searches = data?.savedSearches;
 
-  const removeSearch = async (name: string) => {
-    if (!searches?.version || removingSearch) return;
-    setRemovingSearch(true);
-    try {
-      apply(await api.removeSearch(name, searches.version));
-    } catch (err) {
-      apply({ kind: "fault", message: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setRemovingSearch(false);
-    }
+  const now = useMemo(() => data && shownBy(data, expression), [data, expression]);
+  useEffect(() => {
+    if (!view) last.current = null;
+    else if (now?.answered) last.current = { view, shown: now };
+  }, [view, now]);
+  const shown = now && !now.answered && last.current?.view === view ? last.current.shown : now;
+
+  const narrow: Narrow = (name, value, exclude) => {
+    if (view) navigate(viewPath(project, view, withTerm(expression, (exclude ? "-" : "") + termFor(name, value))));
   };
 
   useEffect(() => {
@@ -150,30 +180,8 @@ export function V2Shell({ project }: { project: string }) {
           </span>
         )}
         {index && <ProjectSelector index={index} current={project} />}
-        <SurfaceNav project={project} current={route.surface} data={data} />
+        <SurfaceNav project={project} current={route.surface} filters={filters.current} data={data} />
         <CaptureIcon onClick={() => setCaptureOpen(true)} />
-        {searches && searches.entries.length > 0 && (
-          <nav className="saved-search-nav" aria-label="Saved searches">
-            {searches.entries.map(({ name, criteria }) => {
-              const label = `Remove saved search ${name}`;
-              return (
-                <span key={name} className="saved-pill">
-                  <a href={addressOf(searchPath(project, criteria))} onClick={followLink}>{name}</a>
-                  <button
-                    type="button"
-                    className="saved-delete"
-                    aria-label={label}
-                    title={label}
-                    disabled={removingSearch}
-                    onClick={() => void removeSearch(name)}
-                  >
-                    ×
-                  </button>
-                </span>
-              );
-            })}
-          </nav>
-        )}
       </header>
       {notice && (
         <div className="notice" onClick={() => setNotice(null)}>
@@ -182,16 +190,26 @@ export function V2Shell({ project }: { project: string }) {
       )}
       {indexError && <div className="refresh-error">project list: {indexError}</div>}
       {loadError && data && draftOpen && <div className="refresh-error">{loadError}</div>}
+      {view && (
+        <ViewFilter
+          project={project}
+          view={view}
+          expression={expression}
+          terms={data?.terms ?? []}
+          count={shown ? tally(shown, shown.selected?.size ?? 0, Object.keys(shown.project.items).length) : ""}
+          error={now?.answered ? now.project.filter?.error : undefined}
+        />
+      )}
       {/* Body keeps its place in the tree whether or not the error shows,
           so an open editor is never remounted by a failed refresh. */}
       {loadError && !(data && draftOpen) ? (
         <div className="board-error">
           <p>{loadError}</p>
         </div>
-      ) : !data ? (
+      ) : !data || !shown ? (
         <div className="board-error dim">loading…</div>
       ) : (
-        <Body route={route} query={location.search} data={data} actions={actions} />
+        <Body route={route} data={data} shown={shown} narrow={narrow} actions={actions} />
       )}
       {captureOpen && <CaptureModal capture={api.capture} onOutcome={apply} onClose={() => setCaptureOpen(false)} />}
     </div>
@@ -199,24 +217,24 @@ export function V2Shell({ project }: { project: string }) {
 }
 
 function conflictNotice(conflict: Conflict): string {
-  if (conflict.reason === "item_conflict" || conflict.reason === "order_conflict" || conflict.reason === "searches_conflict") {
+  if (conflict.reason === "item_conflict" || conflict.reason === "order_conflict") {
     return `changed on disk — reloaded (${conflict.message})`;
   }
   return conflict.message;
 }
 
-function Body({ route, query, data, actions }: { route: Route; query: string; data: V2Project; actions: V2Actions }) {
+type BodyProps = { route: Route; data: V2Project; shown: Shown; narrow: Narrow; actions: V2Actions };
+
+function Body({ route, data, shown, narrow, actions }: BodyProps) {
   switch (route.surface) {
     case "roadmap":
-      return <RoadmapView data={data} actions={actions} />;
+      return <RoadmapView shown={shown} narrow={narrow} actions={actions} />;
     case "queue":
-      return <QueueView data={data} actions={actions} />;
+      return <QueueView shown={shown} narrow={narrow} actions={actions} />;
     case "needs":
       return <NeedsView data={data} />;
     case "flags":
       return <FlagsView data={data} />;
-    case "search":
-      return <SearchPage data={data} query={query} actions={actions} />;
     case "item":
       return <ItemPage key={route.slug} actions={actions} slug={route.slug ?? ""} data={data} />;
   }
@@ -227,16 +245,24 @@ const surfaces: { surface: Surface; label: string }[] = [
   { surface: "queue", label: "queue" },
   { surface: "needs", label: "needs you" },
   { surface: "flags", label: "flags" },
-  { surface: "search", label: "search" },
 ];
 
-function SurfaceNav({ project, current, data }: { project: string; current: Surface; data: V2Project | null }) {
+type NavProps = {
+  project: string;
+  current: Surface;
+  filters: Partial<Record<ViewName, string>>;
+  data: V2Project | null;
+};
+
+function SurfaceNav({ project, current, filters, data }: NavProps) {
   const count = (surface: Surface): number | null => {
     if (!data) return null;
     if (surface === "needs") return data.needs.length;
     if (surface === "flags") return data.flags.length;
     return null;
   };
+  const pathOf = (surface: Surface): string =>
+    surface === "roadmap" || surface === "queue" ? viewPath(project, surface, filters[surface]) : routePath({ project, surface });
   return (
     <nav className="surface-nav">
       {surfaces.map(({ surface, label }) => {
@@ -244,7 +270,7 @@ function SurfaceNav({ project, current, data }: { project: string; current: Surf
         return (
           <a
             key={surface}
-            href={addressOf(routePath({ project, surface }))}
+            href={addressOf(pathOf(surface))}
             className={surface === current ? "surface-link surface-current" : "surface-link"}
             aria-current={surface === current ? "page" : undefined}
             onClick={followLink}

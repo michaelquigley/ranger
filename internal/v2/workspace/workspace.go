@@ -5,14 +5,17 @@ package workspace
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/michaelquigley/df/dd"
 	shared "github.com/michaelquigley/ranger/internal/document"
 	"github.com/michaelquigley/ranger/internal/future"
 	"github.com/michaelquigley/ranger/internal/v2/document"
+	"github.com/michaelquigley/ranger/internal/v2/filter"
 	"github.com/michaelquigley/ranger/internal/v2/model"
 )
 
@@ -88,6 +91,27 @@ type Snapshot struct {
 	Items   map[string]Item
 	Order   OrderFile
 	Project model.Project
+}
+
+// Matching lists the items expression selects, by slug.
+func (s *Snapshot) Matching(expression filter.Expression) []string {
+	var slugs []string
+	for _, slug := range slices.Sorted(maps.Keys(s.Items)) {
+		item := s.Items[slug]
+		if expression.Match(filter.Subject{Item: item.Item, Body: item.Body, Summary: s.Project.Items[slug]}) {
+			slugs = append(slugs, slug)
+		}
+	}
+	return slugs
+}
+
+// FilterTerms lists the terms a filter of this project can be completed with.
+func (s *Snapshot) FilterTerms() []string {
+	items := make([]model.Item, 0, len(s.Items))
+	for _, item := range s.Items {
+		items = append(items, item.Item)
+	}
+	return filter.Terms(items)
 }
 
 // Load reads the project at loc after Detect has returned V2. an

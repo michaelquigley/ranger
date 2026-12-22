@@ -409,6 +409,15 @@ paths:
     get:
       operationId: getV2Project
       summary: the v2 collection in both views' lane orders, with item summaries, from a fresh load
+      parameters:
+        - name: filter
+          in: query
+          description: >
+            a filter expression. the lanes and items stay whole and filter
+            answers beside them. an expression that cannot be read is still a
+            200, since 400 here means the project is not v2.
+          schema:
+            type: string
       responses:
         "200":
           description: the v2 project
@@ -420,68 +429,6 @@ paths:
           $ref: "#/components/responses/wrongConvention"
         "404":
           $ref: "#/components/responses/notFound"
-        default:
-          $ref: "#/components/responses/serverError"
-
-  /projects/{project}/v2/searches:
-    parameters:
-      - $ref: "#/components/parameters/project"
-    post:
-      operationId: saveV2Search
-      summary: append a named search or replace its criteria in place
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [name, criteria, expectedVersion]
-              properties:
-                name:
-                  type: string
-                criteria:
-                  $ref: "#/components/schemas/v2SearchCriteria"
-                expectedVersion:
-                  type: string
-      responses:
-        "200":
-          $ref: "#/components/responses/freshV2Project"
-        "400":
-          $ref: "#/components/responses/validationError"
-        "404":
-          $ref: "#/components/responses/notFound"
-        "409":
-          $ref: "#/components/responses/conflict"
-        default:
-          $ref: "#/components/responses/serverError"
-
-  /projects/{project}/v2/searches/remove:
-    parameters:
-      - $ref: "#/components/parameters/project"
-    post:
-      operationId: removeV2Search
-      summary: remove one named search under the searches file version
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [name, expectedVersion]
-              properties:
-                name:
-                  type: string
-                expectedVersion:
-                  type: string
-      responses:
-        "200":
-          $ref: "#/components/responses/freshV2Project"
-        "400":
-          $ref: "#/components/responses/validationError"
-        "404":
-          $ref: "#/components/responses/notFound"
-        "409":
-          $ref: "#/components/responses/conflict"
         default:
           $ref: "#/components/responses/serverError"
 
@@ -773,9 +720,9 @@ components:
             $ref: "#/components/schemas/errorResponse"
     conflict:
       description: >
-        guard refusal. item_conflict, order_conflict, filters_conflict
-        and searches_conflict mean the reader's copy went stale — reload.
-        order_conflict is the order.yaml guard in either convention. searches_conflict is a v2 searches.yaml guard.
+        guard refusal. item_conflict, order_conflict and
+        filters_conflict mean the reader's copy went stale — reload.
+        order_conflict is the order.yaml guard in either convention.
         slug_collision is a no-clobber refusal and carries structured
         recovery paths.
       content:
@@ -991,7 +938,7 @@ components:
 
     v2Project:
       type: object
-      required: [project, roadmap, queue, order, items, search, savedSearches, needs, flags]
+      required: [project, roadmap, queue, order, items, terms, needs, flags]
       properties:
         project:
           type: string
@@ -1012,13 +959,15 @@ components:
           description: all current items keyed by directory slug.
           additionalProperties:
             $ref: "#/components/schemas/v2ItemSummary"
-        search:
-          type: object
-          description: additional search fields keyed by the same item slugs as items.
-          additionalProperties:
-            $ref: "#/components/schemas/v2SearchFields"
-        savedSearches:
-          $ref: "#/components/schemas/v2SavedSearches"
+        terms:
+          type: array
+          description: >
+            the filter terms worth offering for this project, each ready to
+            put in an expression: the field values in use, then the conditions.
+          items:
+            type: string
+        filter:
+          $ref: "#/components/schemas/v2Filter"
         needs:
           type: array
           items:
@@ -1028,58 +977,32 @@ components:
           items:
             $ref: "#/components/schemas/v2Flag"
 
-    v2SavedSearches:
+    v2Filter:
       type: object
-      required: [entries]
+      required: [expression]
+      description: >
+        the answer to one filter expression, over the same read as the rest of
+        the project. it carries matches, or an error and no matches.
       properties:
-        entries:
+        expression:
+          type: string
+          description: the expression as it was asked.
+        matches:
           type: array
-          items:
-            $ref: "#/components/schemas/v2SavedSearch"
-        version:
-          type: string
-          description: the searches file's hash, or "absent" if it does not exist.
-        error:
-          type: string
-          description: when set, there are no shortcuts or version.
-
-    v2SavedSearch:
-      type: object
-      required: [name, criteria]
-      properties:
-        name:
-          type: string
-        criteria:
-          $ref: "#/components/schemas/v2SearchCriteria"
-
-    v2SearchCriteria:
-      type: object
-      required: [q, kind, tag, subsystem, milestone]
-      description: empty strings are unset, including when replacing a saved search.
-      properties:
-        q:
-          type: string
-        kind:
-          type: string
-        tag:
-          type: string
-        subsystem:
-          type: string
-        milestone:
-          type: string
-
-    v2SearchFields:
-      type: object
-      required: [body, subsystems]
-      properties:
-        body:
-          type: string
-          description: the Markdown body returned by the v2 item reader.
-        subsystems:
-          type: array
+          description: the slugs it selects, by slug. empty when it selects none.
           items:
             type: string
-        milestone:
+        error:
+          $ref: "#/components/schemas/v2FilterError"
+
+    v2FilterError:
+      type: object
+      required: [column, message]
+      properties:
+        column:
+          type: integer
+          description: the one-based character the trouble starts at.
+        message:
           type: string
 
     v2Order:
@@ -1453,7 +1376,7 @@ components:
       properties:
         reason:
           type: string
-          enum: [item_conflict, order_conflict, filters_conflict, searches_conflict, slug_collision]
+          enum: [item_conflict, order_conflict, filters_conflict, slug_collision]
         message:
           type: string
         tempPath:

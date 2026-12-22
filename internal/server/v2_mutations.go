@@ -35,51 +35,6 @@ func placement(place api.V2Placement) v2.Placement {
 	return v2.Placement{Neighbor: place.Neighbor, Side: document.Side(place.Side), ExpectedVersion: place.ExpectedVersion}
 }
 
-func (s *Server) SaveV2Search(_ context.Context, req *api.SaveV2SearchReq, params api.SaveV2SearchParams) (api.SaveV2SearchRes, error) {
-	project, notFound, wrong, err := s.resolve(params.Project, v2.V2)
-	if err != nil {
-		return nil, err
-	}
-	if notFound != nil {
-		return (*api.SaveV2SearchNotFound)(notFound), nil
-	}
-	if wrong != nil {
-		return &api.SaveV2SearchBadRequest{Message: wrong.Message}, nil
-	}
-	search := model.SavedSearch{Name: req.Name, Criteria: model.SearchCriteria(req.Criteria)}
-	err = v2.SaveSearch(project.Location(), search, req.ExpectedVersion)
-	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
-		return conflict, nil
-	} else if refusal != "" {
-		return &api.SaveV2SearchBadRequest{Message: refusal}, nil
-	} else if fault != nil {
-		return nil, fault
-	}
-	return freshV2Project(project.Location(), params.Project)
-}
-
-func (s *Server) RemoveV2Search(_ context.Context, req *api.RemoveV2SearchReq, params api.RemoveV2SearchParams) (api.RemoveV2SearchRes, error) {
-	project, notFound, wrong, err := s.resolve(params.Project, v2.V2)
-	if err != nil {
-		return nil, err
-	}
-	if notFound != nil {
-		return (*api.RemoveV2SearchNotFound)(notFound), nil
-	}
-	if wrong != nil {
-		return &api.RemoveV2SearchBadRequest{Message: wrong.Message}, nil
-	}
-	err = v2.RemoveSearch(project.Location(), req.Name, req.ExpectedVersion)
-	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
-		return conflict, nil
-	} else if refusal != "" {
-		return &api.RemoveV2SearchBadRequest{Message: refusal}, nil
-	} else if fault != nil {
-		return nil, fault
-	}
-	return freshV2Project(project.Location(), params.Project)
-}
-
 func (s *Server) CaptureV2Item(_ context.Context, req *api.CaptureV2ItemReq, params api.CaptureV2ItemParams) (api.CaptureV2ItemRes, error) {
 	project, notFound, wrong, err := s.resolve(params.Project, v2.V2)
 	if err != nil {

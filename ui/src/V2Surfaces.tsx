@@ -1,5 +1,7 @@
 import { DndContext, DragOverlay, MeasuringStrategy } from "@dnd-kit/core";
+import type { MouseEvent } from "react";
 import type { V2ItemSummary, V2Lane, V2Order, V2Project } from "./api";
+import { tableLanes, tally, visible, type Shown } from "./expression";
 import { labelColor, sortedTags } from "./labels";
 import { followLink } from "./nav";
 import { addressOf } from "./where";
@@ -12,7 +14,6 @@ import {
   gitMarks,
   itemOf,
   needText,
-  occupiedLanes,
   progressText,
   verdictText,
 } from "./v2";
@@ -21,11 +22,18 @@ import type { Neighbor } from "./v2drag";
 import type { V2Actions } from "./V2Shell";
 
 // the four list surfaces of a v2 project. each renders from the one
-// project payload. the roadmap and the queue show every item in the one
-// shared order and take the operator's drag; Needs you and Flags only read.
+// project payload. the roadmap and the queue show the items their filter
+// keeps, in the one shared order, and take the operator's drag; Needs you and
+// Flags only read.
 
-export function RoadmapView({ data, actions }: { data: V2Project; actions: V2Actions }) {
-  const { project, active, at, dndProps } = useViewDrag("roadmap", data, actions);
+// Narrow adds a term to the view's filter, or with exclude its opposite.
+export type Narrow = (name: string, value: string, exclude: boolean) => void;
+
+type ViewProps = { shown: Shown; actions: V2Actions; narrow: Narrow };
+
+export function RoadmapView({ shown: live, actions, narrow }: ViewProps) {
+  const { shown, active, at, dndProps } = useViewDrag("roadmap", live, actions);
+  const project = shown.project;
   const dragged = active ? itemOf(project.items, active) : undefined;
   return (
     <>
@@ -33,7 +41,7 @@ export function RoadmapView({ data, actions }: { data: V2Project; actions: V2Act
       <DndContext {...dndProps}>
         <div className="board">
           {project.roadmap.map((lane) => (
-            <RoadmapLane key={lane.state} lane={lane} data={project} at={at} />
+            <RoadmapLane key={lane.state} lane={lane} shown={shown} at={at} narrow={narrow} />
           ))}
         </div>
         <DragOverlay>
@@ -48,31 +56,32 @@ export function RoadmapView({ data, actions }: { data: V2Project; actions: V2Act
   );
 }
 
-type LaneProps = { lane: V2Lane; data: V2Project; at?: Neighbor };
-type ItemProps = { slug: string; data: V2Project; at?: Neighbor };
+type LaneProps = { lane: V2Lane; shown: Shown; at?: Neighbor; narrow: Narrow };
+type ItemProps = { slug: string; data: V2Project; at?: Neighbor; narrow: Narrow };
 
 // dropClass marks the edge of the item a drop would land against.
 function dropClass(slug: string, at: Neighbor | undefined): string {
   return at?.neighbor === slug ? ` drop-${at.side}` : "";
 }
 
-function RoadmapLane({ lane, data, at }: LaneProps) {
+function RoadmapLane({ lane, shown, at, narrow }: LaneProps) {
   const ref = useLaneDrop(lane.state);
+  const items = visible(shown, lane);
   return (
     <div className="lane" ref={ref}>
       <h2>
-        {lane.state} <span className="count">{lane.items.length}</span>
+        {lane.state} <span className="count">{tally(shown, items.length, lane.items.length)}</span>
       </h2>
       <div className="cards">
-        {lane.items.map((slug) => (
-          <V2Card key={slug} slug={slug} data={data} at={at} />
+        {items.map((slug) => (
+          <V2Card key={slug} slug={slug} data={shown.project} at={at} narrow={narrow} />
         ))}
       </div>
     </div>
   );
 }
 
-function V2Card({ slug, data, at }: ItemProps) {
+function V2Card({ slug, data, at, narrow }: ItemProps) {
   const drag = useDragItem(slug);
   const item = itemOf(data.items, slug);
   if (!item) return null;
@@ -87,18 +96,18 @@ function V2Card({ slug, data, at }: ItemProps) {
       href={addressOf(itemPath(data.project, slug))}
       onClick={followLink}
     >
-      <CardFace slug={slug} item={item} />
+      <CardFace slug={slug} item={item} narrow={narrow} />
     </a>
   );
 }
 
 // CardFace is the card's presentation alone, shared by the card in its
 // lane and the copy that follows the pointer.
-function CardFace({ slug, item }: { slug: string; item: V2ItemSummary }) {
+function CardFace({ slug, item, narrow }: { slug: string; item: V2ItemSummary; narrow?: Narrow }) {
   return (
     <>
       <div className="card-title">{item.title || slug}</div>
-      <Chips item={item} />
+      <Chips item={item} narrow={narrow} />
       <Marks item={item} />
     </>
   );
@@ -106,21 +115,38 @@ function CardFace({ slug, item }: { slug: string; item: V2ItemSummary }) {
 
 // Chips shows the kind, then the tags, as the board's label chips. a kind
 // is a label: it changes what a card says and nothing else.
-export function Chips({ item }: { item: V2ItemSummary }) {
+function Chips({ item, narrow }: { item: V2ItemSummary; narrow?: Narrow }) {
   if (!item.kind && item.tags.length === 0) return null;
   return (
     <div className="card-tags">
-      {item.kind && (
-        <span className="tag-pill" style={labelColor(item.kind)}>
-          {item.kind}
-        </span>
-      )}
+      {item.kind && <Pill name="kind" value={item.kind} narrow={narrow} />}
       {sortedTags(item.tags).map((tag) => (
-        <span key={tag} className="tag-pill" style={labelColor(tag)}>
-          {tag}
-        </span>
+        <Pill key={tag} name="tag" value={tag} narrow={narrow} />
       ))}
     </div>
+  );
+}
+
+// Pill is a label that narrows the view it is in: a click keeps the items
+// that carry it, an alt-click the ones that don't.
+function Pill({ name, value, narrow }: { name: string; value: string; narrow?: Narrow }) {
+  if (!narrow) {
+    return (
+      <span className="tag-pill" style={labelColor(value)}>
+        {value}
+      </span>
+    );
+  }
+  const onClick = (e: MouseEvent) => {
+    // the card around it is a link.
+    e.preventDefault();
+    e.stopPropagation();
+    narrow(name, value, e.altKey);
+  };
+  return (
+    <span className="tag-pill tag-click" style={labelColor(value)} title={`filter by ${value} (alt-click excludes)`} onClick={onClick}>
+      {value}
+    </span>
   );
 }
 
@@ -189,12 +215,14 @@ export function Target({ target, data }: { target: string; data: V2Project }) {
   return <ItemLink project={data.project} slug={target} data={data} />;
 }
 
-// the queue leaves out a lane with no rows, except while a row is being
-// dragged: then every lane shows, so an empty one can take the drop.
-export function QueueView({ data, actions }: { data: V2Project; actions: V2Actions }) {
-  const { project, active, at, dndProps } = useViewDrag("queue", data, actions);
+// the queue leaves out a lane with no rows, but for an Inbox whose captures
+// are filtered out, except while a row is being dragged: then every lane
+// shows, so an empty one can take the drop.
+export function QueueView({ shown: live, actions, narrow }: ViewProps) {
+  const { shown, active, at, dndProps } = useViewDrag("queue", live, actions);
+  const project = shown.project;
   const dragged = active ? itemOf(project.items, active) : undefined;
-  const lanes = active ? project.queue : occupiedLanes(project.queue);
+  const lanes = active ? project.queue : tableLanes(shown);
   return (
     <>
       <OrderStatus order={project.order} />
@@ -212,7 +240,7 @@ export function QueueView({ data, actions }: { data: V2Project; actions: V2Actio
               </tr>
             </thead>
             {lanes.map((lane) => (
-              <QueueLane key={lane.state} lane={lane} data={project} at={at} />
+              <QueueLane key={lane.state} lane={lane} shown={shown} at={at} narrow={narrow} />
             ))}
           </table>
         </div>
@@ -228,23 +256,24 @@ export function QueueView({ data, actions }: { data: V2Project; actions: V2Actio
   );
 }
 
-function QueueLane({ lane, data, at }: LaneProps) {
+function QueueLane({ lane, shown, at, narrow }: LaneProps) {
   const ref = useLaneDrop(lane.state);
+  const items = visible(shown, lane);
   return (
     <tbody ref={ref}>
       <tr className="table-lane">
         <th colSpan={6}>
-          {lane.state} <span className="count">{lane.items.length}</span>
+          {lane.state} <span className="count">{tally(shown, items.length, lane.items.length)}</span>
         </th>
       </tr>
-      {lane.items.map((slug) => (
-        <QueueRow key={slug} slug={slug} data={data} at={at} />
+      {items.map((slug) => (
+        <QueueRow key={slug} slug={slug} data={shown.project} at={at} narrow={narrow} />
       ))}
     </tbody>
   );
 }
 
-function QueueRow({ slug, data, at }: ItemProps) {
+function QueueRow({ slug, data, at, narrow }: ItemProps) {
   const drag = useDragItem(slug);
   const item = itemOf(data.items, slug);
   if (!item) return null;
@@ -263,11 +292,7 @@ function QueueRow({ slug, data, at }: ItemProps) {
         <Marks item={marks} />
       </td>
       <td>
-        {item.kind && (
-          <span className="tag-pill" style={labelColor(item.kind)}>
-            {item.kind}
-          </span>
-        )}
+        {item.kind && <Pill name="kind" value={item.kind} narrow={narrow} />}
       </td>
       <td>{where}</td>
       <td className="meta-mono">{verdict}</td>

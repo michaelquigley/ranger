@@ -10,7 +10,6 @@ import (
 	shared "github.com/michaelquigley/ranger/internal/document"
 	"github.com/michaelquigley/ranger/internal/future"
 	"github.com/michaelquigley/ranger/internal/v2/document"
-	"github.com/michaelquigley/ranger/internal/v2/model"
 )
 
 // TestLinkedProject runs v2 from a code checkout whose docs/future links to
@@ -70,9 +69,6 @@ func TestLinkedProject(t *testing.T) {
 	if err := Place(loc, "doomed", snap.Items["doomed"].Hash, place); err != nil {
 		t.Fatal(err)
 	}
-	if err := SaveSearch(loc, model.SavedSearch{Name: "mine"}, shared.VersionAbsent); err != nil {
-		t.Fatal(err)
-	}
 	snap, err = Load(loc)
 	if err != nil {
 		t.Fatal(err)
@@ -94,9 +90,6 @@ func TestLinkedProject(t *testing.T) {
 	git := GitStatus(loc)
 	if !git.Known || !git.Items["kept"].Unstaged || !git.Items["doomed"].Unstaged || !git.Order.Unstaged {
 		t.Errorf("marks = %+v", git)
-	}
-	if raw, err := os.ReadFile(filepath.Join(target, searchesRel)); err != nil || len(raw) == 0 {
-		t.Errorf("saved search did not land in the target: %v", err)
 	}
 }
 

@@ -1,4 +1,4 @@
-import type { V2Flag, V2GitMark, V2Item, V2ItemSummary, V2Lane, V2Need, V2Progress, V2Stage } from "./api";
+import type { V2Flag, V2GitMark, V2Item, V2ItemSummary, V2Need, V2Progress, V2Stage } from "./api";
 
 // the words the v2 surfaces put on what the payload carries. pure, so the
 // renderers stay thin and the wording is tested in one place.
@@ -135,12 +135,6 @@ export function flagGroups(flags: V2Flag[]): { kind: string; reasons: string[] }
     group.reasons.push(flagText(flag));
   }
   return groups;
-}
-
-// occupiedLanes is the queue table's lanes: the queue's own order, which
-// the model sets, with a lane that has no rows left out.
-export function occupiedLanes(lanes: V2Lane[]): V2Lane[] {
-  return lanes.filter((lane) => lane.items.length > 0);
 }
 
 // itemOf looks an item up by directory name in the payload's map, own

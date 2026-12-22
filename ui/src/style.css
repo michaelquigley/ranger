@@ -675,35 +675,6 @@ textarea {
   align-items: baseline;
 }
 
-.saved-search-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-.saved-search-nav .saved-pill {
-  display: inline-flex;
-  align-items: center;
-  font-size: 0.8rem;
-}
-
-.saved-search-nav a {
-  color: inherit;
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-
-.saved-search-nav a:hover {
-  color: var(--accent);
-}
-
-.saved-search-nav .saved-delete {
-  border: 0;
-  background: transparent;
-  padding: 0 0.1rem;
-  font: inherit;
-}
-
 .surface-link {
   color: var(--dim);
   font-weight: 700;
@@ -732,96 +703,91 @@ textarea {
   padding: 0 1rem 1rem;
 }
 
-.project-search {
-  max-width: 52rem;
-  margin: 0.5rem auto 0;
-}
-
-.search-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0 0 0.75rem;
-}
-
-.search-heading h2 {
-  margin: 0;
-  font-size: 1.25rem;
-}
-
-.save-search-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
+/* the filter line: plain text, its completions under it, and how much of
+   the project it leaves in view. */
+.view-filter {
+  padding: 0 1rem 0.6rem;
   font-size: 0.85rem;
 }
 
-.search-controls label {
-  display: block;
-  margin-bottom: 0.25rem;
-  color: var(--dim);
-  font-size: 0.85rem;
-  font-weight: 600;
+.view-filter-line {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
 }
 
-.search-controls input,
-.search-controls select {
+.view-filter-field {
+  position: relative;
+  flex: 0 1 40rem;
+  min-width: 0;
+}
+
+.view-filter input {
   width: 100%;
-  min-height: 2rem;
   padding: 0.25rem 0.5rem;
   color: var(--text);
   background: var(--card);
   border: 1px solid var(--card-edge);
   border-radius: 4px;
-  font: 400 0.9rem/1.5 var(--ranger-serif);
+  font: 400 0.85rem/1.5 var(--ranger-mono);
 }
 
-.search-filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
-  gap: 0.65rem;
-  margin-top: 0.65rem;
+/* as tall as the input, so appearing beside it moves nothing. */
+.view-filter button {
+  align-self: stretch;
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
-.search-count {
-  margin: 1rem 0 0.4rem;
+.view-filter .count {
   color: var(--dim);
-  font-size: 0.85rem;
+  white-space: nowrap;
 }
 
-.search-results {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.search-results li {
-  padding: 0.6rem 0.75rem;
-  border: 1px solid var(--card-edge);
-  border-radius: 6px;
+/* one width whatever it holds, so a message arriving moves nothing. the
+   terms scroll and the message under them does not. */
+.view-filter-menu {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: 0;
+  width: min(26rem, 100%);
+  margin-top: 0.15rem;
   background: var(--card);
+  border: 1px solid var(--card-edge);
+  border-radius: 4px;
+}
+
+.view-filter ul {
+  max-height: 15rem;
+  overflow: auto;
+  margin: 0;
+  padding: 0.2rem 0;
+  list-style: none;
+}
+
+.view-filter li {
+  padding: 0.15rem 0.5rem;
+  font: 400 0.85rem/1.5 var(--ranger-mono);
   overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
-.search-results li + li {
-  margin-top: 0.35rem;
+.view-filter li:hover,
+.view-filter li[aria-selected="true"] {
+  background: var(--lane);
 }
 
-.search-results .item-link {
-  font-weight: 600;
+.view-filter-error {
+  margin: 0.35rem 0 0;
+  color: var(--dirty);
 }
 
-.search-results p {
-  margin: 0.3rem 0 0;
-  font-size: 0.85rem;
-}
-
-.search-results mark {
-  color: inherit;
-  background: #dbe6fd;
+.view-filter-menu .view-filter-error {
+  margin: 0;
+  padding: 0.3rem 0.5rem;
+  border-top: 1px solid var(--card-edge);
+  cursor: default;
 }
 
 a.v2-card {
@@ -1284,10 +1250,6 @@ a.v2-card {
 .embedded .queue-row:hover,
 .embedded .queue-row:focus-within {
   background: color-mix(in srgb, var(--accent) 10%, transparent);
-}
-
-.embedded .search-results mark {
-  background: color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
 .embedded :is(.notice, .flag, .local-notice, .delete-confirm, .refresh-error) {

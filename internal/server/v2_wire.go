@@ -2,6 +2,7 @@ package server
 
 import (
 	"github.com/michaelquigley/ranger/internal/api"
+	"github.com/michaelquigley/ranger/internal/v2/filter"
 	"github.com/michaelquigley/ranger/internal/v2/model"
 	v2 "github.com/michaelquigley/ranger/internal/v2/workspace"
 )
@@ -125,18 +126,16 @@ func optText(text string) api.OptString {
 	return api.NewOptString(text)
 }
 
-func wireV2SavedSearches(file v2.SavedSearchFile) api.V2SavedSearches {
-	out := api.V2SavedSearches{Entries: make([]api.V2SavedSearch, 0, len(file.Entries))}
-	if file.Err != nil {
-		out.Error = api.NewOptString(file.Err.Error())
+// wireV2Filter answers expression over snap. one that cannot be read is an
+// answer too, and leaves the project it came with whole.
+func wireV2Filter(snap *v2.Snapshot, expression string) api.V2Filter {
+	out := api.V2Filter{Expression: expression}
+	parsed, err := filter.Parse(expression)
+	if err != nil {
+		out.Error = api.NewOptV2FilterError(api.V2FilterError{Column: err.Column, Message: err.Message})
 		return out
 	}
-	out.Version = api.NewOptString(file.Version)
-	for _, entry := range file.Entries {
-		out.Entries = append(out.Entries, api.V2SavedSearch{
-			Name: entry.Name, Criteria: api.V2SearchCriteria(entry.Criteria),
-		})
-	}
+	out.Matches = append([]string{}, snap.Matching(parsed)...)
 	return out
 }
 

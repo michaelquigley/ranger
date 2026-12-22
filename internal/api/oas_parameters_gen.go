@@ -683,10 +683,22 @@ func decodeGetV2ItemParams(args [2]string, argsEscaped bool, r *http.Request) (p
 
 // GetV2ProjectParams is parameters of getV2Project operation.
 type GetV2ProjectParams struct {
+	// A filter expression. the lanes and items stay whole and filter answers beside them. an expression
+	// that cannot be read is still a 200, since 400 here means the project is not v2.
+	Filter  OptString `json:",omitempty,omitzero"`
 	Project string
 }
 
 func unpackGetV2ProjectParams(packed middleware.Parameters) (params GetV2ProjectParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "filter",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Filter = v.(OptString)
+		}
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "project",
@@ -698,6 +710,48 @@ func unpackGetV2ProjectParams(packed middleware.Parameters) (params GetV2Project
 }
 
 func decodeGetV2ProjectParams(args [1]string, argsEscaped bool, r *http.Request) (params GetV2ProjectParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: filter.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "filter",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotFilterVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotFilterVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Filter.SetTo(paramsDotFilterVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "filter",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	// Decode path: project.
 	if err := func() error {
 		param := args[0]
@@ -881,71 +935,6 @@ func unpackPlaceV2ItemParams(packed middleware.Parameters) (params PlaceV2ItemPa
 }
 
 func decodePlaceV2ItemParams(args [1]string, argsEscaped bool, r *http.Request) (params PlaceV2ItemParams, _ error) {
-	// Decode path: project.
-	if err := func() error {
-		param := args[0]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[0])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "project",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.Project = c
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "project",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
-// RemoveV2SearchParams is parameters of removeV2Search operation.
-type RemoveV2SearchParams struct {
-	Project string
-}
-
-func unpackRemoveV2SearchParams(packed middleware.Parameters) (params RemoveV2SearchParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "project",
-			In:   "path",
-		}
-		params.Project = packed[key].(string)
-	}
-	return params
-}
-
-func decodeRemoveV2SearchParams(args [1]string, argsEscaped bool, r *http.Request) (params RemoveV2SearchParams, _ error) {
 	// Decode path: project.
 	if err := func() error {
 		param := args[0]
@@ -1650,71 +1639,6 @@ func decodeSaveV2ContentParams(args [2]string, argsEscaped bool, r *http.Request
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "slug",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
-// SaveV2SearchParams is parameters of saveV2Search operation.
-type SaveV2SearchParams struct {
-	Project string
-}
-
-func unpackSaveV2SearchParams(packed middleware.Parameters) (params SaveV2SearchParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "project",
-			In:   "path",
-		}
-		params.Project = packed[key].(string)
-	}
-	return params
-}
-
-func decodeSaveV2SearchParams(args [1]string, argsEscaped bool, r *http.Request) (params SaveV2SearchParams, _ error) {
-	// Decode path: project.
-	if err := func() error {
-		param := args[0]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[0])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "project",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.Project = c
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "project",
 			In:   "path",
 			Err:  err,
 		}

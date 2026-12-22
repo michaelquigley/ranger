@@ -339,25 +339,22 @@ func (*Conflict) deleteItemRes()     {}
 func (*Conflict) deleteV2ItemRes()   {}
 func (*Conflict) patchV2FieldsRes()  {}
 func (*Conflict) placeV2ItemRes()    {}
-func (*Conflict) removeV2SearchRes() {}
 func (*Conflict) renameToSlugRes()   {}
 func (*Conflict) reorderLaneRes()    {}
 func (*Conflict) retitleItemRes()    {}
 func (*Conflict) saveContentRes()    {}
 func (*Conflict) saveFiltersRes()    {}
 func (*Conflict) saveV2ContentRes()  {}
-func (*Conflict) saveV2SearchRes()   {}
 func (*Conflict) setV2StateRes()     {}
 func (*Conflict) transitionItemRes() {}
 
 type ConflictReason string
 
 const (
-	ConflictReasonItemConflict     ConflictReason = "item_conflict"
-	ConflictReasonOrderConflict    ConflictReason = "order_conflict"
-	ConflictReasonFiltersConflict  ConflictReason = "filters_conflict"
-	ConflictReasonSearchesConflict ConflictReason = "searches_conflict"
-	ConflictReasonSlugCollision    ConflictReason = "slug_collision"
+	ConflictReasonItemConflict    ConflictReason = "item_conflict"
+	ConflictReasonOrderConflict   ConflictReason = "order_conflict"
+	ConflictReasonFiltersConflict ConflictReason = "filters_conflict"
+	ConflictReasonSlugCollision   ConflictReason = "slug_collision"
 )
 
 // AllValues returns all ConflictReason values.
@@ -366,7 +363,6 @@ func (ConflictReason) AllValues() []ConflictReason {
 		ConflictReasonItemConflict,
 		ConflictReasonOrderConflict,
 		ConflictReasonFiltersConflict,
-		ConflictReasonSearchesConflict,
 		ConflictReasonSlugCollision,
 	}
 }
@@ -379,8 +375,6 @@ func (s ConflictReason) MarshalText() ([]byte, error) {
 	case ConflictReasonOrderConflict:
 		return []byte(s), nil
 	case ConflictReasonFiltersConflict:
-		return []byte(s), nil
-	case ConflictReasonSearchesConflict:
 		return []byte(s), nil
 	case ConflictReasonSlugCollision:
 		return []byte(s), nil
@@ -400,9 +394,6 @@ func (s *ConflictReason) UnmarshalText(data []byte) error {
 		return nil
 	case ConflictReasonFiltersConflict:
 		*s = ConflictReasonFiltersConflict
-		return nil
-	case ConflictReasonSearchesConflict:
-		*s = ConflictReasonSearchesConflict
 		return nil
 	case ConflictReasonSlugCollision:
 		*s = ConflictReasonSlugCollision
@@ -1029,6 +1020,98 @@ func (o OptV2DocumentDiagnostic) Or(d V2DocumentDiagnostic) V2DocumentDiagnostic
 	return d
 }
 
+// NewOptV2Filter returns new OptV2Filter with value set to v.
+func NewOptV2Filter(v V2Filter) OptV2Filter {
+	return OptV2Filter{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptV2Filter is optional V2Filter.
+type OptV2Filter struct {
+	Value V2Filter
+	Set   bool
+}
+
+// IsSet returns true if OptV2Filter was set.
+func (o OptV2Filter) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptV2Filter) Reset() {
+	var v V2Filter
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptV2Filter) SetTo(v V2Filter) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptV2Filter) Get() (v V2Filter, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptV2Filter) Or(d V2Filter) V2Filter {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptV2FilterError returns new OptV2FilterError with value set to v.
+func NewOptV2FilterError(v V2FilterError) OptV2FilterError {
+	return OptV2FilterError{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptV2FilterError is optional V2FilterError.
+type OptV2FilterError struct {
+	Value V2FilterError
+	Set   bool
+}
+
+// IsSet returns true if OptV2FilterError was set.
+func (o OptV2FilterError) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptV2FilterError) Reset() {
+	var v V2FilterError
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptV2FilterError) SetTo(v V2FilterError) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptV2FilterError) Get() (v V2FilterError, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptV2FilterError) Or(d V2FilterError) V2FilterError {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptV2GitMark returns new OptV2GitMark with value set to v.
 func NewOptV2GitMark(v V2GitMark) OptV2GitMark {
 	return OptV2GitMark{
@@ -1637,39 +1720,6 @@ func (ProjectStatusConvention) AllValues() []ProjectStatusConvention {
 	}
 }
 
-type RemoveV2SearchBadRequest ErrorResponse
-
-func (*RemoveV2SearchBadRequest) removeV2SearchRes() {}
-
-type RemoveV2SearchNotFound ErrorResponse
-
-func (*RemoveV2SearchNotFound) removeV2SearchRes() {}
-
-type RemoveV2SearchReq struct {
-	Name            string `json:"name"`
-	ExpectedVersion string `json:"expectedVersion"`
-}
-
-// GetName returns the value of Name.
-func (s *RemoveV2SearchReq) GetName() string {
-	return s.Name
-}
-
-// GetExpectedVersion returns the value of ExpectedVersion.
-func (s *RemoveV2SearchReq) GetExpectedVersion() string {
-	return s.ExpectedVersion
-}
-
-// SetName sets the value of Name.
-func (s *RemoveV2SearchReq) SetName(val string) {
-	s.Name = val
-}
-
-// SetExpectedVersion sets the value of ExpectedVersion.
-func (s *RemoveV2SearchReq) SetExpectedVersion(val string) {
-	s.ExpectedVersion = val
-}
-
 type RenameToSlugBadRequest ErrorResponse
 
 func (*RenameToSlugBadRequest) renameToSlugRes() {}
@@ -1874,50 +1924,6 @@ func (s *SaveV2ContentReq) SetContent(val string) {
 // SetExpectedHash sets the value of ExpectedHash.
 func (s *SaveV2ContentReq) SetExpectedHash(val string) {
 	s.ExpectedHash = val
-}
-
-type SaveV2SearchBadRequest ErrorResponse
-
-func (*SaveV2SearchBadRequest) saveV2SearchRes() {}
-
-type SaveV2SearchNotFound ErrorResponse
-
-func (*SaveV2SearchNotFound) saveV2SearchRes() {}
-
-type SaveV2SearchReq struct {
-	Name            string           `json:"name"`
-	Criteria        V2SearchCriteria `json:"criteria"`
-	ExpectedVersion string           `json:"expectedVersion"`
-}
-
-// GetName returns the value of Name.
-func (s *SaveV2SearchReq) GetName() string {
-	return s.Name
-}
-
-// GetCriteria returns the value of Criteria.
-func (s *SaveV2SearchReq) GetCriteria() V2SearchCriteria {
-	return s.Criteria
-}
-
-// GetExpectedVersion returns the value of ExpectedVersion.
-func (s *SaveV2SearchReq) GetExpectedVersion() string {
-	return s.ExpectedVersion
-}
-
-// SetName sets the value of Name.
-func (s *SaveV2SearchReq) SetName(val string) {
-	s.Name = val
-}
-
-// SetCriteria sets the value of Criteria.
-func (s *SaveV2SearchReq) SetCriteria(val V2SearchCriteria) {
-	s.Criteria = val
-}
-
-// SetExpectedVersion sets the value of ExpectedVersion.
-func (s *SaveV2SearchReq) SetExpectedVersion(val string) {
-	s.ExpectedVersion = val
 }
 
 // Ref: #/components/schemas/savedFilter
@@ -2440,6 +2446,74 @@ func (s *V2FieldDiagnosticField) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// The answer to one filter expression, over the same read as the rest of the project. it carries
+// matches, or an error and no matches.
+// Ref: #/components/schemas/v2Filter
+type V2Filter struct {
+	// The expression as it was asked.
+	Expression string `json:"expression"`
+	// The slugs it selects, by slug. empty when it selects none.
+	Matches []string         `json:"matches"`
+	Error   OptV2FilterError `json:"error"`
+}
+
+// GetExpression returns the value of Expression.
+func (s *V2Filter) GetExpression() string {
+	return s.Expression
+}
+
+// GetMatches returns the value of Matches.
+func (s *V2Filter) GetMatches() []string {
+	return s.Matches
+}
+
+// GetError returns the value of Error.
+func (s *V2Filter) GetError() OptV2FilterError {
+	return s.Error
+}
+
+// SetExpression sets the value of Expression.
+func (s *V2Filter) SetExpression(val string) {
+	s.Expression = val
+}
+
+// SetMatches sets the value of Matches.
+func (s *V2Filter) SetMatches(val []string) {
+	s.Matches = val
+}
+
+// SetError sets the value of Error.
+func (s *V2Filter) SetError(val OptV2FilterError) {
+	s.Error = val
+}
+
+// Ref: #/components/schemas/v2FilterError
+type V2FilterError struct {
+	// The one-based character the trouble starts at.
+	Column  int    `json:"column"`
+	Message string `json:"message"`
+}
+
+// GetColumn returns the value of Column.
+func (s *V2FilterError) GetColumn() int {
+	return s.Column
+}
+
+// GetMessage returns the value of Message.
+func (s *V2FilterError) GetMessage() string {
+	return s.Message
+}
+
+// SetColumn sets the value of Column.
+func (s *V2FilterError) SetColumn(val int) {
+	s.Column = val
+}
+
+// SetMessage sets the value of Message.
+func (s *V2FilterError) SetMessage(val string) {
+	s.Message = val
 }
 
 // Ref: #/components/schemas/v2Flag
@@ -3535,11 +3609,12 @@ type V2Project struct {
 	Order V2Order  `json:"order"`
 	// All current items keyed by directory slug.
 	Items V2ProjectItems `json:"items"`
-	// Additional search fields keyed by the same item slugs as items.
-	Search        V2ProjectSearch `json:"search"`
-	SavedSearches V2SavedSearches `json:"savedSearches"`
-	Needs         []V2Need        `json:"needs"`
-	Flags         []V2Flag        `json:"flags"`
+	// The filter terms worth offering for this project, each ready to put in an expression: the field
+	// values in use, then the conditions.
+	Terms  []string    `json:"terms"`
+	Filter OptV2Filter `json:"filter"`
+	Needs  []V2Need    `json:"needs"`
+	Flags  []V2Flag    `json:"flags"`
 }
 
 // GetProject returns the value of Project.
@@ -3567,14 +3642,14 @@ func (s *V2Project) GetItems() V2ProjectItems {
 	return s.Items
 }
 
-// GetSearch returns the value of Search.
-func (s *V2Project) GetSearch() V2ProjectSearch {
-	return s.Search
+// GetTerms returns the value of Terms.
+func (s *V2Project) GetTerms() []string {
+	return s.Terms
 }
 
-// GetSavedSearches returns the value of SavedSearches.
-func (s *V2Project) GetSavedSearches() V2SavedSearches {
-	return s.SavedSearches
+// GetFilter returns the value of Filter.
+func (s *V2Project) GetFilter() OptV2Filter {
+	return s.Filter
 }
 
 // GetNeeds returns the value of Needs.
@@ -3612,14 +3687,14 @@ func (s *V2Project) SetItems(val V2ProjectItems) {
 	s.Items = val
 }
 
-// SetSearch sets the value of Search.
-func (s *V2Project) SetSearch(val V2ProjectSearch) {
-	s.Search = val
+// SetTerms sets the value of Terms.
+func (s *V2Project) SetTerms(val []string) {
+	s.Terms = val
 }
 
-// SetSavedSearches sets the value of SavedSearches.
-func (s *V2Project) SetSavedSearches(val V2SavedSearches) {
-	s.SavedSearches = val
+// SetFilter sets the value of Filter.
+func (s *V2Project) SetFilter(val OptV2Filter) {
+	s.Filter = val
 }
 
 // SetNeeds sets the value of Needs.
@@ -3632,14 +3707,12 @@ func (s *V2Project) SetFlags(val []V2Flag) {
 	s.Flags = val
 }
 
-func (*V2Project) deleteV2ItemRes()   {}
-func (*V2Project) getV2ProjectRes()   {}
-func (*V2Project) patchV2FieldsRes()  {}
-func (*V2Project) placeV2ItemRes()    {}
-func (*V2Project) removeV2SearchRes() {}
-func (*V2Project) saveV2ContentRes()  {}
-func (*V2Project) saveV2SearchRes()   {}
-func (*V2Project) setV2StateRes()     {}
+func (*V2Project) deleteV2ItemRes()  {}
+func (*V2Project) getV2ProjectRes()  {}
+func (*V2Project) patchV2FieldsRes() {}
+func (*V2Project) placeV2ItemRes()   {}
+func (*V2Project) saveV2ContentRes() {}
+func (*V2Project) setV2StateRes()    {}
 
 // All current items keyed by directory slug.
 type V2ProjectItems map[string]V2ItemSummary
@@ -3648,18 +3721,6 @@ func (s *V2ProjectItems) init() V2ProjectItems {
 	m := *s
 	if m == nil {
 		m = map[string]V2ItemSummary{}
-		*s = m
-	}
-	return m
-}
-
-// Additional search fields keyed by the same item slugs as items.
-type V2ProjectSearch map[string]V2SearchFields
-
-func (s *V2ProjectSearch) init() V2ProjectSearch {
-	m := *s
-	if m == nil {
-		m = map[string]V2SearchFields{}
 		*s = m
 	}
 	return m
@@ -3719,169 +3780,6 @@ func (s *V2Relation) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
-}
-
-// Ref: #/components/schemas/v2SavedSearch
-type V2SavedSearch struct {
-	Name     string           `json:"name"`
-	Criteria V2SearchCriteria `json:"criteria"`
-}
-
-// GetName returns the value of Name.
-func (s *V2SavedSearch) GetName() string {
-	return s.Name
-}
-
-// GetCriteria returns the value of Criteria.
-func (s *V2SavedSearch) GetCriteria() V2SearchCriteria {
-	return s.Criteria
-}
-
-// SetName sets the value of Name.
-func (s *V2SavedSearch) SetName(val string) {
-	s.Name = val
-}
-
-// SetCriteria sets the value of Criteria.
-func (s *V2SavedSearch) SetCriteria(val V2SearchCriteria) {
-	s.Criteria = val
-}
-
-// Ref: #/components/schemas/v2SavedSearches
-type V2SavedSearches struct {
-	Entries []V2SavedSearch `json:"entries"`
-	// The searches file's hash, or "absent" if it does not exist.
-	Version OptString `json:"version"`
-	// When set, there are no shortcuts or version.
-	Error OptString `json:"error"`
-}
-
-// GetEntries returns the value of Entries.
-func (s *V2SavedSearches) GetEntries() []V2SavedSearch {
-	return s.Entries
-}
-
-// GetVersion returns the value of Version.
-func (s *V2SavedSearches) GetVersion() OptString {
-	return s.Version
-}
-
-// GetError returns the value of Error.
-func (s *V2SavedSearches) GetError() OptString {
-	return s.Error
-}
-
-// SetEntries sets the value of Entries.
-func (s *V2SavedSearches) SetEntries(val []V2SavedSearch) {
-	s.Entries = val
-}
-
-// SetVersion sets the value of Version.
-func (s *V2SavedSearches) SetVersion(val OptString) {
-	s.Version = val
-}
-
-// SetError sets the value of Error.
-func (s *V2SavedSearches) SetError(val OptString) {
-	s.Error = val
-}
-
-// Empty strings are unset, including when replacing a saved search.
-// Ref: #/components/schemas/v2SearchCriteria
-type V2SearchCriteria struct {
-	Q         string `json:"q"`
-	Kind      string `json:"kind"`
-	Tag       string `json:"tag"`
-	Subsystem string `json:"subsystem"`
-	Milestone string `json:"milestone"`
-}
-
-// GetQ returns the value of Q.
-func (s *V2SearchCriteria) GetQ() string {
-	return s.Q
-}
-
-// GetKind returns the value of Kind.
-func (s *V2SearchCriteria) GetKind() string {
-	return s.Kind
-}
-
-// GetTag returns the value of Tag.
-func (s *V2SearchCriteria) GetTag() string {
-	return s.Tag
-}
-
-// GetSubsystem returns the value of Subsystem.
-func (s *V2SearchCriteria) GetSubsystem() string {
-	return s.Subsystem
-}
-
-// GetMilestone returns the value of Milestone.
-func (s *V2SearchCriteria) GetMilestone() string {
-	return s.Milestone
-}
-
-// SetQ sets the value of Q.
-func (s *V2SearchCriteria) SetQ(val string) {
-	s.Q = val
-}
-
-// SetKind sets the value of Kind.
-func (s *V2SearchCriteria) SetKind(val string) {
-	s.Kind = val
-}
-
-// SetTag sets the value of Tag.
-func (s *V2SearchCriteria) SetTag(val string) {
-	s.Tag = val
-}
-
-// SetSubsystem sets the value of Subsystem.
-func (s *V2SearchCriteria) SetSubsystem(val string) {
-	s.Subsystem = val
-}
-
-// SetMilestone sets the value of Milestone.
-func (s *V2SearchCriteria) SetMilestone(val string) {
-	s.Milestone = val
-}
-
-// Ref: #/components/schemas/v2SearchFields
-type V2SearchFields struct {
-	// The Markdown body returned by the v2 item reader.
-	Body       string    `json:"body"`
-	Subsystems []string  `json:"subsystems"`
-	Milestone  OptString `json:"milestone"`
-}
-
-// GetBody returns the value of Body.
-func (s *V2SearchFields) GetBody() string {
-	return s.Body
-}
-
-// GetSubsystems returns the value of Subsystems.
-func (s *V2SearchFields) GetSubsystems() []string {
-	return s.Subsystems
-}
-
-// GetMilestone returns the value of Milestone.
-func (s *V2SearchFields) GetMilestone() OptString {
-	return s.Milestone
-}
-
-// SetBody sets the value of Body.
-func (s *V2SearchFields) SetBody(val string) {
-	s.Body = val
-}
-
-// SetSubsystems sets the value of Subsystems.
-func (s *V2SearchFields) SetSubsystems(val []string) {
-	s.Subsystems = val
-}
-
-// SetMilestone sets the value of Milestone.
-func (s *V2SearchFields) SetMilestone(val OptString) {
-	s.Milestone = val
 }
 
 // Ref: #/components/schemas/v2Stage

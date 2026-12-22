@@ -44,3 +44,9 @@ The states are `inbox`, `horizon`, `pending`, `building` and `evaluating`, and a
 - **Progress.** `BuildingProgress` says where an item's plan stands, as a `Position`: no design, designing, plan in review, ready to hand off, no stages, a current stage with its number and status, or complete. It follows the plan's ordered stage list, and a listed stage that is missing or unreadable holds its place as not started. The `Verdict` shown is the plan's `mercurius` value until a stage has started, and the current stage's `terminus` value after.
 - **Needs you.** A `Need` is a request line on an item or a stage, or a stage that is built and not accepted.
 - **Flags.** A `Flag` belongs to an item or to a line in the order file. The kinds are `malformed`, `slug-mismatch`, `still-building`, `missing-link`, `missing-order-item`, `missing-stage`, `unlisted-stage`, `unreadable-plan` and `unreadable-stage`. A link into another project is never flagged.
+
+### filters
+
+`internal/v2/filter` reads a filter expression and tests items against it, with the same rule as the model: no files, no wire types. `Parse` runs once and returns an `Expression` or an `*Error` with a one-based character column. `Match` takes an item's model facts, its Markdown body and its computed summary.
+
+`vocabulary.go` holds every name a filter knows, in two tables. A `field` gives an item's values, and brings `name:value`, `has:name` and `no:name` with it. `state` answers `name:value` from the lane and the other two from the item's own `State`. A `condition` is a `has:` or `is:` question with its test. The parser, the messages for an unknown name and the completion list from `Terms` all read those tables, so adding or renaming a property is one line there and its test. The browser takes the list as strings and knows no names, apart from the `kind` and `tag` its chips pass.

@@ -256,44 +256,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/projects/{project}/v2/searches": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: components["parameters"]["project"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** append a named search or replace its criteria in place */
-        post: operations["saveV2Search"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/projects/{project}/v2/searches/remove": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: components["parameters"]["project"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** remove one named search under the searches file version */
-        post: operations["removeV2Search"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/projects/{project}/v2/items/{slug}": {
         parameters: {
             query?: never;
@@ -530,38 +492,24 @@ export interface components {
             items: {
                 [key: string]: components["schemas"]["v2ItemSummary"];
             };
-            /** @description additional search fields keyed by the same item slugs as items. */
-            search: {
-                [key: string]: components["schemas"]["v2SearchFields"];
-            };
-            savedSearches: components["schemas"]["v2SavedSearches"];
+            /** @description the filter terms worth offering for this project, each ready to put in an expression: the field values in use, then the conditions. */
+            terms: string[];
+            filter?: components["schemas"]["v2Filter"];
             needs: components["schemas"]["v2Need"][];
             flags: components["schemas"]["v2Flag"][];
         };
-        v2SavedSearches: {
-            entries: components["schemas"]["v2SavedSearch"][];
-            /** @description the searches file's hash, or "absent" if it does not exist. */
-            version?: string;
-            /** @description when set, there are no shortcuts or version. */
-            error?: string;
+        /** @description the answer to one filter expression, over the same read as the rest of the project. it carries matches, or an error and no matches. */
+        v2Filter: {
+            /** @description the expression as it was asked. */
+            expression: string;
+            /** @description the slugs it selects, by slug. empty when it selects none. */
+            matches?: string[];
+            error?: components["schemas"]["v2FilterError"];
         };
-        v2SavedSearch: {
-            name: string;
-            criteria: components["schemas"]["v2SearchCriteria"];
-        };
-        /** @description empty strings are unset, including when replacing a saved search. */
-        v2SearchCriteria: {
-            q: string;
-            kind: string;
-            tag: string;
-            subsystem: string;
-            milestone: string;
-        };
-        v2SearchFields: {
-            /** @description the Markdown body returned by the v2 item reader. */
-            body: string;
-            subsystems: string[];
-            milestone?: string;
+        v2FilterError: {
+            /** @description the one-based character the trouble starts at. */
+            column: number;
+            message: string;
         };
         /** @description the optional shared order file, .ranger/order.yaml. */
         v2Order: {
@@ -729,7 +677,7 @@ export interface components {
         };
         conflict: {
             /** @enum {string} */
-            reason: "item_conflict" | "order_conflict" | "filters_conflict" | "searches_conflict" | "slug_collision";
+            reason: "item_conflict" | "order_conflict" | "filters_conflict" | "slug_collision";
             message: string;
             /** @description capture collisions; the preserved .capture- draft. */
             tempPath?: string;
@@ -774,7 +722,7 @@ export interface components {
                 "application/json": components["schemas"]["errorResponse"];
             };
         };
-        /** @description guard refusal. item_conflict, order_conflict, filters_conflict and searches_conflict mean the reader's copy went stale — reload. order_conflict is the order.yaml guard in either convention. searches_conflict is a v2 searches.yaml guard. slug_collision is a no-clobber refusal and carries structured recovery paths. */
+        /** @description guard refusal. item_conflict, order_conflict and filters_conflict mean the reader's copy went stale — reload. order_conflict is the order.yaml guard in either convention. slug_collision is a no-clobber refusal and carries structured recovery paths. */
         conflict: {
             headers: {
                 [name: string]: unknown;
@@ -1173,7 +1121,10 @@ export interface operations {
     };
     getV2Project: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description a filter expression. the lanes and items stay whole and filter answers beside them. an expression that cannot be read is still a 200, since 400 here means the project is not v2. */
+                filter?: string;
+            };
             header?: never;
             path: {
                 project: components["parameters"]["project"];
@@ -1193,57 +1144,6 @@ export interface operations {
             };
             400: components["responses"]["wrongConvention"];
             404: components["responses"]["notFound"];
-            default: components["responses"]["serverError"];
-        };
-    };
-    saveV2Search: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: components["parameters"]["project"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    name: string;
-                    criteria: components["schemas"]["v2SearchCriteria"];
-                    expectedVersion: string;
-                };
-            };
-        };
-        responses: {
-            200: components["responses"]["freshV2Project"];
-            400: components["responses"]["validationError"];
-            404: components["responses"]["notFound"];
-            409: components["responses"]["conflict"];
-            default: components["responses"]["serverError"];
-        };
-    };
-    removeV2Search: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: components["parameters"]["project"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    name: string;
-                    expectedVersion: string;
-                };
-            };
-        };
-        responses: {
-            200: components["responses"]["freshV2Project"];
-            400: components["responses"]["validationError"];
-            404: components["responses"]["notFound"];
-            409: components["responses"]["conflict"];
             default: components["responses"]["serverError"];
         };
     };

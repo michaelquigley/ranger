@@ -9,6 +9,7 @@ import (
 
 	"github.com/michaelquigley/ranger/internal/document"
 	"github.com/michaelquigley/ranger/internal/future"
+	"github.com/michaelquigley/ranger/internal/v2/filter"
 	"github.com/michaelquigley/ranger/internal/v2/model"
 	"github.com/michaelquigley/ranger/internal/v2/workspace"
 	"github.com/spf13/cobra"
@@ -16,16 +17,8 @@ import (
 
 func v2Commands() []*cobra.Command {
 	return []*cobra.Command{
-		newV2Command("roadmap", "show every v2 item by lane, in lifecycle order", cobra.NoArgs,
-			func(out io.Writer, project loaded, _ []string) error {
-				printView(out, project, model.Roadmap)
-				return nil
-			}),
-		newV2Command("queue", "show every v2 item by lane, work awaiting evaluation first", cobra.NoArgs,
-			func(out io.Writer, project loaded, _ []string) error {
-				printView(out, project, model.Queue)
-				return nil
-			}),
+		newViewCommand(model.Roadmap, "show every v2 item by lane, in lifecycle order"),
+		newViewCommand(model.Queue, "show every v2 item by lane, work awaiting evaluation first"),
 		newV2Command("needs", "show requests and stages waiting for acceptance", cobra.NoArgs,
 			func(out io.Writer, project loaded, _ []string) error {
 				printNeeds(out, project.Project.Needs)
@@ -41,6 +34,21 @@ func v2Commands() []*cobra.Command {
 				return nil
 			}),
 	}
+}
+
+func newViewCommand(name model.ViewName, short string) *cobra.Command {
+	var expression string
+	cmd := newV2Command(string(name), short, cobra.NoArgs,
+		func(out io.Writer, project loaded, _ []string) error {
+			parsed, err := filter.Parse(expression)
+			if err != nil {
+				return fmt.Errorf("--filter %w", err)
+			}
+			printView(out, project, name, project.Matching(parsed))
+			return nil
+		})
+	cmd.Flags().StringVar(&expression, "filter", "", "show only the items an expression selects, such as 'kind:defect -tag:spike'")
+	return cmd
 }
 
 // loaded is a fresh snapshot and where it came from, for the one status
@@ -100,7 +108,9 @@ func printOrder(out io.Writer, project loaded) {
 	}
 }
 
-func printView(out io.Writer, project loaded, name model.ViewName) {
+// printView lists the items in matching, each lane in the order the whole
+// project gives it.
+func printView(out io.Writer, project loaded, name model.ViewName, matching []string) {
 	snapshot, lanes := project.Snapshot, project.Project.Roadmap
 	if name == model.Queue {
 		lanes = project.Project.Queue
@@ -108,12 +118,15 @@ func printView(out io.Writer, project loaded, name model.ViewName) {
 	printOrder(out, project)
 	shown := false
 	for _, lane := range lanes {
-		if len(lane.Items) == 0 {
+		items := slices.DeleteFunc(slices.Clone(lane.Items), func(slug string) bool {
+			return !slices.Contains(matching, slug)
+		})
+		if len(items) == 0 {
 			continue
 		}
 		shown = true
 		fmt.Fprintf(out, "%s:\n", lane.State)
-		for _, slug := range lane.Items {
+		for _, slug := range items {
 			item, summary := snapshot.Items[slug], snapshot.Project.Items[slug]
 			fmt.Fprintf(out, "  - %s", v2ItemLabel(slug, item.Title))
 			if item.Kind != "" {
@@ -134,7 +147,11 @@ func printView(out io.Writer, project loaded, name model.ViewName) {
 			}
 		}
 	}
-	if !shown {
+	switch {
+	case shown:
+	case len(snapshot.Items) > 0:
+		fmt.Fprintln(out, "no matching items")
+	default:
 		fmt.Fprintln(out, "no items")
 	}
 }

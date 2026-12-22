@@ -83,21 +83,29 @@ A key left out declares no list for that field. An empty list such as `tags: []`
 
 A YAML document-start marker (`---`) anywhere in the file, including the first line, makes the vocabulary unreadable. Ranger names the file and the marker, which you remove to repair it. A final document-end marker (`...`) may be followed only by blank lines and comments. A key after it lies outside the mapping, and ranger says so. Any problem with the file withholds all three lists and leaves items readable and editable.
 
-## Named searches
+## Filters
 
-The browser's **Save search** writes `docs/future/.ranger/searches.yaml`. Commit the file to share the shortcuts across checkouts. It is an optional YAML block mapping in header order, with one name and its inline criteria mapping per line. Use LF or CRLF and omit the `---` document-start marker. Names are unique and case-sensitive, with no surrounding whitespace. The key for a new name must fit YAML's 1,024-character limit after quoting. Comments and blank lines can sit between entries.
+A filter is one line of text. The browser takes it above the roadmap and the queue, and the CLI takes it with `--filter`. Both select the same items. A filter hides the rest and changes nothing: the lanes keep their order, and no file is written.
 
-```yaml
-# Shortcuts used in triage
-Hover bugs: {q: hover, kind: defect}
-UI for v1: {tag: review, subsystem: ui, milestone: v1}
-```
+| Example | What it selects |
+| --- | --- |
+| `audio device` | Both words, anywhere in the title or body |
+| `"audio device"` | The phrase |
+| `kind:defect subsystem:ui -tag:spike` | UI defects without the spike tag |
+| `no:kind -state:inbox` | Work that left the Inbox without a kind |
+| `state:inbox OR (kind:epic -tag:spike)` | Every capture, plus epics without the spike tag |
 
-The `q` string holds the query text. The `kind`, `tag`, `subsystem` and `milestone` strings hold the selected values. An omitted key or an empty string (`""`) leaves that criterion unset. `{}` is an unfiltered search. Quote values containing YAML punctuation. A shortcut keeps its criteria even when the checkout has no matching items. Open it from the header to search that checkout.
+Words and phrases ignore case and count any run of whitespace as one space. They match inside longer words. Double quotes hold a phrase together. Inside them write `\"` for a quote and `\\` for a backslash.
 
-A missing, empty or comment-only file supplies no shortcuts. Ranger appends a new name after the last shortcut. Saving the same name replaces only the inline criteria mapping, including clearing omitted selections. It preserves the name's spelling, spacing outside the braces, comments and neighboring lines. The write checks the version the browser read. A malformed file withholds shortcuts and disables saving until the file is repaired, while the ordinary Search page still works. As with other v2 files, write values directly and keep the sidecar inside the project.
+- `state:`, `kind:`, `tag:`, `subsystem:`, `milestone:` and `source:` match a value exactly, case included. For a list, any one entry is enough. Quote a value that holds spaces, parentheses or quotes, as in `tag:"C++ & #review"`. A value no item has is not an error and selects nothing.
+- `has:` and `no:` ask whether an item has one of those fields with a value ranger can read.
+- `state:` matches the lane an item shows in, and an item with a missing or invalid state shows in the Inbox. So `state:inbox` is everything in the Inbox, `state:inbox has:state` is what was put there explicitly, and `no:state` is the items whose state needs repair.
+- `has:design`, `has:plan` and `has:flags` read the item's files and flags, and `no:` turns each around. A plan that cannot be read is not a plan. `is:ready` is an item in Building that is ready to hand off. `is:awaiting-acceptance` has a built stage waiting for acceptance.
+- `-` excludes the term or group after it. Exclusion binds first, then `AND`, then `OR`, and terms side by side are joined by `AND`. Group with parentheses. The operators are uppercase, and quoted they are ordinary words.
 
-The × beside a shortcut removes that entry's line under the same version guard. All other lines stay byte for byte, including standalone comments and any final YAML document-end marker. Removing the last shortcut can leave an empty file or just its comments and footer. The current page and Search URL stay in place.
+Any other word with a colon is reported as an unknown field, with its place in the line. Quote it to search for the text, as in `"https://example.com"`. These names are on trial with the item fields and may change.
+
+The browser no longer reads or writes `.ranger/searches.yaml`, which held named searches. An old file is left alone and can be deleted. There is no way to save a filter yet. The address holds the filter, so a bookmark works in the meantime.
 
 ## Designs, plans and stages
 
@@ -129,11 +137,11 @@ Needs you collects item and stage requests and built stages awaiting acceptance.
 
 ## Use the CLI and the browser
 
-From inside the project, run `ranger roadmap`, `ranger queue`, `ranger needs`, `ranger show <slug>` or `ranger flags`. Each command reads the files fresh. Capture with `ranger` and a title, as in v1, and change a state with `ranger state <slug> <state>`. In the browser, `ranger serve` or the daemon also offers capture, drag, the item editor, and delete. An editor works for all of it too.
+From inside the project, run `ranger roadmap`, `ranger queue`, `ranger needs`, `ranger show <slug>` or `ranger flags`. Each command reads the files fresh. Narrow the first two with a [filter](#filters), as in `ranger queue --filter 'no:kind -state:inbox'`. Capture with `ranger` and a title, as in v1, and change a state with `ranger state <slug> <state>`. In the browser, `ranger serve` or the daemon also offers capture, drag, the item editor, and delete. An editor works for all of it too.
 
 Drag a card or row onto the upper half of another to drop it before that item, or the lower half to drop it after. A slate mark shows the edge. Drop on a lane's header or background to change the state and keep the item's rank. Beside an item that has no line yet, ranger ranks the items above the drop too, because the new line alone would put the dropped item first. A drop that leaves the lane as it was writes nothing.
 
-Use **Search** in the project header to look up an item by words in its title or Markdown body, or by kind, tag, subsystem and milestone. The URL keeps the criteria. **Save search** names the current criteria for reuse from the header.
+Type a [filter](#filters) above the roadmap or the queue to narrow it. Each view keeps its own while the project is open. Clicking a kind or tag chip on a roadmap card, or the kind chip on a queue row, adds it to the filter, and an alt-click excludes it. Both views take a typed `tag:`. Filtering does not change where a drop lands: beside a visible item means beside that item, and hidden items keep their places.
 
 Browser capture takes a title and an optional body and puts the item in the Inbox. Set its other fields from the pencil on the item page. The form shows title, kind, tags, subsystems, milestone and the Markdown body, even when a field is empty. Pick a kind or leave it unset. Pick tags, subsystems and a milestone from the project's suggestions or type your own. A value typed but not yet added with Enter is still saved. A value the project's declared list lacks carries a quiet “item only” label, and the label clears once the list gains it. Saving writes only the fields you changed, and only to the item. A field ranger cannot read, such as `kind: task`, shows as written with the reason, and the form leaves it alone. Fix it with **edit raw markdown**, which opens the whole `index.md`. When the frontmatter cannot be read at all, the pencil opens the raw file directly with the reason. If the file changes on disk while you edit, the save is refused and your draft stays open. In a v1 project, quote a multiword capture title that begins with a command word, for example `ranger "queue follow-up"`. A quoted reserved word on its own still invokes the command.
 
