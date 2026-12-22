@@ -54,7 +54,8 @@ func TestV2CLINamesSymlinkedProjectComponent(t *testing.T) {
 	outside := t.TempDir()
 	// a valid project behind the link must still be refused.
 	writeCLIFile(t, filepath.Join(outside, "docs", "future", ".ranger", "version.yaml"), "version: 2\n")
-	for _, rel := range []string{"docs", "docs/future", "docs/future/.ranger", "docs/future/.ranger/version.yaml"} {
+	// a link at docs/future is followed; see linked_test.go.
+	for _, rel := range []string{"docs", "docs/future/.ranger", "docs/future/.ranger/version.yaml"} {
 		t.Run(rel, func(t *testing.T) {
 			root := t.TempDir()
 			component := filepath.Join(root, rel)

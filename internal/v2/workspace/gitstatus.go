@@ -3,6 +3,7 @@ package workspace
 import (
 	"strings"
 
+	"github.com/michaelquigley/ranger/internal/future"
 	"github.com/michaelquigley/ranger/internal/gitstatus"
 	"github.com/michaelquigley/ranger/internal/v2/model"
 )
@@ -20,9 +21,14 @@ type ProjectGitStatus struct {
 	Views map[model.ViewName]GitMark
 }
 
-// GitStatus combines path changes for each item and reports the two view files.
-func GitStatus(root string) ProjectGitStatus {
-	git := gitstatus.Read(root, FutureRel)
+// GitStatus combines path changes for each item and reports the two view
+// files. status comes from the worktree that holds the files; with none,
+// the marks are unknown.
+func GitStatus(loc future.Location) ProjectGitStatus {
+	var git gitstatus.Status
+	if worktree, scope, ok := loc.GitScope(""); ok {
+		git = gitstatus.Read(worktree, scope)
+	}
 	status := ProjectGitStatus{
 		Known: git.Known, Dirty: len(git.Paths) != 0,
 		Items: map[string]GitMark{}, Views: map[model.ViewName]GitMark{},

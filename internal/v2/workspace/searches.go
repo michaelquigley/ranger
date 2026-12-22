@@ -8,11 +8,12 @@ import (
 	"strings"
 
 	shared "github.com/michaelquigley/ranger/internal/document"
+	"github.com/michaelquigley/ranger/internal/future"
 	"github.com/michaelquigley/ranger/internal/v2/document"
 	"github.com/michaelquigley/ranger/internal/v2/model"
 )
 
-const searchesRel = RangerRel + "/searches.yaml"
+const searchesRel = rangerRel + "/searches.yaml"
 
 type SavedSearchFile struct {
 	document.SavedSearches
@@ -23,8 +24,9 @@ type SavedSearchFile struct {
 
 // LoadSavedSearches reads the shortcut file alongside the project. a
 // refused file affects only shortcuts and the gestures that edit them.
-func LoadSavedSearches(root string) SavedSearchFile {
-	raw, err := readFile(root, searchesRel)
+func LoadSavedSearches(loc future.Location) SavedSearchFile {
+	dir := loc.Dir
+	raw, err := readFile(dir, searchesRel)
 	switch {
 	case os.IsNotExist(err):
 		return SavedSearchFile{Version: shared.VersionAbsent}
@@ -33,27 +35,27 @@ func LoadSavedSearches(root string) SavedSearchFile {
 	}
 	doc, err := document.ParseSavedSearches(raw)
 	if err != nil {
-		return SavedSearchFile{Err: fmt.Errorf("%s: %w", filepath.Join(root, searchesRel), err)}
+		return SavedSearchFile{Err: fmt.Errorf("%s: %w", filepath.Join(dir, searchesRel), err)}
 	}
 	return SavedSearchFile{SavedSearches: doc, Version: shared.Hash(raw), raw: raw}
 }
 
-func SaveSearch(root string, search model.SavedSearch, expectedVersion string) error {
+func SaveSearch(loc future.Location, search model.SavedSearch, expectedVersion string) error {
 	search.Name = strings.TrimSpace(search.Name)
-	return editSavedSearches(root, expectedVersion, func(doc document.SavedSearches) ([]byte, error) {
+	return editSavedSearches(loc, expectedVersion, func(doc document.SavedSearches) ([]byte, error) {
 		return doc.Upsert(search)
 	})
 }
 
-func RemoveSearch(root, name, expectedVersion string) error {
-	return editSavedSearches(root, expectedVersion, func(doc document.SavedSearches) ([]byte, error) {
+func RemoveSearch(loc future.Location, name, expectedVersion string) error {
+	return editSavedSearches(loc, expectedVersion, func(doc document.SavedSearches) ([]byte, error) {
 		return doc.Remove(name)
 	})
 }
 
-func editSavedSearches(root, expectedVersion string, edit func(document.SavedSearches) ([]byte, error)) error {
-	path := filepath.Join(root, searchesRel)
-	current := LoadSavedSearches(root)
+func editSavedSearches(loc future.Location, expectedVersion string, edit func(document.SavedSearches) ([]byte, error)) error {
+	path := filepath.Join(loc.Dir, searchesRel)
+	current := LoadSavedSearches(loc)
 	if current.Err != nil {
 		return &Refusal{Msg: current.Err.Error()}
 	}

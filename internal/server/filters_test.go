@@ -39,7 +39,7 @@ func TestSaveFiltersLifecycle(t *testing.T) {
 	if len(board.SavedFilters) != 1 || board.SavedFilters[0].Name != "active work" {
 		t.Fatalf("savedFilters = %+v", board.SavedFilters)
 	}
-	onDisk, err := os.ReadFile(filepath.Join(w.Root(), "docs", "future", "roadmap", ".ranger", "filters.yaml"))
+	onDisk, err := os.ReadFile(filepath.Join(w.Location().Root, "docs", "future", "roadmap", ".ranger", "filters.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestSaveFiltersValidation(t *testing.T) {
 
 func TestUnreadableFiltersDegrades(t *testing.T) {
 	s, w := fixture(t, false)
-	path := filepath.Join(w.Root(), "docs", "future", "roadmap", ".ranger", "filters.yaml")
+	path := filepath.Join(w.Location().Root, "docs", "future", "roadmap", ".ranger", "filters.yaml")
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}

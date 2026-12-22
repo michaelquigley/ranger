@@ -1,5 +1,5 @@
 // Package workspace composes document operations into the spec's gestures
-// against a discovered repository root. stateless: every Load is a fresh
+// against a discovered repository root and its resolved docs/future. stateless: every Load is a fresh
 // read, because files are the truth and other writers never stop.
 package workspace
 
@@ -12,12 +12,15 @@ import (
 	"strings"
 
 	"github.com/michaelquigley/ranger/internal/document"
+	"github.com/michaelquigley/ranger/internal/future"
 	"github.com/michaelquigley/ranger/internal/model"
-	v2 "github.com/michaelquigley/ranger/internal/v2/workspace"
 )
 
-// RoadmapRel is the roadmap directory, relative to the root.
-const RoadmapRel = "docs/future/roadmap"
+// RoadmapRel is the roadmap directory's logical location, relative to the
+// root. on disk it is roadmapName under the resolved docs/future.
+const RoadmapRel = future.Rel + "/" + roadmapName
+
+const roadmapName = "roadmap"
 
 // capturePrefix marks in-flight capture temp files; enumeration skips them.
 const capturePrefix = ".capture-"
@@ -36,21 +39,22 @@ const orderName = "order.yaml"
 // repository-level refusal points at the file it means.
 const orderRel = rangerRel + "/" + orderName
 
-// Workspace is a discovered root and nothing more — no snapshot lives here.
+// Workspace is a resolved location and nothing more — no snapshot lives
+// here.
 type Workspace struct {
-	root string
+	loc future.Location
 }
 
-// New returns a workspace over root.
-func New(root string) *Workspace {
-	return &Workspace{root: root}
+// New returns a workspace over a resolved location.
+func New(loc future.Location) *Workspace {
+	return &Workspace{loc: loc}
 }
 
-// Root returns the workspace's repository root.
-func (w *Workspace) Root() string { return w.root }
+// Location returns the workspace's root and resolved docs/future.
+func (w *Workspace) Location() future.Location { return w.loc }
 
 func (w *Workspace) roadmapDir() string {
-	return filepath.Join(w.root, filepath.FromSlash(RoadmapRel))
+	return filepath.Join(w.loc.Dir, roadmapName)
 }
 
 func (w *Workspace) itemPath(filename string) string {
@@ -85,9 +89,10 @@ func (w *Workspace) mkRangerDir() error {
 }
 
 // DiscoverRoot finds the repository root by a single upward walk from
-// startDir. at each ancestor, docs/future/roadmap/ or docs/future/.ranger/
-// claims the root. failing that, an entry named .git stops the walk at the
-// repository boundary. exhaustion falls back to startDir.
+// startDir. at each ancestor, a symlink at docs/future claims the root,
+// whether or not its target is there. otherwise docs/future/roadmap/ or
+// docs/future/.ranger/ claims it. failing that, an entry named .git stops
+// the walk at the repository boundary. exhaustion falls back to startDir.
 func DiscoverRoot(startDir string) string {
 	return discoverRoot(startDir, "")
 }
@@ -100,10 +105,14 @@ func DiscoverRoot(startDir string) string {
 func discoverRoot(startDir, stopAt string) string {
 	dir := startDir
 	for {
-		if info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(RoadmapRel))); err == nil && info.IsDir() {
+		futureDir := filepath.Join(dir, filepath.FromSlash(future.Rel))
+		if info, err := os.Lstat(futureDir); err == nil && info.Mode()&os.ModeSymlink != 0 {
 			return dir
 		}
-		if info, err := os.Lstat(filepath.Join(dir, v2.RangerRel)); err == nil && (info.IsDir() || info.Mode()&os.ModeSymlink != 0) {
+		if info, err := os.Stat(filepath.Join(futureDir, roadmapName)); err == nil && info.IsDir() {
+			return dir
+		}
+		if info, err := os.Lstat(filepath.Join(futureDir, ".ranger")); err == nil && (info.IsDir() || info.Mode()&os.ModeSymlink != 0) {
 			return dir
 		}
 		if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {

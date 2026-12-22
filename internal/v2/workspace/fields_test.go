@@ -49,7 +49,7 @@ func TestMilestoneSaveChangesOneLineInTheTree(t *testing.T) {
 	writeFixtureFile(t, filepath.Join(root, "docs/future", score, "sketch.png"), "\x89PNG")
 	snap, before := reload(t, root)
 
-	err := SaveFields(root, score, document.FieldEdits{Milestone: ptr("v0.2.x")}, snap.Items[score].Hash)
+	err := SaveFields(at(t, root), score, document.FieldEdits{Milestone: ptr("v0.2.x")}, snap.Items[score].Hash)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,10 +66,10 @@ func TestMilestoneSaveChangesOneLineInTheTree(t *testing.T) {
 // holds saves as typed.
 func TestTitleAndUnlistedValuesSaveInPlace(t *testing.T) {
 	root, _, _ := gestureFixture(t, "baab")
-	writeFixtureFile(t, filepath.Join(root, metadataRel), "subsystems: [cli, ui]\nmilestones: [v0.1.x]\n")
+	writeFixtureFile(t, filepath.Join(root, FutureRel, metadataRel), "subsystems: [cli, ui]\nmilestones: [v0.1.x]\n")
 	snap, before := reload(t, root)
 	raw := before[index(score)]
-	err := SaveFields(root, score, document.FieldEdits{
+	err := SaveFields(at(t, root), score, document.FieldEdits{
 		Title: ptr("Scores from local files"), Subsystems: ptr([]string{"cli", "daemon"}), Milestone: ptr("v9"),
 	}, snap.Items[score].Hash)
 	if err != nil {
@@ -93,18 +93,18 @@ func TestFieldSaveGuardsWriteNothing(t *testing.T) {
 	body := document.FieldEdits{Body: ptr("new body\n")}
 
 	var conflict *shared.ConflictError
-	if err := SaveFields(root, fullscreen, document.FieldEdits{Milestone: ptr("v2")}, "stale"); !errors.As(err, &conflict) {
+	if err := SaveFields(at(t, root), fullscreen, document.FieldEdits{Milestone: ptr("v2")}, "stale"); !errors.As(err, &conflict) {
 		t.Errorf("stale hash = %v, want a conflict", err)
 	}
 	for name, save := range map[string]func() error{
 		"flow mapping key": func() error {
-			return SaveFields(root, "flow", document.FieldEdits{Milestone: ptr("v2"), Body: ptr("new\n")}, hash("flow"))
+			return SaveFields(at(t, root), "flow", document.FieldEdits{Milestone: ptr("v2"), Body: ptr("new\n")}, hash("flow"))
 		},
-		"broken fence, body only":  func() error { return SaveFields(root, "unfenced", body, hash("unfenced")) },
-		"invalid yaml, body only":  func() error { return SaveFields(root, "invalid", body, hash("invalid")) },
-		"sequence root, body only": func() error { return SaveFields(root, "sequence", body, hash("sequence")) },
+		"broken fence, body only":  func() error { return SaveFields(at(t, root), "unfenced", body, hash("unfenced")) },
+		"invalid yaml, body only":  func() error { return SaveFields(at(t, root), "invalid", body, hash("invalid")) },
+		"sequence root, body only": func() error { return SaveFields(at(t, root), "sequence", body, hash("sequence")) },
 		"clearing a malformed kind": func() error {
-			return SaveFields(root, "task", document.FieldEdits{Title: ptr("B"), Kind: ptr("")}, hash("task"))
+			return SaveFields(at(t, root), "task", document.FieldEdits{Title: ptr("B"), Kind: ptr("")}, hash("task"))
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -116,7 +116,7 @@ func TestFieldSaveGuardsWriteNothing(t *testing.T) {
 			assertTree(t, root, before, nil)
 		})
 	}
-	if err := SaveFields(root, fullscreen, document.FieldEdits{Kind: ptr("story"), Subsystems: ptr([]string{})}, hash(fullscreen)); err != nil {
+	if err := SaveFields(at(t, root), fullscreen, document.FieldEdits{Kind: ptr("story"), Subsystems: ptr([]string{})}, hash(fullscreen)); err != nil {
 		t.Errorf("no-op = %v", err)
 	}
 	assertTree(t, root, before, nil)

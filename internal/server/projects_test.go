@@ -36,8 +36,8 @@ func TestResolve(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w.Root() != root {
-		t.Errorf("root: %q, want %q", w.Root(), root)
+	if w.Location().Root != root {
+		t.Errorf("root: %q, want %q", w.Location().Root, root)
 	}
 
 	_, err = p.Resolve("missing")

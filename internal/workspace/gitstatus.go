@@ -21,10 +21,14 @@ type GitStatus struct {
 }
 
 // GitStatus shells out to `git status --porcelain` scoped to the roadmap
-// directory — read-only, fresh per call, and modified, staged, and
+// directory, in the worktree that holds it — read-only, fresh per call, and modified, staged, and
 // untracked all count: every one is work the operator hasn't committed.
 func (w *Workspace) GitStatus() GitStatus {
-	git := gitstatus.Read(w.root, RoadmapRel)
+	worktree, scope, ok := w.loc.GitScope(roadmapName)
+	if !ok {
+		return GitStatus{}
+	}
+	git := gitstatus.Read(worktree, scope)
 	if !git.Known {
 		return GitStatus{}
 	}

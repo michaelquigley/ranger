@@ -47,7 +47,7 @@ func (s *Server) SaveV2Search(_ context.Context, req *api.SaveV2SearchReq, param
 		return &api.SaveV2SearchBadRequest{Message: wrong.Message}, nil
 	}
 	search := model.SavedSearch{Name: req.Name, Criteria: model.SearchCriteria(req.Criteria)}
-	err = v2.SaveSearch(project.Root(), search, req.ExpectedVersion)
+	err = v2.SaveSearch(project.Location(), search, req.ExpectedVersion)
 	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
 		return conflict, nil
 	} else if refusal != "" {
@@ -55,7 +55,7 @@ func (s *Server) SaveV2Search(_ context.Context, req *api.SaveV2SearchReq, param
 	} else if fault != nil {
 		return nil, fault
 	}
-	return freshV2Project(project.Root(), params.Project)
+	return freshV2Project(project.Location(), params.Project)
 }
 
 func (s *Server) RemoveV2Search(_ context.Context, req *api.RemoveV2SearchReq, params api.RemoveV2SearchParams) (api.RemoveV2SearchRes, error) {
@@ -69,7 +69,7 @@ func (s *Server) RemoveV2Search(_ context.Context, req *api.RemoveV2SearchReq, p
 	if wrong != nil {
 		return &api.RemoveV2SearchBadRequest{Message: wrong.Message}, nil
 	}
-	err = v2.RemoveSearch(project.Root(), req.Name, req.ExpectedVersion)
+	err = v2.RemoveSearch(project.Location(), req.Name, req.ExpectedVersion)
 	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
 		return conflict, nil
 	} else if refusal != "" {
@@ -77,7 +77,7 @@ func (s *Server) RemoveV2Search(_ context.Context, req *api.RemoveV2SearchReq, p
 	} else if fault != nil {
 		return nil, fault
 	}
-	return freshV2Project(project.Root(), params.Project)
+	return freshV2Project(project.Location(), params.Project)
 }
 
 func (s *Server) CaptureV2Item(_ context.Context, req *api.CaptureV2ItemReq, params api.CaptureV2ItemParams) (api.CaptureV2ItemRes, error) {
@@ -99,7 +99,7 @@ func (s *Server) CaptureV2Item(_ context.Context, req *api.CaptureV2ItemReq, par
 	if slug.FromTitle(req.Title) == "" {
 		return &api.CaptureV2ItemBadRequest{Message: "title reduces to an empty slug; there is no directory name to derive"}, nil
 	}
-	root := project.Root()
+	root := project.Location()
 	// a degraded project refuses with its repository error, bytes untouched.
 	if _, err := v2.Load(root); err != nil {
 		return nil, err
@@ -146,7 +146,7 @@ func (s *Server) SetV2State(_ context.Context, req *api.SetV2StateReq, params ap
 	if p, ok := req.Place.Get(); ok {
 		place = &v2.Placement{View: model.ViewName(p.View), Anchor: anchor(p.Before, p.After), ExpectedVersion: p.ExpectedVersion}
 	}
-	err = v2.Transition(project.Root(), params.Slug, model.State(req.State), req.ExpectedHash, place)
+	err = v2.Transition(project.Location(), params.Slug, model.State(req.State), req.ExpectedHash, place)
 	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
 		return conflict, nil
 	} else if refusal != "" {
@@ -154,7 +154,7 @@ func (s *Server) SetV2State(_ context.Context, req *api.SetV2StateReq, params ap
 	} else if fault != nil {
 		return nil, fault
 	}
-	return freshV2Project(project.Root(), params.Project)
+	return freshV2Project(project.Location(), params.Project)
 }
 
 func (s *Server) SaveV2Content(_ context.Context, req *api.SaveV2ContentReq, params api.SaveV2ContentParams) (api.SaveV2ContentRes, error) {
@@ -168,7 +168,7 @@ func (s *Server) SaveV2Content(_ context.Context, req *api.SaveV2ContentReq, par
 	if wrong != nil {
 		return &api.SaveV2ContentBadRequest{Message: wrong.Message}, nil
 	}
-	err = v2.SaveContent(project.Root(), params.Slug, []byte(req.Content), req.ExpectedHash)
+	err = v2.SaveContent(project.Location(), params.Slug, []byte(req.Content), req.ExpectedHash)
 	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
 		return conflict, nil
 	} else if refusal != "" {
@@ -176,7 +176,7 @@ func (s *Server) SaveV2Content(_ context.Context, req *api.SaveV2ContentReq, par
 	} else if fault != nil {
 		return nil, fault
 	}
-	return freshV2Project(project.Root(), params.Project)
+	return freshV2Project(project.Location(), params.Project)
 }
 
 func (s *Server) PatchV2Fields(_ context.Context, req *api.PatchV2FieldsReq, params api.PatchV2FieldsParams) (api.PatchV2FieldsRes, error) {
@@ -190,7 +190,7 @@ func (s *Server) PatchV2Fields(_ context.Context, req *api.PatchV2FieldsReq, par
 	if wrong != nil {
 		return &api.PatchV2FieldsBadRequest{Message: wrong.Message}, nil
 	}
-	err = v2.SaveFields(project.Root(), params.Slug, fieldEdits(req), req.ExpectedHash)
+	err = v2.SaveFields(project.Location(), params.Slug, fieldEdits(req), req.ExpectedHash)
 	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
 		return conflict, nil
 	} else if refusal != "" {
@@ -198,7 +198,7 @@ func (s *Server) PatchV2Fields(_ context.Context, req *api.PatchV2FieldsReq, par
 	} else if fault != nil {
 		return nil, fault
 	}
-	return freshV2Project(project.Root(), params.Project)
+	return freshV2Project(project.Location(), params.Project)
 }
 
 // fieldEdits maps the sparse request onto the patch: an omitted field stays
@@ -233,7 +233,7 @@ func (s *Server) DeleteV2Item(_ context.Context, req *api.DeleteV2ItemReq, param
 	if wrong != nil {
 		return &api.DeleteV2ItemBadRequest{Message: wrong.Message}, nil
 	}
-	err = v2.Delete(project.Root(), params.Slug, req.ExpectedHash, req.ExpectedRoadmapVersion, req.ExpectedQueueVersion)
+	err = v2.Delete(project.Location(), params.Slug, req.ExpectedHash, req.ExpectedRoadmapVersion, req.ExpectedQueueVersion)
 	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
 		return conflict, nil
 	} else if refusal != "" {
@@ -241,7 +241,7 @@ func (s *Server) DeleteV2Item(_ context.Context, req *api.DeleteV2ItemReq, param
 	} else if fault != nil {
 		return nil, fault
 	}
-	return freshV2Project(project.Root(), params.Project)
+	return freshV2Project(project.Location(), params.Project)
 }
 
 func (s *Server) PlaceV2Item(_ context.Context, req *api.PlaceV2ItemReq, params api.PlaceV2ItemParams) (api.PlaceV2ItemRes, error) {
@@ -255,7 +255,7 @@ func (s *Server) PlaceV2Item(_ context.Context, req *api.PlaceV2ItemReq, params 
 	if wrong != nil {
 		return &api.PlaceV2ItemBadRequest{Message: wrong.Message}, nil
 	}
-	err = v2.Place(project.Root(), model.ViewName(params.View), req.Slug, anchor(req.Before, req.After), req.ExpectedVersion)
+	err = v2.Place(project.Location(), model.ViewName(params.View), req.Slug, anchor(req.Before, req.After), req.ExpectedVersion)
 	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
 		return conflict, nil
 	} else if refusal != "" {
@@ -263,7 +263,7 @@ func (s *Server) PlaceV2Item(_ context.Context, req *api.PlaceV2ItemReq, params 
 	} else if fault != nil {
 		return nil, fault
 	}
-	return freshV2Project(project.Root(), params.Project)
+	return freshV2Project(project.Location(), params.Project)
 }
 
 func (s *Server) RemoveV2Item(_ context.Context, req *api.RemoveV2ItemReq, params api.RemoveV2ItemParams) (api.RemoveV2ItemRes, error) {
@@ -277,7 +277,7 @@ func (s *Server) RemoveV2Item(_ context.Context, req *api.RemoveV2ItemReq, param
 	if wrong != nil {
 		return &api.RemoveV2ItemBadRequest{Message: wrong.Message}, nil
 	}
-	err = v2.Unplace(project.Root(), model.ViewName(params.View), req.Slug, req.ExpectedVersion)
+	err = v2.Unplace(project.Location(), model.ViewName(params.View), req.Slug, req.ExpectedVersion)
 	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
 		return conflict, nil
 	} else if refusal != "" {
@@ -285,5 +285,5 @@ func (s *Server) RemoveV2Item(_ context.Context, req *api.RemoveV2ItemReq, param
 	} else if fault != nil {
 		return nil, fault
 	}
-	return freshV2Project(project.Root(), params.Project)
+	return freshV2Project(project.Location(), params.Project)
 }

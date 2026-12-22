@@ -70,7 +70,7 @@ func TestDirtyAbsentWithoutGit(t *testing.T) {
 // board, and the project index — and the untouched sibling stays clean.
 func TestDirtySurfaces(t *testing.T) {
 	s, w := fixture(t, true)
-	gitify(t, w.Root())
+	gitify(t, w.Location().Root)
 
 	res, err := s.GetBoard(context.Background(), api.GetBoardParams{Project: "test"})
 	board := mustBoard(t, res, err)
@@ -78,7 +78,7 @@ func TestDirtySurfaces(t *testing.T) {
 		t.Errorf("committed board must report clean: %+v", board.Dirty)
 	}
 
-	path := filepath.Join(w.Root(), "docs", "future", "roadmap", "retry-semantics.md")
+	path := filepath.Join(w.Location().Root, "docs", "future", "roadmap", "retry-semantics.md")
 	if err := os.WriteFile(path, []byte(retryItem+"\nedited.\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

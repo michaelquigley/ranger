@@ -11,6 +11,7 @@ import (
 	"github.com/michaelquigley/ranger/internal/api"
 	"github.com/michaelquigley/ranger/internal/config"
 	"github.com/michaelquigley/ranger/internal/document"
+	"github.com/michaelquigley/ranger/internal/future"
 	"github.com/michaelquigley/ranger/internal/workspace"
 )
 
@@ -58,7 +59,7 @@ func fixture(t *testing.T, withOrder bool) (*Server, *workspace.Workspace) {
 			t.Fatal(err)
 		}
 	}
-	w := workspace.New(root)
+	w := workspace.New(future.Location{Root: root, Dir: filepath.Join(root, "docs", "future")})
 	cfg := &config.Config{
 		Projects: []config.ProjectRef{{Root: root, Name: "test"}},
 		Default:  "test",
@@ -291,7 +292,7 @@ func TestTransitionReturnsFreshBoard(t *testing.T) {
 func TestPartialTwoFileFailureIsReportedVerbatim(t *testing.T) {
 	s, w := fixture(t, true)
 	hash, orderVersion := hashes(t, w, "retry-semantics.md")
-	orderPath := filepath.Join(w.Root(), "docs", "future", "roadmap", ".ranger", "order.yaml")
+	orderPath := filepath.Join(w.Location().Root, "docs", "future", "roadmap", ".ranger", "order.yaml")
 	if err := os.Chmod(orderPath, 0o444); err != nil {
 		t.Fatal(err)
 	}
@@ -343,7 +344,7 @@ func TestCreateItem(t *testing.T) {
 				t.Fatalf("res = %#v", res)
 			}
 		}
-		entries, _ := os.ReadDir(filepath.Join(w.Root(), "docs", "future", "roadmap"))
+		entries, _ := os.ReadDir(filepath.Join(w.Location().Root, "docs", "future", "roadmap"))
 		for _, e := range entries {
 			if strings.HasPrefix(e.Name(), ".capture-") {
 				t.Errorf("prevalidated capture left a draft: %s", e.Name())

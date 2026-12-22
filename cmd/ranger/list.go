@@ -21,7 +21,7 @@ func newListCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			convention, err := v2.Detect(w.Root())
+			convention, err := v2.Detect(w.Location())
 			if err != nil {
 				return err
 			}

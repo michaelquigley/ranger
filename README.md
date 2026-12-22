@@ -62,7 +62,7 @@ The v1 board itself: five lanes in lifecycle order, embedded in the binary and f
 
 ## Load-bearing rules
 
-- **The tool never writes git.** All persistence is working-tree file writes, and the operator owns history. Reading is the one exception — a read-only `git status` powers the uncommitted highlights — and ranger stays a reader: it never stages, commits, or pushes anything.
+- **The tool never writes git.** All persistence is working-tree file writes, and the operator owns history. Reading is the one exception — a read-only `git status`, run in the worktree that holds the roadmap files, powers the uncommitted highlights — and ranger stays a reader: it never stages, commits, or pushes anything.
 - **Parsed reads, hand-patched writes.** ranger reads through a YAML parser but writes by surgical byte-level line patching — never a decode-and-encode cycle. Your comments, spacing, and unknown fields survive every gesture.
 - **Guarded gestures.** Every write verifies the file's hash against the snapshot the gesture was computed from; a mismatch is a conflict and a reload, never a blind retry.
 - **The convention is primary.** Nothing about the format exists only in the tool's understanding — the files are fully legible, and editable, without ranger present.
@@ -89,7 +89,9 @@ ranger state retry-semantics-v2 horizon
 
 In a v2 project, capture lands the item as `docs/future/<slug>/index.md`, `ranger state <item> <state>` sets the state and `since` in that file alone, and `ranger list` refuses. `ranger serve` serves the v2 UI at the address it prints, where capture, drag, the view control, raw edit and delete work in the browser, and `ranger roadmap`, `ranger queue`, `ranger needs`, `ranger show <item>` and `ranger flags` print the same surfaces in the terminal.
 
-Root discovery walks upward. At each directory, Ranger checks for `docs/future/roadmap/` and `docs/future/.ranger/` before checking for a `.git` entry. The first directory that claims the walk becomes the project root, so a nested repository keeps its own items.
+Root discovery walks upward. At each directory, Ranger checks for a symlink at `docs/future`, then `docs/future/roadmap/` and `docs/future/.ranger/`, before checking for a `.git` entry. The first directory that claims the walk becomes the project root, so a nested repository keeps its own items.
+
+`docs/future` can be a symlink to a roadmap kept in another checkout, such as `docs/future -> ../../zrok-meta/future/`. Ranger follows that one link in both conventions. The project keeps its name, every gesture reads and writes the files in the link's destination, and the uncommitted highlights come from the checkout that holds them. A broken link is an error that names it, and Ranger never creates a roadmap to replace it.
 
 ## Status
 

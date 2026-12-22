@@ -8,20 +8,22 @@ import (
 	"path/filepath"
 	"strings"
 
-	v2 "github.com/michaelquigley/ranger/internal/v2/workspace"
-	"github.com/michaelquigley/ranger/internal/workspace"
+	"github.com/michaelquigley/ranger/internal/future"
 )
 
 // ProjectAssets serves the named project's roadmap files through Assets.
 func ProjectAssets(projects *Projects) http.Handler {
-	return projectAssets(projects, workspace.RoadmapRel)
+	return projectAssets(projects, "roadmap")
 }
 
 // FutureAssets serves the named project's future files through Assets.
 func FutureAssets(projects *Projects) http.Handler {
-	return projectAssets(projects, v2.FutureRel)
+	return projectAssets(projects, "")
 }
 
+// projectAssets resolves docs/future for each request and serves scope
+// below it. serving a file needs no project load and no marker; a
+// location that cannot be resolved is a 404, like any missing file.
 func projectAssets(projects *Projects, scope string) http.Handler {
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		name, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
@@ -39,9 +41,14 @@ func projectAssets(projects *Projects, scope string) http.Handler {
 			http.Error(rw, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		loc, err := future.Resolve(root)
+		if err != nil {
+			http.NotFound(rw, r)
+			return
+		}
 		scoped := r.Clone(r.Context())
 		scoped.URL.Path = "/" + rest
-		Assets(filepath.Join(root, filepath.FromSlash(scope))).ServeHTTP(rw, scoped)
+		Assets(filepath.Join(loc.Dir, scope)).ServeHTTP(rw, scoped)
 	})
 }
 
@@ -49,11 +56,10 @@ func projectAssets(projects *Projects, scope string) http.Handler {
 // images and attachments item bodies reference. fresh disk read per
 // request, files only: a directory request 404s rather than listing. no
 // dot-prefixed component is ever served and no symlink component is
-// followed — assets are real files physically under the roadmap
-// directory, so the no-git boundary holds on this route without the code
-// ever naming .git. the root itself is verified non-symlink per request,
-// which closes the last door: nothing this handler opens can be git
-// metadata, categorically.
+// followed — assets are real files physically under the served directory.
+// that directory is verified non-symlink per request, and the project
+// routes pass one future.Resolve has already kept out of git metadata, so
+// nothing this handler opens can be git metadata.
 func Assets(dir string) http.Handler {
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {

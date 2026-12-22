@@ -80,7 +80,7 @@ func gestureFixture(t *testing.T, name string) (string, *Snapshot, map[string]st
 	t.Helper()
 	fixedToday(t, "2026-11-30")
 	root := copyFixture(t, name)
-	snap, err := Load(root)
+	snap, err := Load(at(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ const (
 
 func TestStateChangeWritesOneFile(t *testing.T) {
 	root, snap, before := gestureFixture(t, "screeningroom")
-	if err := Transition(root, unwatched, model.Horizon, snap.Items[unwatched].Hash, nil); err != nil {
+	if err := Transition(at(t, root), unwatched, model.Horizon, snap.Items[unwatched].Hash, nil); err != nil {
 		t.Fatal(err)
 	}
 	assertTree(t, root, before, map[string]string{index(unwatched): `---
@@ -109,7 +109,7 @@ created: 2026-10-15
 
 Remove the Resume card when the movie is marked unwatched.
 `})
-	after, err := Load(root)
+	after, err := Load(at(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ Remove the Resume card when the movie is marked unwatched.
 func TestMoveBackToInboxKeepsViewLines(t *testing.T) {
 	root, snap, before := gestureFixture(t, "screeningroom")
 	place := &Placement{View: model.Queue, Anchor: document.Anchor{Before: lookAndFeel}, ExpectedVersion: snap.Queue.Version}
-	if err := Transition(root, fullscreen, model.Inbox, snap.Items[fullscreen].Hash, place); err != nil {
+	if err := Transition(at(t, root), fullscreen, model.Inbox, snap.Items[fullscreen].Hash, place); err != nil {
 		t.Fatal(err)
 	}
 	assertTree(t, root, before, map[string]string{index(fullscreen): `---
@@ -141,7 +141,7 @@ Make the fullscreen action work from the client.
 func TestRepeatingTheCurrentStateWritesNothing(t *testing.T) {
 	root, snap, before := gestureFixture(t, "screeningroom")
 	fixedToday(t, "2026-12-05")
-	if err := Transition(root, fullscreen, model.Pending, snap.Items[fullscreen].Hash, nil); err != nil {
+	if err := Transition(at(t, root), fullscreen, model.Pending, snap.Items[fullscreen].Hash, nil); err != nil {
 		t.Fatal(err)
 	}
 	assertTree(t, root, before, nil)
@@ -152,7 +152,7 @@ func TestRepeatingTheCurrentStateWritesNothing(t *testing.T) {
 func inboxItem(t *testing.T, root string) (*Snapshot, map[string]string) {
 	t.Helper()
 	writeFixtureFile(t, filepath.Join(root, index("new-idea")), "---\ntitle: new idea\nstate: inbox\ncreated: 2026-11-29\n---\n")
-	snap, err := Load(root)
+	snap, err := Load(at(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestDragOutOfInboxPlacesInOneView(t *testing.T) {
 	root, _, _ := gestureFixture(t, "screeningroom")
 	snap, before := inboxItem(t, root)
 	place := &Placement{View: model.Queue, Anchor: document.Anchor{Before: fullscreen}, ExpectedVersion: snap.Queue.Version}
-	if err := Transition(root, "new-idea", model.Pending, snap.Items["new-idea"].Hash, place); err != nil {
+	if err := Transition(at(t, root), "new-idea", model.Pending, snap.Items["new-idea"].Hash, place); err != nil {
 		t.Fatal(err)
 	}
 	assertTree(t, root, before, map[string]string{
@@ -178,7 +178,7 @@ func TestBuildingTakesNoPosition(t *testing.T) {
 
 	// a new line goes to the end, whatever the anchor says.
 	place := &Placement{View: model.Roadmap, Anchor: document.Anchor{Before: lookAndFeel}, ExpectedVersion: snap.Roadmap.Version}
-	if err := Transition(root, "new-idea", model.Building, snap.Items["new-idea"].Hash, place); err != nil {
+	if err := Transition(at(t, root), "new-idea", model.Building, snap.Items["new-idea"].Hash, place); err != nil {
 		t.Fatal(err)
 	}
 	assertTree(t, root, before, map[string]string{
@@ -189,7 +189,7 @@ func TestBuildingTakesNoPosition(t *testing.T) {
 	// a line the view already holds stays where it is.
 	snap, before = reload(t, root)
 	place = &Placement{View: model.Queue, Anchor: document.Anchor{Before: lookAndFeel}, ExpectedVersion: snap.Queue.Version}
-	if err := Transition(root, unwatched, model.Evaluating, snap.Items[unwatched].Hash, place); err != nil {
+	if err := Transition(at(t, root), unwatched, model.Evaluating, snap.Items[unwatched].Hash, place); err != nil {
 		t.Fatal(err)
 	}
 	if got := tree(t, root)[queueRel]; got != before[queueRel] {
@@ -199,7 +199,7 @@ func TestBuildingTakesNoPosition(t *testing.T) {
 
 func reload(t *testing.T, root string) (*Snapshot, map[string]string) {
 	t.Helper()
-	snap, err := Load(root)
+	snap, err := Load(at(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +208,7 @@ func reload(t *testing.T, root string) (*Snapshot, map[string]string) {
 
 func TestAMoveChangesOneLinesPosition(t *testing.T) {
 	root, snap, before := gestureFixture(t, "screeningroom")
-	if err := Place(root, model.Queue, unwatched, document.Anchor{Before: fullscreen}, snap.Queue.Version); err != nil {
+	if err := Place(at(t, root), model.Queue, unwatched, document.Anchor{Before: fullscreen}, snap.Queue.Version); err != nil {
 		t.Fatal(err)
 	}
 	assertTree(t, root, before, map[string]string{
@@ -218,11 +218,11 @@ func TestAMoveChangesOneLinesPosition(t *testing.T) {
 
 func TestRemovingTheLastEntryKeepsComments(t *testing.T) {
 	root, snap, before := gestureFixture(t, "baab")
-	if err := Unplace(root, model.Queue, score, snap.Queue.Version); err != nil {
+	if err := Unplace(at(t, root), model.Queue, score, snap.Queue.Version); err != nil {
 		t.Fatal(err)
 	}
 	assertTree(t, root, before, map[string]string{queueRel: "# Studio handoffs\n"})
-	after, err := Load(root)
+	after, err := Load(at(t, root))
 	if err != nil || after.Queue.Err != nil || len(after.Queue.Entries) != 0 {
 		t.Fatalf("emptied queue: %+v, %v", after.Queue, err)
 	}
@@ -232,7 +232,7 @@ func TestAWriteToAFlowViewLeavesOnePerLine(t *testing.T) {
 	root, _, _ := gestureFixture(t, "screeningroom")
 	writeFixtureFile(t, filepath.Join(root, roadmapRel), "[look-and-feel-pass]\n")
 	snap, before := reload(t, root)
-	if err := Place(root, model.Roadmap, fullscreen, document.Anchor{}, snap.Roadmap.Version); err != nil {
+	if err := Place(at(t, root), model.Roadmap, fullscreen, document.Anchor{}, snap.Roadmap.Version); err != nil {
 		t.Fatal(err)
 	}
 	assertTree(t, root, before, map[string]string{roadmapRel: "- look-and-feel-pass\n- fullscreen-in-the-client\n"})
@@ -247,7 +247,7 @@ func TestAnAbsentViewIsCreated(t *testing.T) {
 	if snap.Roadmap.Version != shared.VersionAbsent {
 		t.Fatalf("version = %q", snap.Roadmap.Version)
 	}
-	if err := Place(root, model.Roadmap, fullscreen, document.Anchor{}, shared.VersionAbsent); err != nil {
+	if err := Place(at(t, root), model.Roadmap, fullscreen, document.Anchor{}, shared.VersionAbsent); err != nil {
 		t.Fatal(err)
 	}
 	assertTree(t, root, before, map[string]string{roadmapRel: "- fullscreen-in-the-client\n"})
@@ -258,17 +258,17 @@ func TestStaleGuardsRefuseWithNothingWritten(t *testing.T) {
 	hash := snap.Items[fullscreen].Hash
 	place := &Placement{View: model.Queue, ExpectedVersion: "stale"}
 	for name, gesture := range map[string]func() error{
-		"state, stale hash":  func() error { return Transition(root, fullscreen, model.Horizon, "stale", nil) },
-		"state, stale view":  func() error { return Transition(root, fullscreen, model.Horizon, hash, place) },
-		"place, stale view":  func() error { return Place(root, model.Queue, fullscreen, document.Anchor{}, "stale") },
-		"remove, stale view": func() error { return Unplace(root, model.Queue, fullscreen, "stale") },
-		"save, stale hash":   func() error { return SaveContent(root, fullscreen, []byte("x"), "stale") },
+		"state, stale hash":  func() error { return Transition(at(t, root), fullscreen, model.Horizon, "stale", nil) },
+		"state, stale view":  func() error { return Transition(at(t, root), fullscreen, model.Horizon, hash, place) },
+		"place, stale view":  func() error { return Place(at(t, root), model.Queue, fullscreen, document.Anchor{}, "stale") },
+		"remove, stale view": func() error { return Unplace(at(t, root), model.Queue, fullscreen, "stale") },
+		"save, stale hash":   func() error { return SaveContent(at(t, root), fullscreen, []byte("x"), "stale") },
 		"delete, stale hash": func() error {
-			return Delete(root, fullscreen, "stale", snap.Roadmap.Version, snap.Queue.Version)
+			return Delete(at(t, root), fullscreen, "stale", snap.Roadmap.Version, snap.Queue.Version)
 		},
-		"delete, stale view": func() error { return Delete(root, fullscreen, hash, snap.Roadmap.Version, "stale") },
+		"delete, stale view": func() error { return Delete(at(t, root), fullscreen, hash, snap.Roadmap.Version, "stale") },
 		"absent expected, file present": func() error {
-			return Place(root, model.Queue, fullscreen, document.Anchor{}, shared.VersionAbsent)
+			return Place(at(t, root), model.Queue, fullscreen, document.Anchor{}, shared.VersionAbsent)
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -287,14 +287,14 @@ func TestRefusalsWriteNothing(t *testing.T) {
 	writeFixtureFile(t, filepath.Join(root, roadmapRel), "- [broken\n")
 	snap, before := reload(t, root)
 	for name, gesture := range map[string]func() error{
-		"flow mapping": func() error { return Transition(root, "flow", model.Horizon, snap.Items["flow"].Hash, nil) },
+		"flow mapping": func() error { return Transition(at(t, root), "flow", model.Horizon, snap.Items["flow"].Hash, nil) },
 		"unreadable view": func() error {
-			return Place(root, model.Roadmap, fullscreen, document.Anchor{}, snap.Roadmap.Version)
+			return Place(at(t, root), model.Roadmap, fullscreen, document.Anchor{}, snap.Roadmap.Version)
 		},
 		"anchor not in the view": func() error {
-			return Place(root, model.Queue, fullscreen, document.Anchor{Before: "nowhere"}, snap.Queue.Version)
+			return Place(at(t, root), model.Queue, fullscreen, document.Anchor{Before: "nowhere"}, snap.Queue.Version)
 		},
-		"no such item": func() error { return Place(root, model.Queue, "nowhere", document.Anchor{}, snap.Queue.Version) },
+		"no such item": func() error { return Place(at(t, root), model.Queue, "nowhere", document.Anchor{}, snap.Queue.Version) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			var refusal *Refusal
@@ -309,7 +309,7 @@ func TestRefusalsWriteNothing(t *testing.T) {
 func TestSaveContentIsVerbatimWithNoSideEffects(t *testing.T) {
 	root, snap, before := gestureFixture(t, "screeningroom")
 	content := "---\ntitle: fullscreen in the client\nstate: building\ncreated: 2026-10-15\n---\nhand edit\n"
-	if err := SaveContent(root, fullscreen, []byte(content), snap.Items[fullscreen].Hash); err != nil {
+	if err := SaveContent(at(t, root), fullscreen, []byte(content), snap.Items[fullscreen].Hash); err != nil {
 		t.Fatal(err)
 	}
 	assertTree(t, root, before, map[string]string{index(fullscreen): content})
@@ -319,7 +319,7 @@ func TestDeleteRemovesTheWholeItemAndItsLines(t *testing.T) {
 	root, _, _ := gestureFixture(t, "baab")
 	writeFixtureFile(t, filepath.Join(root, "docs/future", score, "sketch.png"), "\x89PNG")
 	snap, before := reload(t, root)
-	if err := Delete(root, score, snap.Items[score].Hash, snap.Roadmap.Version, snap.Queue.Version); err != nil {
+	if err := Delete(at(t, root), score, snap.Items[score].Hash, snap.Roadmap.Version, snap.Queue.Version); err != nil {
 		t.Fatal(err)
 	}
 	var gone []string
@@ -339,13 +339,13 @@ func TestDeleteRemovesTheWholeItemAndItsLines(t *testing.T) {
 
 func TestDeleteLeavesOtherItemsLinks(t *testing.T) {
 	root, snap, before := gestureFixture(t, "screeningroom")
-	if err := Delete(root, fullscreen, snap.Items[fullscreen].Hash, snap.Roadmap.Version, snap.Queue.Version); err != nil {
+	if err := Delete(at(t, root), fullscreen, snap.Items[fullscreen].Hash, snap.Roadmap.Version, snap.Queue.Version); err != nil {
 		t.Fatal(err)
 	}
 	assertTree(t, root, before,
 		map[string]string{queueRel: "- look-and-feel-pass\n- mark-unwatched-leaves-a-resume-card\n"},
 		index(fullscreen))
-	after, err := Load(root)
+	after, err := Load(at(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -362,11 +362,11 @@ func TestDeleteLeavesOtherItemsLinks(t *testing.T) {
 
 func TestCapture(t *testing.T) {
 	root, _, before := gestureFixture(t, "screeningroom")
-	temp, err := CreateDraft(root, "queue the next thing", "")
+	temp, err := CreateDraft(at(t, root), "queue the next thing", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	fin, err := FinalizeDraft(root, temp)
+	fin, err := FinalizeDraft(at(t, root), temp)
 	if err != nil || fin.Outcome != Finalized || fin.Slug != "queue-the-next-thing" {
 		t.Fatalf("fin = %+v, err = %v", fin, err)
 	}
@@ -388,11 +388,11 @@ func TestCaptureOutcomesKeepTheDraft(t *testing.T) {
 	} {
 		t.Run(tt.title, func(t *testing.T) {
 			before := tree(t, root)
-			temp, err := CreateDraft(root, tt.title, "")
+			temp, err := CreateDraft(at(t, root), tt.title, "")
 			if err != nil {
 				t.Fatal(err)
 			}
-			fin, err := FinalizeDraft(root, temp)
+			fin, err := FinalizeDraft(at(t, root), temp)
 			if err != nil || fin.Outcome != tt.outcome {
 				t.Fatalf("fin = %+v, err = %v", fin, err)
 			}
@@ -412,7 +412,7 @@ func TestCaptureOutcomesKeepTheDraft(t *testing.T) {
 // read through, and nothing lands.
 func TestCaptureRefusesASymlinkedDraft(t *testing.T) {
 	root, _, _ := gestureFixture(t, "screeningroom")
-	temp, err := CreateDraft(root, "elsewhere", "")
+	temp, err := CreateDraft(at(t, root), "elsewhere", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -425,7 +425,7 @@ func TestCaptureRefusesASymlinkedDraft(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := tree(t, root)
-	fin, err := FinalizeDraft(root, temp)
+	fin, err := FinalizeDraft(at(t, root), temp)
 	if !errors.Is(err, errSymlink) {
 		t.Fatalf("fin = %+v, err = %v, want a symlink refusal", fin, err)
 	}

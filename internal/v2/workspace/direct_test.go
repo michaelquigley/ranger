@@ -31,18 +31,18 @@ func TestAnchoredItemRepairsThroughRawSave(t *testing.T) {
 
 	// the state change interprets the file, so it refuses too.
 	var refusal *Refusal
-	if err := Transition(root, "anchored", model.Horizon, item.Hash, nil); !errors.As(err, &refusal) || !strings.Contains(err.Error(), "&pool") {
+	if err := Transition(at(t, root), "anchored", model.Horizon, item.Hash, nil); !errors.As(err, &refusal) || !strings.Contains(err.Error(), "&pool") {
 		t.Errorf("state change = %v", err)
 	}
 	stillAliased := strings.Replace(anchored, "x-pool: &pool [spike]\ntags: *pool", "tags: *missing", 1)
-	err := SaveContent(root, "anchored", []byte(stillAliased), item.Hash)
+	err := SaveContent(at(t, root), "anchored", []byte(stillAliased), item.Hash)
 	if !errors.As(err, &refusal) || !strings.Contains(err.Error(), "*missing") || !strings.Contains(err.Error(), "index.md") {
 		t.Fatalf("raw save keeping an alias = %v", err)
 	}
 	assertTree(t, root, before, nil)
 
 	repaired := strings.Replace(stillAliased, "tags: *missing", "tags: [spike]", 1)
-	if err := SaveContent(root, "anchored", []byte(repaired), item.Hash); err != nil {
+	if err := SaveContent(at(t, root), "anchored", []byte(repaired), item.Hash); err != nil {
 		t.Fatal(err)
 	}
 	assertTree(t, root, before, map[string]string{index("anchored"): repaired})
@@ -52,19 +52,19 @@ func TestAnchoredItemRepairsThroughRawSave(t *testing.T) {
 
 	// unrelated malformed content still lands, as it always has.
 	broken := "---\ntitle: [unterminated\n---\n"
-	if err := SaveContent(root, "anchored", []byte(broken), shared.Hash([]byte(repaired))); err != nil {
+	if err := SaveContent(at(t, root), "anchored", []byte(broken), shared.Hash([]byte(repaired))); err != nil {
 		t.Errorf("malformed raw save = %v", err)
 	}
 }
 
 func TestCaptureRefusesAnAnchoredDraft(t *testing.T) {
 	root, _, before := gestureFixture(t, "screeningroom")
-	temp, err := CreateDraft(root, "anchored", "")
+	temp, err := CreateDraft(at(t, root), "anchored", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	writeFixtureFile(t, temp, anchored)
-	fin, err := FinalizeDraft(root, temp)
+	fin, err := FinalizeDraft(at(t, root), temp)
 	if err != nil || fin.Outcome != Refused || fin.TempPath != temp || !strings.Contains(fin.Reason, "&pool") {
 		t.Fatalf("fin = %+v, err = %v", fin, err)
 	}
@@ -76,8 +76,8 @@ func TestCaptureRefusesAnAnchoredDraft(t *testing.T) {
 // view, which fails only that view.
 func TestAnchorsInConventionFiles(t *testing.T) {
 	root := copyFixture(t, "screeningroom")
-	writeFixtureFile(t, filepath.Join(root, RangerRel, "queue.yaml"), "- &first look-and-feel-pass\n- fullscreen-in-the-client\n")
-	snapshot, err := Load(root)
+	writeFixtureFile(t, filepath.Join(root, FutureRel, rangerRel, "queue.yaml"), "- &first look-and-feel-pass\n- fullscreen-in-the-client\n")
+	snapshot, err := Load(at(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,18 +86,18 @@ func TestAnchorsInConventionFiles(t *testing.T) {
 		t.Errorf("queue = %+v, roadmap = %+v", snapshot.Queue, snapshot.Roadmap)
 	}
 
-	writeFixtureFile(t, filepath.Join(root, versionRel), "x: &v 2\nversion: *v\n")
-	if _, err := Detect(root); err == nil || !strings.Contains(err.Error(), "version.yaml") || !strings.Contains(err.Error(), "&v") {
+	writeFixtureFile(t, filepath.Join(root, FutureRel, versionRel), "x: &v 2\nversion: *v\n")
+	if _, err := Detect(at(t, root)); err == nil || !strings.Contains(err.Error(), "version.yaml") || !strings.Contains(err.Error(), "&v") {
 		t.Errorf("detect = %v", err)
 	}
 	// an anchor cannot hide in a second document after the marker.
-	writeFixtureFile(t, filepath.Join(root, versionRel), "version: 2\n---\nx: &a b\n")
-	if _, err := Detect(root); err == nil || !strings.Contains(err.Error(), "version.yaml") || !strings.Contains(err.Error(), "line 2: a second YAML document") {
+	writeFixtureFile(t, filepath.Join(root, FutureRel, versionRel), "version: 2\n---\nx: &a b\n")
+	if _, err := Detect(at(t, root)); err == nil || !strings.Contains(err.Error(), "version.yaml") || !strings.Contains(err.Error(), "line 2: a second YAML document") {
 		t.Errorf("detect with a second document = %v", err)
 	}
 	for _, marker := range []string{"---\nversion: 2\n...\n# hand-written\n", "version: 2\n---\n", "version: 2\n---\n# a note\n"} {
-		writeFixtureFile(t, filepath.Join(root, versionRel), marker)
-		if version, err := Detect(root); err != nil || version != V2 {
+		writeFixtureFile(t, filepath.Join(root, FutureRel, versionRel), marker)
+		if version, err := Detect(at(t, root)); err != nil || version != V2 {
 			t.Errorf("detect %q = %v, %v", marker, version, err)
 		}
 	}
@@ -105,18 +105,18 @@ func TestAnchorsInConventionFiles(t *testing.T) {
 
 func TestVocabularyIsOptionalAndLocal(t *testing.T) {
 	root := copyFixture(t, "screeningroom")
-	if vocabulary, err := LoadVocabulary(root); err != nil || vocabulary.Tags.Declared {
+	if vocabulary, err := LoadVocabulary(at(t, root)); err != nil || vocabulary.Tags.Declared {
 		t.Fatalf("absent file = %+v, %v", vocabulary, err)
 	}
 	outside := filepath.Join(t.TempDir(), "metadata.yaml")
 	writeFixtureFile(t, outside, "tags: [spike]\n")
-	if err := os.Symlink(outside, filepath.Join(root, metadataRel)); err != nil {
+	if err := os.Symlink(outside, filepath.Join(root, FutureRel, metadataRel)); err != nil {
 		t.Fatal(err)
 	}
-	if vocabulary, err := LoadVocabulary(root); !errors.Is(err, errSymlink) || vocabulary.Tags.Declared {
+	if vocabulary, err := LoadVocabulary(at(t, root)); !errors.Is(err, errSymlink) || vocabulary.Tags.Declared {
 		t.Errorf("symlinked file = %+v, %v", vocabulary, err)
 	}
-	if _, err := Load(root); err != nil {
+	if _, err := Load(at(t, root)); err != nil {
 		t.Errorf("a broken vocabulary failed the project: %v", err)
 	}
 }
@@ -129,7 +129,7 @@ func TestStateChangeRefusesAMultilineFlowMapping(t *testing.T) {
 	writeFixtureFile(t, filepath.Join(root, index("flow")), multiline)
 	snap, before := reload(t, root)
 	var refusal *Refusal
-	err := Transition(root, "flow", model.Horizon, snap.Items["flow"].Hash, nil)
+	err := Transition(at(t, root), "flow", model.Horizon, snap.Items["flow"].Hash, nil)
 	if !errors.As(err, &refusal) || !strings.Contains(err.Error(), "edit the file by hand") {
 		t.Fatalf("err = %v, want a refusal", err)
 	}

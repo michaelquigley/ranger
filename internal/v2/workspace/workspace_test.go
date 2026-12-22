@@ -8,11 +8,22 @@ import (
 	"testing"
 
 	shared "github.com/michaelquigley/ranger/internal/document"
+	"github.com/michaelquigley/ranger/internal/future"
 	"github.com/michaelquigley/ranger/internal/v2/model"
 )
 
+// at resolves root's docs/future as every caller does.
+func at(t *testing.T, root string) future.Location {
+	t.Helper()
+	loc, err := future.Resolve(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return loc
+}
+
 func TestRehearsals(t *testing.T) {
-	baab, err := Load("testdata/baab")
+	baab, err := Load(at(t, "testdata/baab"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +47,7 @@ func TestRehearsals(t *testing.T) {
 		t.Errorf("BAAB flags = %+v", baab.Project.Flags)
 	}
 
-	screen, err := Load("testdata/screeningroom")
+	screen, err := Load(at(t, "testdata/screeningroom"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +84,7 @@ func TestTitleEditAndMissingTargets(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFixtureFile(t, path, strings.Replace(string(raw), "title: fullscreen in the client", "title: change the window mode", 1))
-	snapshot, err := Load(root)
+	snapshot, err := Load(at(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +99,7 @@ func TestTitleEditAndMissingTargets(t *testing.T) {
 	if err := os.RemoveAll(filepath.Dir(path)); err != nil {
 		t.Fatal(err)
 	}
-	snapshot, err = Load(root)
+	snapshot, err = Load(at(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,9 +117,9 @@ func TestViewErrorsAreIndependent(t *testing.T) {
 	for _, name := range []model.ViewName{model.Roadmap, model.Queue} {
 		t.Run(string(name), func(t *testing.T) {
 			root := copyFixture(t, "screeningroom")
-			path := filepath.Join(root, RangerRel, string(name)+".yaml")
+			path := filepath.Join(root, FutureRel, rangerRel, string(name)+".yaml")
 			writeFixtureFile(t, path, "malformed: [")
-			snapshot, err := Load(root)
+			snapshot, err := Load(at(t, root))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -131,10 +142,10 @@ func TestViewErrorsAreIndependent(t *testing.T) {
 
 func TestDetectionAndSparseProject(t *testing.T) {
 	root := t.TempDir()
-	if version, err := Detect(root); err != nil || version != V1 {
+	if version, err := Detect(at(t, root)); err != nil || version != V1 {
 		t.Fatalf("unclaimed project: version = %v, error = %v", version, err)
 	}
-	marker := filepath.Join(root, versionRel)
+	marker := filepath.Join(root, FutureRel, versionRel)
 	if err := os.MkdirAll(filepath.Dir(marker), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +153,7 @@ func TestDetectionAndSparseProject(t *testing.T) {
 		if value != "" {
 			writeFixtureFile(t, marker, value)
 		}
-		if _, err := Detect(root); err == nil || !strings.Contains(err.Error(), "version.yaml") {
+		if _, err := Detect(at(t, root)); err == nil || !strings.Contains(err.Error(), "version.yaml") {
 			t.Errorf("invalid marker %q: error = %v", value, err)
 		}
 	}
@@ -150,10 +161,10 @@ func TestDetectionAndSparseProject(t *testing.T) {
 	writeFixtureFile(t, filepath.Join(root, FutureRel, "roadmap", "index.md"),
 		"---\ntitle: Roadmap\nstate: inbox\ncreated: 2026-11-24\n---\n")
 	writeFixtureFile(t, filepath.Join(root, FutureRel, ".hidden", "index.md"), "ignored")
-	if version, err := Detect(root); err != nil || version != V2 {
+	if version, err := Detect(at(t, root)); err != nil || version != V2 {
 		t.Fatalf("v2 marker: version = %v, error = %v", version, err)
 	}
-	snapshot, err := Load(root)
+	snapshot, err := Load(at(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,9 +179,9 @@ func TestDetectionAndSparseProject(t *testing.T) {
 	}
 	writeFixtureFile(t, filepath.Join(root, FutureRel, "roadmap", "index.md"),
 		"---\ntitle: Roadmap\nstate: pending\ncreated: 2026-11-24\n---\n")
-	writeFixtureFile(t, filepath.Join(root, RangerRel, "roadmap.yaml"), "- roadmap\n")
-	writeFixtureFile(t, filepath.Join(root, RangerRel, "queue.yaml"), "# no queue entries\n")
-	snapshot, err = Load(root)
+	writeFixtureFile(t, filepath.Join(root, FutureRel, rangerRel, "roadmap.yaml"), "- roadmap\n")
+	writeFixtureFile(t, filepath.Join(root, FutureRel, rangerRel, "queue.yaml"), "# no queue entries\n")
+	snapshot, err = Load(at(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +197,7 @@ func TestBrokenItemStillLoads(t *testing.T) {
 	if err := os.MkdirAll(path, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	snapshot, err := Load(root)
+	snapshot, err := Load(at(t, root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +244,7 @@ func TestSymlinkedOptionalDocumentsCountAsMissing(t *testing.T) {
 			if err := os.Symlink(target, link); err != nil {
 				t.Fatal(err)
 			}
-			snapshot, err := Load(root)
+			snapshot, err := Load(at(t, root))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -264,7 +275,7 @@ func TestSymlinkedOptionalDocumentsCountAsMissing(t *testing.T) {
 
 func TestLoadRefusesSymlinkedVersionMarker(t *testing.T) {
 	root := t.TempDir()
-	marker := filepath.Join(root, versionRel)
+	marker := filepath.Join(root, FutureRel, versionRel)
 	target := filepath.Join(t.TempDir(), "target.yaml")
 	writeFixtureFile(t, target, "version: 2\n")
 	if err := os.MkdirAll(filepath.Dir(marker), 0o755); err != nil {
@@ -273,7 +284,7 @@ func TestLoadRefusesSymlinkedVersionMarker(t *testing.T) {
 	if err := os.Symlink(target, marker); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Load(root); err == nil || !strings.Contains(err.Error(), marker+": symlink refused") {
+	if _, err := Load(at(t, root)); err == nil || !strings.Contains(err.Error(), marker+": symlink refused") {
 		t.Errorf("load error = %v, want symlink refusal at %s", err, marker)
 	}
 }

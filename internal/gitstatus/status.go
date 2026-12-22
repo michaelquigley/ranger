@@ -1,4 +1,4 @@
-// Package gitstatus reads worktree marks for a project-relative directory.
+// Package gitstatus reads worktree marks for a directory in a worktree.
 package gitstatus
 
 import (
@@ -18,11 +18,19 @@ type Status struct {
 	Paths map[string]Change
 }
 
-// Read invokes the same status command for either convention.
-func Read(root, scope string) Status {
-	out, err := exec.Command("git", "-C", root, "status", "--porcelain", "-z", "--untracked-files=all", "--", scope).Output()
+// Read invokes the same status command for either convention. scope is the
+// slash-separated directory relative to worktree, or "." for the worktree
+// itself; porcelain paths are relative to the worktree, so the scope is the
+// prefix stripped from them. pathspecs are literal, so a directory name
+// like :future means itself.
+func Read(worktree, scope string) Status {
+	out, err := exec.Command("git", "-C", worktree, "--literal-pathspecs", "status", "--porcelain", "-z", "--untracked-files=all", "--", scope).Output()
 	if err != nil {
 		return Status{}
+	}
+	prefix := scope + "/"
+	if scope == "." {
+		prefix = ""
 	}
 	status := Status{Known: true, Paths: map[string]Change{}}
 	fields := strings.Split(string(out), "\x00")
@@ -36,7 +44,7 @@ func Read(root, scope string) Status {
 		if strings.ContainsAny(xy, "RC") {
 			i++
 		}
-		if rel, ok := strings.CutPrefix(path, scope+"/"); ok {
+		if rel, ok := strings.CutPrefix(path, prefix); ok {
 			change := Change{Untracked: xy == "??"}
 			if !change.Untracked {
 				change.Staged, change.Unstaged = xy[0] != ' ', xy[1] != ' '

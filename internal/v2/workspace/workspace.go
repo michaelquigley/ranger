@@ -11,15 +11,19 @@ import (
 
 	"github.com/michaelquigley/df/dd"
 	shared "github.com/michaelquigley/ranger/internal/document"
+	"github.com/michaelquigley/ranger/internal/future"
 	"github.com/michaelquigley/ranger/internal/v2/document"
 	"github.com/michaelquigley/ranger/internal/v2/model"
 )
 
+// FutureRel is the logical location of every v2 path. the paths below are
+// relative to the directory that stands for it, which a link at
+// docs/future may put in another checkout.
 const (
-	FutureRel   = "docs/future"
-	RangerRel   = FutureRel + "/.ranger"
-	versionRel  = RangerRel + "/version.yaml"
-	metadataRel = RangerRel + "/metadata.yaml"
+	FutureRel   = future.Rel
+	rangerRel   = ".ranger"
+	versionRel  = rangerRel + "/version.yaml"
+	metadataRel = rangerRel + "/metadata.yaml"
 )
 
 type Convention int
@@ -29,18 +33,19 @@ const (
 	V2 Convention = 2
 )
 
-// Detect returns the convention version for a root. the v2 marker takes
-// precedence over any directory named roadmap.
-func Detect(root string) (Convention, error) {
-	marker := filepath.Join(root, versionRel)
-	info, err := lstatPath(root, RangerRel)
+// Detect returns the convention version for a resolved location. the v2
+// marker takes precedence over any directory named roadmap.
+func Detect(loc future.Location) (Convention, error) {
+	dir := loc.Dir
+	marker := filepath.Join(dir, versionRel)
+	info, err := lstatPath(dir, rangerRel)
 	if os.IsNotExist(err) || err == nil && !info.IsDir() {
 		return V1, nil
 	}
 	if err != nil {
 		return 0, err
 	}
-	raw, err := readFile(root, versionRel)
+	raw, err := readFile(dir, versionRel)
 	if err != nil {
 		return 0, err
 	}
@@ -87,13 +92,14 @@ type Snapshot struct {
 	Project model.Project
 }
 
-// Load reads the project at root after Detect has returned V2. a view
-// error lives on its view, and an item document error lives on its item.
-func Load(root string) (*Snapshot, error) {
-	if _, err := lstatPath(root, versionRel); err != nil {
+// Load reads the project at loc after Detect has returned V2. a view error
+// lives on its view, and an item document error lives on its item.
+func Load(loc future.Location) (*Snapshot, error) {
+	dir := loc.Dir
+	if _, err := lstatPath(dir, versionRel); err != nil {
 		return nil, err
 	}
-	entries, err := readDir(root, FutureRel)
+	entries, err := readDir(dir, "")
 	if err != nil {
 		return nil, fmt.Errorf("future directory: %w", err)
 	}
@@ -107,21 +113,21 @@ func Load(root string) (*Snapshot, error) {
 			continue
 		}
 		directories[slug] = true
-		item, exists := loadItem(root, slug)
+		item, exists := loadItem(dir, slug)
 		if exists {
 			snapshot.Items[slug] = item
 			items[slug] = item.Item
 		}
 	}
-	snapshot.Roadmap = loadView(root, model.Roadmap)
-	snapshot.Queue = loadView(root, model.Queue)
+	snapshot.Roadmap = loadView(dir, model.Roadmap)
+	snapshot.Queue = loadView(dir, model.Queue)
 	snapshot.Project = model.ComputeProject(items, directories, snapshot.Roadmap.membership(), snapshot.Queue.membership())
 	return snapshot, nil
 }
 
-func loadItem(root, slug string) (Item, bool) {
-	dir := filepath.Join(FutureRel, slug)
-	raw, err := readFile(root, filepath.Join(dir, "index.md"))
+func loadItem(base, slug string) (Item, bool) {
+	dir := slug
+	raw, err := readFile(base, filepath.Join(dir, "index.md"))
 	if os.IsNotExist(err) || errors.Is(err, errSymlink) {
 		return Item{}, false
 	}
@@ -136,9 +142,9 @@ func loadItem(root, slug string) (Item, bool) {
 		}
 	}
 
-	design, err := lstatPath(root, filepath.Join(dir, "design.md"))
+	design, err := lstatPath(base, filepath.Join(dir, "design.md"))
 	item.HasDesign = err == nil && !design.IsDir()
-	raw, err = readFile(root, filepath.Join(dir, "plan.md"))
+	raw, err = readFile(base, filepath.Join(dir, "plan.md"))
 	switch {
 	case err == nil:
 		plan, parseErr := document.ParsePlan(raw)
@@ -150,21 +156,21 @@ func loadItem(root, slug string) (Item, bool) {
 	case !os.IsNotExist(err) && !errors.Is(err, errSymlink):
 		item.PlanError = err.Error()
 	}
-	item.Stages = loadStages(root, dir)
-	item.Files = itemFiles(root, dir)
+	item.Stages = loadStages(base, dir)
+	item.Files = itemFiles(base, dir)
 	return item, true
 }
 
-func loadStages(root, dir string) map[string]model.Stage {
+func loadStages(base, dir string) map[string]model.Stage {
 	dir = filepath.Join(dir, "stages")
-	entries, _ := readDir(root, dir)
+	entries, _ := readDir(base, dir)
 	stages := map[string]model.Stage{}
 	for _, entry := range entries {
 		filename := entry.Name()
 		if !strings.HasSuffix(filename, ".md") {
 			continue
 		}
-		raw, err := readFile(root, filepath.Join(dir, filename))
+		raw, err := readFile(base, filepath.Join(dir, filename))
 		if errors.Is(err, errSymlink) {
 			continue
 		}
@@ -180,11 +186,11 @@ func loadStages(root, dir string) map[string]model.Stage {
 	return stages
 }
 
-func itemFiles(root, dir string) []string {
+func itemFiles(base, dir string) []string {
 	var files []string
 	var visit func(string)
 	visit = func(subdir string) {
-		entries, _ := readDir(root, filepath.Join(dir, subdir))
+		entries, _ := readDir(base, filepath.Join(dir, subdir))
 		for _, entry := range entries {
 			if entry.Type()&os.ModeSymlink != 0 {
 				continue
@@ -204,9 +210,9 @@ func itemFiles(root, dir string) []string {
 	return files
 }
 
-func loadView(root string, name model.ViewName) ViewFile {
-	relative := filepath.Join(RangerRel, string(name)+".yaml")
-	raw, err := readFile(root, relative)
+func loadView(base string, name model.ViewName) ViewFile {
+	relative := filepath.Join(rangerRel, string(name)+".yaml")
+	raw, err := readFile(base, relative)
 	switch {
 	case os.IsNotExist(err):
 		return ViewFile{Version: shared.VersionAbsent}
@@ -215,7 +221,7 @@ func loadView(root string, name model.ViewName) ViewFile {
 	}
 	view, err := document.ParseView(raw)
 	if err != nil {
-		return ViewFile{Raw: raw, Err: fmt.Errorf("%s: %w", filepath.Join(root, relative), err)}
+		return ViewFile{Raw: raw, Err: fmt.Errorf("%s: %w", filepath.Join(base, relative), err)}
 	}
 	return ViewFile{View: view, Raw: raw, Version: shared.Hash(raw)}
 }
@@ -224,8 +230,9 @@ func loadView(root string, name model.ViewName) ViewFile {
 // an absent file declares no lists. any other failure names the file and
 // offers no suggestions; it belongs to the caller that asked, and never
 // fails the project or an item.
-func LoadVocabulary(root string) (model.Vocabulary, error) {
-	raw, err := readFile(root, metadataRel)
+func LoadVocabulary(loc future.Location) (model.Vocabulary, error) {
+	dir := loc.Dir
+	raw, err := readFile(dir, metadataRel)
 	if os.IsNotExist(err) {
 		return model.Vocabulary{}, nil
 	}
@@ -234,7 +241,7 @@ func LoadVocabulary(root string) (model.Vocabulary, error) {
 	}
 	vocabulary, err := document.ParseMetadata(raw)
 	if err != nil {
-		return model.Vocabulary{}, fmt.Errorf("%s: %w", filepath.Join(root, metadataRel), err)
+		return model.Vocabulary{}, fmt.Errorf("%s: %w", filepath.Join(dir, metadataRel), err)
 	}
 	return vocabulary, nil
 }

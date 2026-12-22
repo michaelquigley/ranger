@@ -38,7 +38,7 @@ func gitRepo(t *testing.T) string {
 }
 
 func TestGitStatusCleanRepo(t *testing.T) {
-	w := New(gitRepo(t))
+	w := New(at(t, gitRepo(t)))
 	status := w.GitStatus()
 	if !status.Known || status.Dirty || len(status.Files) != 0 {
 		t.Errorf("clean repo: %+v", status)
@@ -72,7 +72,7 @@ func TestGitStatusDirtyKinds(t *testing.T) {
 		t.Fatalf("git add: %v\n%s", err, out)
 	}
 
-	status := New(root).GitStatus()
+	status := New(at(t, root)).GitStatus()
 	if !status.Known || !status.Dirty {
 		t.Fatalf("dirty repo: %+v", status)
 	}
@@ -93,7 +93,7 @@ func TestGitStatusScopedToRoadmap(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "elsewhere.txt"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	status := New(root).GitStatus()
+	status := New(at(t, root)).GitStatus()
 	if !status.Known || status.Dirty {
 		t.Errorf("out-of-roadmap dirt must not flag: %+v", status)
 	}
@@ -105,7 +105,7 @@ func TestGitStatusUnknown(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not installed")
 	}
-	status := New(t.TempDir()).GitStatus()
+	status := New(at(t, t.TempDir())).GitStatus()
 	if status.Known || status.Dirty {
 		t.Errorf("non-repo root: %+v", status)
 	}

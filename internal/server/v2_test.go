@@ -337,9 +337,9 @@ func traceGitStatus(t *testing.T) func(...string) {
 	dir := t.TempDir()
 	logFile := filepath.Join(dir, "calls")
 	script := `#!/bin/sh
-if [ "$3" = status ]; then
-    [ "$4 $5 $6 $7" = "--porcelain -z --untracked-files=all --" ] || exit 1
-    printf '%s %s\n' "$2" "$8" >> "$RANGER_TEST_GIT_LOG"
+if [ "$4" = status ]; then
+    [ "$3 $5 $6 $7 $8" = "--literal-pathspecs --porcelain -z --untracked-files=all --" ] || exit 1
+    printf '%s %s\n' "$2" "$9" >> "$RANGER_TEST_GIT_LOG"
 fi
 exec "$RANGER_TEST_GIT" "$@"
 `

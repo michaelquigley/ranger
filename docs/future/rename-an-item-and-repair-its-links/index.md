@@ -2,7 +2,7 @@
 title: rename an item and repair its links
 kind: story
 state: horizon
-since: 2026-11-30
+since: 2026-12-21
 created: 2026-11-30
 ---
 

@@ -46,7 +46,7 @@ func (s *Server) GetBoard(_ context.Context, params api.GetBoardParams) (api.Get
 	if wrong != nil {
 		return wrong, nil
 	}
-	w := workspace.New(project.Root())
+	w := workspace.New(project.Location())
 	board, err := freshBoard(w, params.Project)
 	if err != nil {
 		return nil, err
@@ -65,7 +65,7 @@ func (s *Server) GetItem(_ context.Context, params api.GetItemParams) (api.GetIt
 	if wrong != nil {
 		return wrong, nil
 	}
-	w := workspace.New(project.Root())
+	w := workspace.New(project.Location())
 	snap, err := w.Load()
 	if err != nil {
 		return nil, err
@@ -99,7 +99,7 @@ func (s *Server) SearchItems(_ context.Context, params api.SearchItemsParams) (a
 	if wrong != nil {
 		return wrong, nil
 	}
-	w := workspace.New(project.Root())
+	w := workspace.New(project.Location())
 	snap, err := w.Load()
 	if err != nil {
 		return nil, err
@@ -125,7 +125,7 @@ func (s *Server) CreateItem(_ context.Context, req *api.CreateItemReq, params ap
 	if wrong != nil {
 		return &api.CreateItemBadRequest{Message: wrong.Message}, nil
 	}
-	w := workspace.New(project.Root())
+	w := workspace.New(project.Location())
 	// prevalidated: no draft file exists for a title capture can never
 	// finalize, so the form loses nothing and the tree stays clean.
 	if req.Title == "" {
@@ -182,7 +182,7 @@ func (s *Server) SaveContent(_ context.Context, req *api.SaveContentReq, params 
 	if wrong != nil {
 		return wrong, nil
 	}
-	w := workspace.New(project.Root())
+	w := workspace.New(project.Location())
 	if err := w.SaveContent(params.Filename, []byte(req.Content), req.ExpectedHash, req.ExpectedOrderVersion); err != nil {
 		if conflict, ok := asConflict(err); ok {
 			return conflict, nil
@@ -207,7 +207,7 @@ func (s *Server) TransitionItem(_ context.Context, req *api.TransitionItemReq, p
 	if wrong != nil {
 		return wrong, nil
 	}
-	w := workspace.New(project.Root())
+	w := workspace.New(project.Location())
 	var position *int
 	if p, ok := req.Position.Get(); ok {
 		position = &p
@@ -236,7 +236,7 @@ func (s *Server) ReorderLane(_ context.Context, req *api.ReorderLaneReq, params 
 	if wrong != nil {
 		return wrong, nil
 	}
-	w := workspace.New(project.Root())
+	w := workspace.New(project.Location())
 	if err := w.Reorder(model.State(params.Lane), req.Filenames, req.ExpectedVersion); err != nil {
 		if conflict, ok := asConflict(err); ok {
 			return conflict, nil
@@ -261,7 +261,7 @@ func (s *Server) SaveFilters(_ context.Context, req *api.SaveFiltersReq, params 
 	if wrong != nil {
 		return &api.SaveFiltersBadRequest{Message: wrong.Message}, nil
 	}
-	w := workspace.New(project.Root())
+	w := workspace.New(project.Location())
 	// prevalidated: a filter without a name has no identity to apply or
 	// delete by, and duplicate names would make both ambiguous.
 	seen := map[string]bool{}
@@ -300,7 +300,7 @@ func (s *Server) DeleteItem(_ context.Context, req *api.DeleteItemReq, params ap
 	if wrong != nil {
 		return wrong, nil
 	}
-	w := workspace.New(project.Root())
+	w := workspace.New(project.Location())
 	if err := w.Delete(params.Filename, req.ExpectedHash, req.ExpectedOrderVersion); err != nil {
 		if conflict, ok := asConflict(err); ok {
 			return conflict, nil
@@ -325,7 +325,7 @@ func (s *Server) RetitleItem(_ context.Context, req *api.RetitleItemReq, params 
 	if wrong != nil {
 		return &api.RetitleItemBadRequest{Message: wrong.Message}, nil
 	}
-	w := workspace.New(project.Root())
+	w := workspace.New(project.Location())
 	if req.Title == "" {
 		return &api.RetitleItemBadRequest{Message: "title must not be empty"}, nil
 	}
@@ -354,7 +354,7 @@ func (s *Server) RenameToSlug(_ context.Context, req *api.RenameToSlugReq, param
 	if wrong != nil {
 		return &api.RenameToSlugBadRequest{Message: wrong.Message}, nil
 	}
-	w := workspace.New(project.Root())
+	w := workspace.New(project.Location())
 	newName, err := w.RenameToSlug(params.Filename, req.ExpectedHash, req.ExpectedOrderVersion)
 	if err != nil {
 		var refusal *workspace.Refusal

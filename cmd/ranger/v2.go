@@ -48,14 +48,14 @@ func newV2Command(use, short string, args cobra.PositionalArgs,
 			if err != nil {
 				return err
 			}
-			convention, err := workspace.Detect(w.Root())
+			convention, err := workspace.Detect(w.Location())
 			if err != nil {
 				return err
 			}
 			if convention != workspace.V2 {
 				return fmt.Errorf("ranger %s requires a v2 project (this project uses v1)", cmd.Name())
 			}
-			snapshot, err := workspace.Load(w.Root())
+			snapshot, err := workspace.Load(w.Location())
 			if err != nil {
 				return err
 			}

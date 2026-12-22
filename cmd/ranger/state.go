@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/michaelquigley/ranger/internal/future"
 	"github.com/michaelquigley/ranger/internal/model"
 	v2model "github.com/michaelquigley/ranger/internal/v2/model"
 	v2 "github.com/michaelquigley/ranger/internal/v2/workspace"
@@ -22,12 +23,12 @@ func newStateCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			convention, err := v2.Detect(w.Root())
+			convention, err := v2.Detect(w.Location())
 			if err != nil {
 				return err
 			}
 			if convention == v2.V2 {
-				return runV2State(w.Root(), args[0], args[1])
+				return runV2State(w.Location(), args[0], args[1])
 			}
 			state, ok := model.ParseState(args[1])
 			if !ok {
@@ -57,7 +58,7 @@ func newStateCmd() *cobra.Command {
 // runV2State sets a v2 item's state and since in its index.md, and touches
 // no view file. an item taken out of the Inbox this way is in no view until
 // someone adds it, and the flag says so.
-func runV2State(root, slug, name string) error {
+func runV2State(root future.Location, slug, name string) error {
 	state, ok := v2model.ParseState(name)
 	if !ok {
 		return fmt.Errorf("unknown state %q; states are inbox, horizon, pending, building, evaluating", name)

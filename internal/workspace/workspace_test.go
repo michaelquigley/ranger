@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/michaelquigley/ranger/internal/document"
+	"github.com/michaelquigley/ranger/internal/future"
 	"github.com/michaelquigley/ranger/internal/model"
 )
 
@@ -114,6 +115,18 @@ func TestDiscoverRoot(t *testing.T) {
 			t.Errorf("root = %s, want nested %s", got, nested)
 		}
 	})
+	t.Run("a docs/future link claims the root even when it dangles", func(t *testing.T) {
+		outer := t.TempDir()
+		writeFiles(t, outer, map[string]string{"docs/future/roadmap/x.md": "x"})
+		nested := filepath.Join(outer, "nested")
+		os.MkdirAll(filepath.Join(nested, "docs"), 0o755)
+		os.Symlink("../../missing/future/", filepath.Join(nested, "docs", "future"))
+		start := filepath.Join(nested, "src")
+		os.MkdirAll(start, 0o755)
+		if got := DiscoverRoot(start); got != nested {
+			t.Errorf("root = %s, want nested %s", got, nested)
+		}
+	})
 	t.Run("worktree file-form .git claims the root", func(t *testing.T) {
 		root := t.TempDir()
 		os.WriteFile(filepath.Join(root, ".git"), []byte("gitdir: elsewhere\n"), 0o644)
@@ -144,7 +157,7 @@ func TestLoad(t *testing.T) {
 		"docs/future/roadmap/notes.txt":      "not an item",
 		"docs/future/roadmap/nested/deep.md": "not enumerated",
 	})
-	w := New(root)
+	w := New(at(t, root))
 	snap, err := w.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -174,7 +187,7 @@ func TestLoad(t *testing.T) {
 
 func TestLoadRepositoryTiers(t *testing.T) {
 	t.Run("missing roadmap directory is repository-level", func(t *testing.T) {
-		if _, err := New(t.TempDir()).Load(); err == nil {
+		if _, err := New(at(t, t.TempDir())).Load(); err == nil {
 			t.Error("want error for missing roadmap directory")
 		}
 	})
@@ -184,7 +197,7 @@ func TestLoadRepositoryTiers(t *testing.T) {
 			"docs/future/roadmap/good.md":            "---\ntitle: good\nstate: inbox\ncreated: 2026-07-01\n---\n",
 			"docs/future/roadmap/.ranger/order.yaml": "researching:\n  - a.md\nresearching:\n  - b.md\n",
 		})
-		if _, err := New(root).Load(); err == nil {
+		if _, err := New(at(t, root)).Load(); err == nil {
 			t.Error("want error for duplicate lane key")
 		}
 	})
@@ -199,7 +212,7 @@ func TestLoadRepositoryTiers(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { os.Chmod(dir, 0o755) })
-		if _, err := New(root).Load(); err == nil {
+		if _, err := New(at(t, root)).Load(); err == nil {
 			t.Error("want error when the legacy order.yaml cannot be moved into place")
 		}
 	})
@@ -220,7 +233,7 @@ func TestOrderMigration(t *testing.T) {
 			"docs/future/roadmap/good.md": goodItem,
 			legacy:                        ranking,
 		})
-		snap, err := New(root).Load()
+		snap, err := New(at(t, root)).Load()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -247,7 +260,7 @@ func TestOrderMigration(t *testing.T) {
 			migrated:                      ranking,
 		})
 		before := treeState(t, root)
-		snap, err := New(root).Load()
+		snap, err := New(at(t, root)).Load()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -262,7 +275,7 @@ func TestOrderMigration(t *testing.T) {
 	t.Run("a roadmap with no ranking never grows a .ranger directory", func(t *testing.T) {
 		root := t.TempDir()
 		writeFiles(t, root, map[string]string{"docs/future/roadmap/good.md": goodItem})
-		if _, err := New(root).Load(); err != nil {
+		if _, err := New(at(t, root)).Load(); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := os.Stat(filepath.Join(root, "docs", "future", "roadmap", ".ranger")); !os.IsNotExist(err) {
@@ -276,7 +289,7 @@ func TestCaptureLifecycle(t *testing.T) {
 
 	t.Run("draft skeleton, directory on demand, finalize exact bytes", func(t *testing.T) {
 		root := t.TempDir()
-		w := New(root)
+		w := New(at(t, root))
 		temp, err := w.CreateDraft("my idea", "")
 		if err != nil {
 			t.Fatal(err)
@@ -304,7 +317,7 @@ func TestCaptureLifecycle(t *testing.T) {
 
 	t.Run("title edited in the editor lands under the edited slug", func(t *testing.T) {
 		root := t.TempDir()
-		w := New(root)
+		w := New(at(t, root))
 		temp, _ := w.CreateDraft("first thought", "")
 		edited := "---\ntitle:   Better Name (v2)   # renamed mid-edit\nstate: inbox\ncreated: " + today + "\n---\n\nhand-typed body.\n"
 		os.WriteFile(temp, []byte(edited), 0o644)
@@ -323,7 +336,7 @@ func TestCaptureLifecycle(t *testing.T) {
 
 	t.Run("empty title cancels, temp survives", func(t *testing.T) {
 		root := t.TempDir()
-		w := New(root)
+		w := New(at(t, root))
 		temp, _ := w.CreateDraft("", "words already typed\n")
 		fin, err := w.FinalizeDraft(temp)
 		if err != nil {
@@ -339,7 +352,7 @@ func TestCaptureLifecycle(t *testing.T) {
 
 	t.Run("empty slug keeps temp with rename-by-hand outcome", func(t *testing.T) {
 		root := t.TempDir()
-		w := New(root)
+		w := New(at(t, root))
 		temp, _ := w.CreateDraft("((()))", "")
 		fin, err := w.FinalizeDraft(temp)
 		if err != nil {
@@ -355,7 +368,7 @@ func TestCaptureLifecycle(t *testing.T) {
 
 	t.Run("collision keeps temp and reports both paths", func(t *testing.T) {
 		root := t.TempDir()
-		w := New(root)
+		w := New(at(t, root))
 		writeFiles(t, root, map[string]string{
 			"docs/future/roadmap/my-idea.md": "already here",
 		})
@@ -378,7 +391,7 @@ func TestCaptureLifecycle(t *testing.T) {
 
 	t.Run("capture temps are invisible to enumeration", func(t *testing.T) {
 		root := t.TempDir()
-		w := New(root)
+		w := New(at(t, root))
 		if _, err := w.CreateDraft("draft", ""); err != nil {
 			t.Fatal(err)
 		}
@@ -390,4 +403,14 @@ func TestCaptureLifecycle(t *testing.T) {
 			t.Errorf("capture temp leaked into enumeration: %v", snap.Items)
 		}
 	})
+}
+
+// at resolves root's docs/future as every command does.
+func at(t *testing.T, root string) future.Location {
+	t.Helper()
+	loc, err := future.Resolve(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return loc
 }

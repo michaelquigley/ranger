@@ -12,6 +12,7 @@ import (
 	"time"
 
 	shared "github.com/michaelquigley/ranger/internal/document"
+	"github.com/michaelquigley/ranger/internal/future"
 	"github.com/michaelquigley/ranger/internal/slug"
 	"github.com/michaelquigley/ranger/internal/v2/document"
 	"github.com/michaelquigley/ranger/internal/v2/model"
@@ -42,11 +43,11 @@ type Placement struct {
 	ExpectedVersion string
 }
 
-func itemDir(root, slug string) string   { return filepath.Join(root, FutureRel, slug) }
-func indexPath(root, slug string) string { return filepath.Join(itemDir(root, slug), "index.md") }
+func itemDir(dir, slug string) string   { return filepath.Join(dir, slug) }
+func indexPath(dir, slug string) string { return filepath.Join(itemDir(dir, slug), "index.md") }
 
-func viewPath(root string, name model.ViewName) string {
-	return filepath.Join(root, RangerRel, string(name)+".yaml")
+func viewPath(dir string, name model.ViewName) string {
+	return filepath.Join(dir, rangerRel, string(name)+".yaml")
 }
 
 func (s *Snapshot) view(name model.ViewName) ViewFile {
@@ -56,29 +57,29 @@ func (s *Snapshot) view(name model.ViewName) ViewFile {
 	return s.Roadmap
 }
 
-func (s *Snapshot) verifyItem(root, slug, expectedHash string) (Item, error) {
+func (s *Snapshot) verifyItem(dir, slug, expectedHash string) (Item, error) {
 	item, ok := s.Items[slug]
 	if !ok {
-		return Item{}, &shared.ConflictError{Path: indexPath(root, slug), Expected: expectedHash, Actual: shared.VersionAbsent}
+		return Item{}, &shared.ConflictError{Path: indexPath(dir, slug), Expected: expectedHash, Actual: shared.VersionAbsent}
 	}
 	if item.Raw == nil {
-		return Item{}, &Refusal{Msg: fmt.Sprintf("%s: %s", indexPath(root, slug), item.Diagnostics[0])}
+		return Item{}, &Refusal{Msg: fmt.Sprintf("%s: %s", indexPath(dir, slug), item.Diagnostics[0])}
 	}
 	if item.Hash != expectedHash {
-		return Item{}, &shared.ConflictError{Path: indexPath(root, slug), Expected: expectedHash, Actual: item.Hash}
+		return Item{}, &shared.ConflictError{Path: indexPath(dir, slug), Expected: expectedHash, Actual: item.Hash}
 	}
 	return item, nil
 }
 
 // verifyView refuses an unreadable view outright: its lines cannot be
 // placed or removed, and the payload carries no version to guard with.
-func (s *Snapshot) verifyView(root string, name model.ViewName, expectedVersion string) (ViewFile, error) {
+func (s *Snapshot) verifyView(dir string, name model.ViewName, expectedVersion string) (ViewFile, error) {
 	view := s.view(name)
 	if view.Err != nil {
-		return ViewFile{}, &Refusal{Msg: fmt.Sprintf("%s cannot be read: %v", viewPath(root, name), view.Err)}
+		return ViewFile{}, &Refusal{Msg: fmt.Sprintf("%s cannot be read: %v", viewPath(dir, name), view.Err)}
 	}
 	if view.Version != expectedVersion {
-		return ViewFile{}, &shared.ConflictError{Path: viewPath(root, name), Expected: expectedVersion, Actual: view.Version}
+		return ViewFile{}, &shared.ConflictError{Path: viewPath(dir, name), Expected: expectedVersion, Actual: view.Version}
 	}
 	return view, nil
 }
@@ -90,25 +91,26 @@ func (s *Snapshot) verifyView(root string, name model.ViewName, expectedVersion 
 // one goes to the end. a move into the Inbox never places, because the
 // Inbox ignores the view files. setting the state the item already has
 // writes nothing to index.md.
-func Transition(root, slug string, state model.State, expectedHash string, place *Placement) error {
-	snap, err := Load(root)
+func Transition(loc future.Location, slug string, state model.State, expectedHash string, place *Placement) error {
+	dir := loc.Dir
+	snap, err := Load(loc)
 	if err != nil {
 		return err
 	}
-	item, err := snap.verifyItem(root, slug, expectedHash)
+	item, err := snap.verifyItem(dir, slug, expectedHash)
 	if err != nil {
 		return err
 	}
 	var view ViewFile
 	if place != nil {
-		if view, err = snap.verifyView(root, place.View, place.ExpectedVersion); err != nil {
+		if view, err = snap.verifyView(dir, place.View, place.ExpectedVersion); err != nil {
 			return err
 		}
 	}
 
 	newItem, changed, err := document.SetState(item.Raw, state, today())
 	if err != nil {
-		return &Refusal{Msg: fmt.Sprintf("%s: %v", indexPath(root, slug), err)}
+		return &Refusal{Msg: fmt.Sprintf("%s: %v", indexPath(dir, slug), err)}
 	}
 	var newView []byte
 	if place != nil && state != model.Inbox {
@@ -125,7 +127,7 @@ func Transition(root, slug string, state model.State, expectedHash string, place
 		}
 		if place != nil {
 			if newView, err = document.Place(view.Raw, slug, anchor); err != nil {
-				return &Refusal{Msg: fmt.Sprintf("%s: %v", viewPath(root, place.View), err)}
+				return &Refusal{Msg: fmt.Sprintf("%s: %v", viewPath(dir, place.View), err)}
 			}
 			if bytes.Equal(newView, view.Raw) {
 				newView = nil
@@ -134,12 +136,12 @@ func Transition(root, slug string, state model.State, expectedHash string, place
 	}
 
 	if changed {
-		if err := shared.CompareAndWrite(indexPath(root, slug), expectedHash, newItem); err != nil {
+		if err := shared.CompareAndWrite(indexPath(dir, slug), expectedHash, newItem); err != nil {
 			return err
 		}
 	}
 	if newView != nil {
-		if err := shared.CompareAndWrite(viewPath(root, place.View), place.ExpectedVersion, newView); err != nil {
+		if err := shared.CompareAndWrite(viewPath(dir, place.View), place.ExpectedVersion, newView); err != nil {
 			if changed {
 				return fmt.Errorf("%s moved to %s, but %s.yaml was not updated: %w", slug, state, place.View, err)
 			}
@@ -151,12 +153,13 @@ func Transition(root, slug string, state model.State, expectedHash string, place
 
 // Place puts an item's line in a view at the anchor, moving a line the view
 // already holds. an absent view file is created under the absent version.
-func Place(root string, name model.ViewName, slug string, anchor document.Anchor, expectedVersion string) error {
-	snap, err := Load(root)
+func Place(loc future.Location, name model.ViewName, slug string, anchor document.Anchor, expectedVersion string) error {
+	dir := loc.Dir
+	snap, err := Load(loc)
 	if err != nil {
 		return err
 	}
-	view, err := snap.verifyView(root, name, expectedVersion)
+	view, err := snap.verifyView(dir, name, expectedVersion)
 	if err != nil {
 		return err
 	}
@@ -165,23 +168,24 @@ func Place(root string, name model.ViewName, slug string, anchor document.Anchor
 	}
 	out, err := document.Place(view.Raw, slug, anchor)
 	if err != nil {
-		return &Refusal{Msg: fmt.Sprintf("%s: %v", viewPath(root, name), err)}
+		return &Refusal{Msg: fmt.Sprintf("%s: %v", viewPath(dir, name), err)}
 	}
 	if bytes.Equal(out, view.Raw) {
 		return nil
 	}
-	return shared.CompareAndWrite(viewPath(root, name), expectedVersion, out)
+	return shared.CompareAndWrite(viewPath(dir, name), expectedVersion, out)
 }
 
 // Unplace takes every line that names slug out of a view. a slug the view
 // does not hold writes nothing; it need not name an item, so a line left
 // by a deleted item can be removed too.
-func Unplace(root string, name model.ViewName, slug, expectedVersion string) error {
-	snap, err := Load(root)
+func Unplace(loc future.Location, name model.ViewName, slug, expectedVersion string) error {
+	dir := loc.Dir
+	snap, err := Load(loc)
 	if err != nil {
 		return err
 	}
-	view, err := snap.verifyView(root, name, expectedVersion)
+	view, err := snap.verifyView(dir, name, expectedVersion)
 	if err != nil {
 		return err
 	}
@@ -193,26 +197,27 @@ func Unplace(root string, name model.ViewName, slug, expectedVersion string) err
 	if err != nil {
 		return err
 	}
-	return shared.CompareAndWrite(viewPath(root, name), expectedVersion, out)
+	return shared.CompareAndWrite(viewPath(dir, name), expectedVersion, out)
 }
 
 // SaveContent lands index.md verbatim under its hash. nothing else follows
 // from it: a state written here is the item's state, and the view files are
 // not touched.
-func SaveContent(root, slug string, content []byte, expectedHash string) error {
-	snap, err := Load(root)
+func SaveContent(loc future.Location, slug string, content []byte, expectedHash string) error {
+	dir := loc.Dir
+	snap, err := Load(loc)
 	if err != nil {
 		return err
 	}
-	if _, err := snap.verifyItem(root, slug, expectedHash); err != nil {
+	if _, err := snap.verifyItem(dir, slug, expectedHash); err != nil {
 		return err
 	}
 	// only the anchor rule is checked: a clean replacement repairs a refused
 	// file, and other malformed content lands as it always has.
 	if err := document.CheckDirect(content); err != nil {
-		return &Refusal{Msg: fmt.Sprintf("%s: %v", indexPath(root, slug), err)}
+		return &Refusal{Msg: fmt.Sprintf("%s: %v", indexPath(dir, slug), err)}
 	}
-	return shared.CompareAndWrite(indexPath(root, slug), expectedHash, content)
+	return shared.CompareAndWrite(indexPath(dir, slug), expectedHash, content)
 }
 
 // SaveFields lands a structured save under index.md's hash: the changed
@@ -220,41 +225,43 @@ func SaveContent(root, slug string, content []byte, expectedHash string) error {
 // once, or not at all when nothing changes. a save the patch cannot express
 // is refused whole, naming why, with the file untouched. the view files are
 // not touched.
-func SaveFields(root, slug string, edits document.FieldEdits, expectedHash string) error {
-	snap, err := Load(root)
+func SaveFields(loc future.Location, slug string, edits document.FieldEdits, expectedHash string) error {
+	dir := loc.Dir
+	snap, err := Load(loc)
 	if err != nil {
 		return err
 	}
-	item, err := snap.verifyItem(root, slug, expectedHash)
+	item, err := snap.verifyItem(dir, slug, expectedHash)
 	if err != nil {
 		return err
 	}
 	out, changed, err := document.PatchFields(item.Raw, edits)
 	if err != nil {
-		return &Refusal{Msg: fmt.Sprintf("%s: %v", indexPath(root, slug), err)}
+		return &Refusal{Msg: fmt.Sprintf("%s: %v", indexPath(dir, slug), err)}
 	}
 	if !changed {
 		return nil
 	}
-	return shared.CompareAndWrite(indexPath(root, slug), expectedHash, out)
+	return shared.CompareAndWrite(indexPath(dir, slug), expectedHash, out)
 }
 
 // Delete removes the item's directory, everything in it included, and its
 // lines in both view files. the guards are index.md's hash and both view
 // versions, and nothing more: other files in the directory are not hashed.
 // other items' links to it are left alone, so they are flagged.
-func Delete(root, slug, expectedHash, expectedRoadmap, expectedQueue string) error {
-	snap, err := Load(root)
+func Delete(loc future.Location, slug, expectedHash, expectedRoadmap, expectedQueue string) error {
+	dir := loc.Dir
+	snap, err := Load(loc)
 	if err != nil {
 		return err
 	}
-	if _, err := snap.verifyItem(root, slug, expectedHash); err != nil {
+	if _, err := snap.verifyItem(dir, slug, expectedHash); err != nil {
 		return err
 	}
 	expected := map[model.ViewName]string{model.Roadmap: expectedRoadmap, model.Queue: expectedQueue}
 	updates := map[model.ViewName][]byte{}
 	for _, name := range []model.ViewName{model.Roadmap, model.Queue} {
-		view, err := snap.verifyView(root, name, expected[name])
+		view, err := snap.verifyView(dir, name, expected[name])
 		if err != nil {
 			return err
 		}
@@ -269,15 +276,15 @@ func Delete(root, slug, expectedHash, expectedRoadmap, expectedQueue string) err
 		}
 	}
 
-	if _, err := lstatPath(root, filepath.Join(FutureRel, slug)); err != nil {
+	if _, err := lstatPath(dir, slug); err != nil {
 		return err
 	}
-	if err := os.RemoveAll(itemDir(root, slug)); err != nil {
+	if err := os.RemoveAll(itemDir(dir, slug)); err != nil {
 		return err
 	}
 	for _, name := range []model.ViewName{model.Roadmap, model.Queue} {
 		if out, ok := updates[name]; ok {
-			if err := shared.CompareAndWrite(viewPath(root, name), expected[name], out); err != nil {
+			if err := shared.CompareAndWrite(viewPath(dir, name), expected[name], out); err != nil {
 				return fmt.Errorf("%s deleted, but %s.yaml was not updated: %w", slug, name, err)
 			}
 		}
@@ -315,15 +322,16 @@ type Finalization struct {
 
 // CreateDraft writes a capture draft with v1's skeleton into .ranger/,
 // inside the working tree and out of the items' way, and returns its path.
-func CreateDraft(root, title, body string) (string, error) {
-	if _, err := lstatPath(root, RangerRel); err != nil {
+func CreateDraft(loc future.Location, title, body string) (string, error) {
+	dir := loc.Dir
+	if _, err := lstatPath(dir, rangerRel); err != nil {
 		return "", err
 	}
 	suffix := make([]byte, 6)
 	if _, err := rand.Read(suffix); err != nil {
 		return "", err
 	}
-	path := filepath.Join(root, RangerRel, capturePrefix+hex.EncodeToString(suffix)+".md")
+	path := filepath.Join(dir, rangerRel, capturePrefix+hex.EncodeToString(suffix)+".md")
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return "", err
@@ -339,14 +347,15 @@ func CreateDraft(root, title, body string) (string, error) {
 // title, derives the slug, claims the item's directory no-clobber, and
 // links the unchanged bytes in as its index.md. a directory that already
 // exists, item or not, is a collision.
-func FinalizeDraft(root, tempPath string) (*Finalization, error) {
+func FinalizeDraft(loc future.Location, tempPath string) (*Finalization, error) {
+	dir := loc.Dir
 	// the editor sat between create and here, so the draft is read like
 	// any other v2 file: a symlink put in its place is refused, not followed.
-	relative, err := filepath.Rel(root, tempPath)
+	relative, err := filepath.Rel(dir, tempPath)
 	if err != nil || strings.HasPrefix(relative, "..") {
 		return nil, fmt.Errorf("capture draft %s is outside the project", tempPath)
 	}
-	raw, err := readFile(root, relative)
+	raw, err := readFile(dir, relative)
 	if err != nil {
 		return nil, fmt.Errorf("capture draft: %w", err)
 	}
@@ -361,18 +370,18 @@ func FinalizeDraft(root, tempPath string) (*Finalization, error) {
 	if name == "" {
 		return &Finalization{Outcome: EmptySlug, TempPath: tempPath}, nil
 	}
-	if _, err := lstatPath(root, FutureRel); err != nil {
+	if _, err := lstatPath(dir, ""); err != nil {
 		return nil, err
 	}
-	dir := itemDir(root, name)
-	if err := os.Mkdir(dir, 0o755); err != nil {
+	target := itemDir(dir, name)
+	if err := os.Mkdir(target, 0o755); err != nil {
 		if errors.Is(err, os.ErrExist) {
-			return &Finalization{Outcome: Collision, TempPath: tempPath, DestPath: dir}, nil
+			return &Finalization{Outcome: Collision, TempPath: tempPath, DestPath: target}, nil
 		}
 		return nil, err
 	}
-	if err := shared.FinalizeLink(tempPath, filepath.Join(dir, "index.md")); err != nil {
-		_ = os.Remove(dir)
+	if err := shared.FinalizeLink(tempPath, filepath.Join(target, "index.md")); err != nil {
+		_ = os.Remove(target)
 		return nil, err
 	}
 	return &Finalization{Outcome: Finalized, Slug: name, TempPath: tempPath}, nil

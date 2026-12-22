@@ -11,6 +11,7 @@ import (
 
 	"github.com/michaelquigley/df/dl"
 	"github.com/michaelquigley/push/build"
+	"github.com/michaelquigley/ranger/internal/future"
 	v2 "github.com/michaelquigley/ranger/internal/v2/workspace"
 	"github.com/michaelquigley/ranger/internal/workspace"
 	"github.com/spf13/cobra"
@@ -58,7 +59,7 @@ func logOptions(verbose bool) *dl.Options {
 }
 
 // discovered builds a workspace over the root discovered from the working
-// directory.
+// directory, with docs/future resolved once for the whole command.
 func discovered() (*workspace.Workspace, error) {
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -66,7 +67,11 @@ func discovered() (*workspace.Workspace, error) {
 	}
 	root := workspace.DiscoverRoot(cwd)
 	dl.Debugf("workspace root: %s", root)
-	return workspace.New(root), nil
+	loc, err := future.Resolve(root)
+	if err != nil {
+		return nil, err
+	}
+	return workspace.New(loc), nil
 }
 
 func runCapture(args []string) error {
@@ -74,7 +79,7 @@ func runCapture(args []string) error {
 	if err != nil {
 		return err
 	}
-	convention, err := v2.Detect(w.Root())
+	convention, err := v2.Detect(w.Location())
 	if err != nil {
 		return err
 	}
@@ -86,7 +91,7 @@ func runCapture(args []string) error {
 		return fmt.Errorf("no editor configured: set RANGER_EDITOR or EDITOR")
 	}
 	if convention == v2.V2 {
-		return runV2Capture(w.Root(), editor, strings.Join(args, " "))
+		return runV2Capture(w.Location(), editor, strings.Join(args, " "))
 	}
 
 	temp, err := w.CreateDraft(strings.Join(args, " "), "")
@@ -116,7 +121,7 @@ func runCapture(args []string) error {
 
 // runV2Capture is capture in a v2 project: the draft sits in .ranger/,
 // and the item lands as <slug>/index.md, with v1's four outcomes.
-func runV2Capture(root, editor, title string) error {
+func runV2Capture(root future.Location, editor, title string) error {
 	if _, err := v2.Load(root); err != nil {
 		return err
 	}

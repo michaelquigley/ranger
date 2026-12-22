@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/michaelquigley/ranger/internal/api"
+	"github.com/michaelquigley/ranger/internal/future"
 	"github.com/michaelquigley/ranger/internal/v2/model"
 	v2 "github.com/michaelquigley/ranger/internal/v2/workspace"
 )
@@ -20,13 +21,13 @@ func (s *Server) GetV2Project(_ context.Context, params api.GetV2ProjectParams) 
 	if wrong != nil {
 		return wrong, nil
 	}
-	return freshV2Project(project.Root(), params.Project)
+	return freshV2Project(project.Location(), params.Project)
 }
 
 // freshV2Project reads the project from disk and translates it to the
 // wire, one status call included. mutations answer with it too, so the
 // response is the disk's truth after the write.
-func freshV2Project(root, name string) (*api.V2Project, error) {
+func freshV2Project(root future.Location, name string) (*api.V2Project, error) {
 	snap, err := v2.Load(root)
 	if err != nil {
 		return nil, err
@@ -62,7 +63,7 @@ func (s *Server) GetV2Item(_ context.Context, params api.GetV2ItemParams) (api.G
 	if wrong != nil {
 		return wrong, nil
 	}
-	snap, err := v2.Load(project.Root())
+	snap, err := v2.Load(project.Location())
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +71,7 @@ func (s *Server) GetV2Item(_ context.Context, params api.GetV2ItemParams) (api.G
 	if !ok {
 		return &api.ErrorResponse{Message: fmt.Sprintf("no item named %s", params.Slug)}, nil
 	}
-	git := v2.GitStatus(project.Root())
+	git := v2.GitStatus(project.Location())
 	summary := snap.Project.Items[params.Slug]
 	out := &api.V2Item{
 		Content: string(item.Raw), Hash: item.Hash,
@@ -82,7 +83,7 @@ func (s *Server) GetV2Item(_ context.Context, params api.GetV2ItemParams) (api.G
 		Files:  append([]string{}, item.Files...),
 		// read beside the item, fresh, and only here: a broken vocabulary
 		// stays local to this response and never reaches a board row.
-		Suggestions:      wireV2Suggestions(v2.LoadVocabulary(project.Root())),
+		Suggestions:      wireV2Suggestions(v2.LoadVocabulary(project.Location())),
 		FieldDiagnostics: make([]api.V2FieldDiagnostic, 0, len(item.FieldErrors)),
 	}
 	if item.Document != nil {

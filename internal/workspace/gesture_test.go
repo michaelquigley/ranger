@@ -59,7 +59,7 @@ func gestureFixture(t *testing.T) (*Workspace, *Snapshot, map[string]string) {
 		"docs/future/roadmap/board-capture.md":     captureItem,
 		"docs/future/roadmap/.ranger/order.yaml":   orderFixture,
 	})
-	w := New(root)
+	w := New(at(t, root))
 	snap, err := w.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -82,7 +82,7 @@ func TestTransitionUnrankedTouchesOnlyTheItem(t *testing.T) {
 	if err := w.Transition("board-capture.md", model.Horizon, it.Hash, snap.OrderVersion, nil); err != nil {
 		t.Fatal(err)
 	}
-	assertTreeDiff(t, before, treeState(t, w.Root()), map[string]string{
+	assertTreeDiff(t, before, treeState(t, w.Location().Root), map[string]string{
 		"docs/future/roadmap/board-capture.md": strings.Replace(captureItem, "state: inbox", "state: horizon", 1),
 	})
 }
@@ -93,7 +93,7 @@ func TestTransitionRankedRemovesOldLaneEntry(t *testing.T) {
 	if err := w.Transition("retry-semantics.md", model.Building, it.Hash, snap.OrderVersion, nil); err != nil {
 		t.Fatal(err)
 	}
-	assertTreeDiff(t, before, treeState(t, w.Root()), map[string]string{
+	assertTreeDiff(t, before, treeState(t, w.Location().Root), map[string]string{
 		"docs/future/roadmap/retry-semantics.md": strings.Replace(retryItem, "state: researching", "state: building", 1),
 		"docs/future/roadmap/.ranger/order.yaml": `# hand-tended
 researching:
@@ -111,7 +111,7 @@ func TestTransitionAndPlaceMovesTheEntry(t *testing.T) {
 	if err := w.Transition("board-capture.md", model.Researching, it.Hash, snap.OrderVersion, &pos); err != nil {
 		t.Fatal(err)
 	}
-	assertTreeDiff(t, before, treeState(t, w.Root()), map[string]string{
+	assertTreeDiff(t, before, treeState(t, w.Location().Root), map[string]string{
 		"docs/future/roadmap/board-capture.md": strings.Replace(captureItem, "state: inbox", "state: researching", 1),
 		"docs/future/roadmap/.ranger/order.yaml": `# hand-tended
 researching:
@@ -131,7 +131,7 @@ func TestTransitionAndPlaceRankedMovesAcrossLanes(t *testing.T) {
 	if err := w.Transition("retry-semantics.md", model.Horizon, it.Hash, snap.OrderVersion, &pos); err != nil {
 		t.Fatal(err)
 	}
-	assertTreeDiff(t, before, treeState(t, w.Root()), map[string]string{
+	assertTreeDiff(t, before, treeState(t, w.Location().Root), map[string]string{
 		"docs/future/roadmap/retry-semantics.md": strings.Replace(retryItem, "state: researching", "state: horizon", 1),
 		"docs/future/roadmap/.ranger/order.yaml": `# hand-tended
 researching:
@@ -151,7 +151,7 @@ func TestTransitionSameStateKeepsRank(t *testing.T) {
 	if err := w.Transition("retry-semantics.md", model.Researching, it.Hash, snap.OrderVersion, nil); err != nil {
 		t.Fatal(err)
 	}
-	assertTreeDiff(t, before, treeState(t, w.Root()), map[string]string{})
+	assertTreeDiff(t, before, treeState(t, w.Location().Root), map[string]string{})
 }
 
 func TestTransitionAndPlaceWithinLaneMovesTheEntry(t *testing.T) {
@@ -163,7 +163,7 @@ func TestTransitionAndPlaceWithinLaneMovesTheEntry(t *testing.T) {
 	if err := w.Transition("second-thread.md", model.Researching, it.Hash, snap.OrderVersion, &pos); err != nil {
 		t.Fatal(err)
 	}
-	assertTreeDiff(t, before, treeState(t, w.Root()), map[string]string{
+	assertTreeDiff(t, before, treeState(t, w.Location().Root), map[string]string{
 		"docs/future/roadmap/.ranger/order.yaml": `# hand-tended
 researching:
   - second-thread.md
@@ -179,7 +179,7 @@ func TestTransitionWithPlaceCreatesAbsentOrder(t *testing.T) {
 	writeFiles(t, root, map[string]string{
 		"docs/future/roadmap/board-capture.md": captureItem,
 	})
-	w := New(root)
+	w := New(at(t, root))
 	snap, err := w.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -202,7 +202,7 @@ func TestReorderMovesOriginalLines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertTreeDiff(t, before, treeState(t, w.Root()), map[string]string{
+	assertTreeDiff(t, before, treeState(t, w.Location().Root), map[string]string{
 		"docs/future/roadmap/.ranger/order.yaml": `# hand-tended
 researching:
   - second-thread.md
@@ -223,7 +223,7 @@ func TestRetitleRankedIsATwoFileGesture(t *testing.T) {
 	if newName != "retry-semantics-v2.md" {
 		t.Fatalf("newName = %s", newName)
 	}
-	assertTreeDiff(t, before, treeState(t, w.Root()), map[string]string{
+	assertTreeDiff(t, before, treeState(t, w.Location().Root), map[string]string{
 		"docs/future/roadmap/retry-semantics-v2.md": strings.Replace(retryItem, "title: retry semantics", "title: retry semantics v2", 1),
 		"docs/future/roadmap/.ranger/order.yaml": `# hand-tended
 researching:
@@ -245,7 +245,7 @@ func TestRetitleToEmptySlugKeepsFilenameAndRank(t *testing.T) {
 	if newName != "retry-semantics.md" {
 		t.Fatalf("newName = %s", newName)
 	}
-	assertTreeDiff(t, before, treeState(t, w.Root()), map[string]string{
+	assertTreeDiff(t, before, treeState(t, w.Location().Root), map[string]string{
 		"docs/future/roadmap/retry-semantics.md": strings.Replace(retryItem, "title: retry semantics", `title: "((()))"`, 1),
 	})
 }
@@ -258,7 +258,7 @@ func TestRetitleCollisionChangesNothing(t *testing.T) {
 	if !errors.As(err, &collision) {
 		t.Fatalf("want collision, got %v", err)
 	}
-	assertTreeDiff(t, before, treeState(t, w.Root()), map[string]string{})
+	assertTreeDiff(t, before, treeState(t, w.Location().Root), map[string]string{})
 }
 
 func TestRenameToSlugRepairsMismatch(t *testing.T) {
@@ -267,7 +267,7 @@ func TestRenameToSlugRepairsMismatch(t *testing.T) {
 	writeFiles(t, root, map[string]string{
 		"docs/future/roadmap/wrong.md": misnamed,
 	})
-	w := New(root)
+	w := New(at(t, root))
 	snap, _ := w.Load()
 	before := treeState(t, root)
 	it := item(t, snap, "wrong.md")
@@ -288,7 +288,7 @@ func TestRenameToSlugRefusesEmptySlug(t *testing.T) {
 	writeFiles(t, root, map[string]string{
 		"docs/future/roadmap/hand-picked.md": "---\ntitle: \"((()))\"\nstate: inbox\ncreated: 2026-07-01\n---\n",
 	})
-	w := New(root)
+	w := New(at(t, root))
 	snap, _ := w.Load()
 	it := item(t, snap, "hand-picked.md")
 	if _, err := w.RenameToSlug("hand-picked.md", it.Hash, snap.OrderVersion); err == nil {
@@ -307,7 +307,7 @@ func TestMalformedRankedRepairKeepsPriority(t *testing.T) {
 		"docs/future/roadmap/x.md":               mangled,
 		"docs/future/roadmap/.ranger/order.yaml": "researching:\n  - x.md\n",
 	})
-	w := New(root)
+	w := New(at(t, root))
 
 	snap, _ := w.Load()
 	before := treeState(t, root)
@@ -351,7 +351,7 @@ func TestSaveContentBodyOnly(t *testing.T) {
 	if err := w.SaveContent("retry-semantics.md", []byte(content), it.Hash, snap.OrderVersion); err != nil {
 		t.Fatal(err)
 	}
-	assertTreeDiff(t, before, treeState(t, w.Root()), map[string]string{
+	assertTreeDiff(t, before, treeState(t, w.Location().Root), map[string]string{
 		"docs/future/roadmap/retry-semantics.md": content,
 	})
 }
@@ -363,7 +363,7 @@ func TestSaveContentStateChangeIsATransition(t *testing.T) {
 	if err := w.SaveContent("retry-semantics.md", []byte(content), it.Hash, snap.OrderVersion); err != nil {
 		t.Fatal(err)
 	}
-	assertTreeDiff(t, before, treeState(t, w.Root()), map[string]string{
+	assertTreeDiff(t, before, treeState(t, w.Location().Root), map[string]string{
 		"docs/future/roadmap/retry-semantics.md": content,
 		"docs/future/roadmap/.ranger/order.yaml": `# hand-tended
 researching:
@@ -384,7 +384,7 @@ func TestSaveContentRepairOutOfInboxCostsTheInboxRank(t *testing.T) {
 		"docs/future/roadmap/y.md":               mangled,
 		"docs/future/roadmap/.ranger/order.yaml": "inbox:\n  - y.md\n",
 	})
-	w := New(root)
+	w := New(at(t, root))
 	snap, _ := w.Load()
 	before := treeState(t, root)
 	it := item(t, snap, "y.md")
@@ -404,7 +404,7 @@ func TestDeleteUnrankedRemovesOnlyTheFile(t *testing.T) {
 	if err := w.Delete("board-capture.md", it.Hash, snap.OrderVersion); err != nil {
 		t.Fatal(err)
 	}
-	assertTreeDiff(t, before, treeState(t, w.Root()), map[string]string{}, "docs/future/roadmap/board-capture.md")
+	assertTreeDiff(t, before, treeState(t, w.Location().Root), map[string]string{}, "docs/future/roadmap/board-capture.md")
 }
 
 func TestDeleteRankedRemovesEntries(t *testing.T) {
@@ -413,7 +413,7 @@ func TestDeleteRankedRemovesEntries(t *testing.T) {
 	if err := w.Delete("retry-semantics.md", it.Hash, snap.OrderVersion); err != nil {
 		t.Fatal(err)
 	}
-	assertTreeDiff(t, before, treeState(t, w.Root()), map[string]string{
+	assertTreeDiff(t, before, treeState(t, w.Location().Root), map[string]string{
 		"docs/future/roadmap/.ranger/order.yaml": `# hand-tended
 researching:
   - second-thread.md
@@ -430,7 +430,7 @@ func TestDeleteStaleHashChangesNothing(t *testing.T) {
 	if !errors.As(err, &conflict) {
 		t.Fatalf("stale delete must conflict, got %v", err)
 	}
-	assertTreeDiff(t, before, treeState(t, w.Root()), map[string]string{})
+	assertTreeDiff(t, before, treeState(t, w.Location().Root), map[string]string{})
 }
 
 func TestStaleGuardsRefuseAndChangeNothing(t *testing.T) {
@@ -453,5 +453,5 @@ func TestStaleGuardsRefuseAndChangeNothing(t *testing.T) {
 		t.Errorf("absent expectation against a present order.yaml must conflict, got %v", err)
 	}
 
-	assertTreeDiff(t, before, treeState(t, w.Root()), map[string]string{})
+	assertTreeDiff(t, before, treeState(t, w.Location().Root), map[string]string{})
 }
