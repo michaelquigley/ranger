@@ -4,11 +4,9 @@ state: pending
 created: 2026-12-22
 since: 2026-12-22
 kind: story
-blocked_on:
-  - push:shared-ci-archive-script-for-push-feed
 ---
 
-Have GitHub Actions produce a Ranger build that `push feed` can install unchanged. Use Push's [shared archive helper](https://github.com/michaelquigley/push/blob/main/docs/future/roadmap/shared-ci-archive-script-for-push-feed.md) once published. Keep the existing `make push` route available.
+Have `push feed` publish the GitHub Actions build to the depot so clients install the same Ranger binary. Use Push's [shared archive helper](https://github.com/michaelquigley/push/blob/v0.2.2/ci/archive.sh) from v0.2.2. Keep the existing `make push` route available.
 
 ## Ranger
 

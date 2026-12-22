@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+CHANGE: GitHub CI packages Ranger for `push feed`. Pushes to `main` and `v*` tags upload the Linux amd64 archive with a `build.json` record. A version tag uses the same archive for its draft release. Other branches and pull requests still build and test.
+
 CHANGE: **a v2 project has one shared order, and `.ranger/roadmap.yaml` and `.ranger/queue.yaml` are no longer read.** Every item is now in both the roadmap and the queue, in the lane its `state` names, so `ranger state` is enough to move a capture to Pending and see it there. The optional `.ranger/order.yaml` ranks items across the project, one directory name per line. Items without a line follow by date. The view controls, the in-neither-view flag and the needs-you-first sort are gone. Ranger does not convert the old files.
 
 CHANGE: a v2 drag lands where the pointer is, by one rule in every lane of the roadmap and the queue. The upper half of a card or row drops before it and the lower half after it, with a slate mark on that edge. A lane's header or background changes the state and keeps the item's rank.
