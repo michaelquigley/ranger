@@ -156,7 +156,7 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
               </div>
             )}
           </div>
-          <Marks item={summary} />
+          <Marks item={summary} showGit />
         </div>
 
         {confirmingDelete && (

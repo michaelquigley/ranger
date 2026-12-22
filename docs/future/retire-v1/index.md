@@ -10,5 +10,5 @@ Retire the v1 convention once v2 has soaked. Move the remaining projects, delete
 
 ## background
 
-- Root discovery lives in the v1 workspace package and imports v2's. It has to move out before that package can be deleted.
+- Both conventions use `DiscoverRoot` in `internal/workspace/workspace.go`. Move it out before deleting the v1 workspace package.
 - Ranger's terminus qualities still describe v1 in places. The close-out's canon review is in `docs/journal/2026-11-30.md`.

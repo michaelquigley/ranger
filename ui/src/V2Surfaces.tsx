@@ -81,22 +81,29 @@ function RoadmapLane({ lane, shown, at, narrow }: LaneProps) {
   );
 }
 
+function gitTitle(item: V2ItemSummary): string | undefined {
+  const marks = gitMarks(item.git);
+  return marks.length ? `Git: ${marks.join(" · ")}` : undefined;
+}
+
 function V2Card({ slug, data, at, narrow }: ItemProps) {
   const drag = useDragItem(slug);
   const item = itemOf(data.items, slug);
   if (!item) return null;
-  const dirty = gitMarks(item.git).length > 0;
+  const git = gitTitle(item);
   return (
     <a
       ref={drag.ref}
       style={drag.style}
       {...drag.props}
       draggable={false}
-      className={(dirty ? "card v2-card card-dirty" : "card v2-card") + dropClass(slug, at)}
+      className={(git ? "card v2-card card-dirty" : "card v2-card") + dropClass(slug, at)}
+      title={git}
       href={addressOf(itemPath(data.project, slug))}
       onClick={followLink}
     >
       <CardFace slug={slug} item={item} narrow={narrow} />
+      {git && <span className="sr-only">{git}</span>}
     </a>
   );
 }
@@ -150,10 +157,9 @@ function Pill({ name, value, narrow }: { name: string; value: string; narrow?: N
   );
 }
 
-// Marks is the item's glance: needs you, one flag badge per kind with
-// every reason on hover, and what git reports.
-export function Marks({ item }: { item: V2ItemSummary }) {
-  const git = gitMarks(item.git);
+// Only the item page spells out the Git status. Cards and rows use the red edge.
+export function Marks({ item, showGit = false }: { item: V2ItemSummary; showGit?: boolean }) {
+  const git = showGit ? gitMarks(item.git) : [];
   const flags = flagGroups(item.flags);
   if (item.needs.length === 0 && flags.length === 0 && git.length === 0) return null;
   return (
@@ -280,15 +286,18 @@ function QueueRow({ slug, data, at, narrow }: ItemProps) {
   const where = [progressText(item.progress), checklistText(item)].filter(Boolean).join(" · ");
   const verdict = verdictText(item.progress);
   const marks = { ...item, needs: [] };
+  const git = gitTitle(item);
   return (
     <tr
       ref={drag.ref}
       style={drag.style}
       {...drag.props}
-      className={(gitMarks(item.git).length > 0 ? "queue-row row-dirty" : "queue-row") + dropClass(slug, at)}
+      className={(git ? "queue-row row-dirty" : "queue-row") + dropClass(slug, at)}
+      title={git}
     >
       <td>
         <ItemLink project={data.project} slug={slug} data={data} />
+        {git && <span className="sr-only">{git}</span>}
         <Marks item={marks} />
       </td>
       <td>

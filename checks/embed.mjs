@@ -1067,9 +1067,14 @@ async function ordering(page) {
     // as large as the one it is over. on an uncommitted item it changes
     // edges and the red mark stays on the left.
     await setup(view, ranks);
+    const changed = view.item("bravo");
+    const cleanHeight = (await changed.boundingBox()).height;
     fs.appendFileSync(path.join(echo, itemRel("bravo")), "\nUncommitted.\n");
     await open(view);
-    await view.item("bravo").locator(".git-mark").waitFor();
+    await changed.and(page.locator(".card-dirty, .row-dirty")).waitFor();
+    const dirtyHeight = (await changed.boundingBox()).height;
+    check(`order, ${name}: the Git mark takes no extra space`, cleanHeight === dirtyHeight && (await changed.locator(".git-mark").count()) === 0, { cleanHeight, dirtyHeight });
+    check(`order, ${name}: the title attribute gives the Git status`, (await changed.getAttribute("title")) === "Git: unstaged");
     await pick(page, view.item("delta"));
     for (const [side, down, clear] of [["top", 0.2, 0.85], ["bottom", 0.8, 0.15]]) {
       await over(page, view.item("bravo"), down);

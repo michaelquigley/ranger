@@ -965,7 +965,18 @@ a.v2-card {
   color: var(--accent);
 }
 
-/* what git reports, in the dirty accent: the words beside the edge */
+.sr-only {
+  position: absolute;
+  /* A span below the last visible card would make the whole page scroll. */
+  inset: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Git details on the item page and in the shared order status */
 .git-mark {
   font-family: var(--ranger-mono);
   font-size: 0.65rem;
