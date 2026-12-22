@@ -2,6 +2,7 @@
 title: Save filters and defaults
 status: built
 terminus: not_clean 458f30eea359
+accepted: 2026-12-22
 ---
 
 ## Stage 3
