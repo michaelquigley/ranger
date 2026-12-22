@@ -102,6 +102,54 @@ func TestV2CLIFiltersBothViews(t *testing.T) {
 	}
 }
 
+func TestV2CLISavedFilters(t *testing.T) {
+	root := t.TempDir()
+	fixture := filepath.Join("..", "..", "internal", "v2", "workspace", "testdata", "baab")
+	if err := os.CopyFS(root, os.DirFS(fixture)); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(root)
+	whole, err := runCLI("queue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runCLI("queue", "--saved", "Waiting"); err == nil || !strings.Contains(err.Error(), `no filter named "Waiting"`) {
+		t.Errorf("a name with no file = %v", err)
+	}
+	writeCLIFile(t, filepath.Join(root, "docs", "future", ".ranger", "filters.yaml"),
+		"filters:\n  Waiting: 'is:awaiting-acceptance'\n  Broken: 'kin:epic'\ndefaults:\n  queue: Waiting\n")
+	if out, err := runCLI("queue"); err != nil || out != whole {
+		t.Errorf("a bare queue followed the default: %q, %v", out, err)
+	}
+	want, err := runCLI("queue", "--filter", "is:awaiting-acceptance")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runCLI("queue", "--saved", "Waiting"); err != nil || out != want {
+		t.Errorf("--saved Waiting = %q, %v, want %q", out, err, want)
+	}
+	for _, test := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--saved", "Broken"}, "column 1: kin is not a field"},
+		{[]string{"--saved", "waiting"}, "the saved filters are Waiting, Broken"},
+		{[]string{"--saved", ""}, "no filter named"},
+		{[]string{"--saved", "Waiting", "--filter", "kind:epic"}, "none of the others can be"},
+	} {
+		if out, err := runCLI(append([]string{"roadmap"}, test.args...)...); err == nil || !strings.Contains(err.Error(), test.want) || strings.Contains(out, "  - ") {
+			t.Errorf("roadmap %q = %q, %v", test.args, out, err)
+		}
+	}
+	writeCLIFile(t, filepath.Join(root, "docs", "future", ".ranger", "filters.yaml"), "filters: [Waiting]\n")
+	if _, err := runCLI("queue", "--saved", "Waiting"); err == nil || !strings.Contains(err.Error(), "filters.yaml: line 1") {
+		t.Errorf("an unreadable file = %v", err)
+	}
+	if out, err := runCLI("queue", "--filter", "is:awaiting-acceptance"); err != nil || out != want {
+		t.Errorf("an unreadable file stopped --filter: %q, %v", out, err)
+	}
+}
+
 func TestV1CaptureStillWorksWithQuotedCommandWord(t *testing.T) {
 	root := t.TempDir()
 	roadmap := filepath.Join(root, "docs", "future", "roadmap")

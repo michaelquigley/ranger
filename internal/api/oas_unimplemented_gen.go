@@ -120,12 +120,30 @@ func (UnimplementedHandler) PlaceV2Item(ctx context.Context, req *PlaceV2ItemReq
 	return r, ht.ErrNotImplemented
 }
 
+// RemoveV2Filter implements removeV2Filter operation.
+//
+// Remove a saved filter and the defaults that name it.
+//
+// POST /projects/{project}/v2/filters/remove
+func (UnimplementedHandler) RemoveV2Filter(ctx context.Context, req *RemoveV2FilterReq, params RemoveV2FilterParams) (r RemoveV2FilterRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // RenameToSlug implements renameToSlug operation.
 //
 // Repair the filename-mismatch flag with one rename.
 //
 // POST /projects/{project}/items/{filename}/rename-to-slug
 func (UnimplementedHandler) RenameToSlug(ctx context.Context, req *RenameToSlugReq, params RenameToSlugParams) (r RenameToSlugRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RenameV2Filter implements renameV2Filter operation.
+//
+// Rename a saved filter and the defaults that name it.
+//
+// POST /projects/{project}/v2/filters/rename
+func (UnimplementedHandler) RenameV2Filter(ctx context.Context, req *RenameV2FilterReq, params RenameV2FilterParams) (r RenameV2FilterRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -175,12 +193,30 @@ func (UnimplementedHandler) SaveV2Content(ctx context.Context, req *SaveV2Conten
 	return r, ht.ErrNotImplemented
 }
 
+// SaveV2Filter implements saveV2Filter operation.
+//
+// Save an expression under a name, in place when the name is taken.
+//
+// POST /projects/{project}/v2/filters
+func (UnimplementedHandler) SaveV2Filter(ctx context.Context, req *SaveV2FilterReq, params SaveV2FilterParams) (r SaveV2FilterRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // SearchItems implements searchItems operation.
 //
 // Case-insensitive substring search over item titles and bodies, against a fresh read of the disk.
 //
 // GET /projects/{project}/search
 func (UnimplementedHandler) SearchItems(ctx context.Context, params SearchItemsParams) (r SearchItemsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SetV2DefaultFilter implements setV2DefaultFilter operation.
+//
+// Choose the saved filter one view opens on.
+//
+// POST /projects/{project}/v2/filters/default
+func (UnimplementedHandler) SetV2DefaultFilter(ctx context.Context, req *SetV2DefaultFilterReq, params SetV2DefaultFilterParams) (r SetV2DefaultFilterRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

@@ -22,6 +22,8 @@ Change the contract in `internal/api/specs/ranger.yml`, run `make generate` and 
 
 Use disposable checkouts for writes and a scratch binary for hands-on work. At each stage update the affected guides in `docs/current/`, README, checks and Unreleased changelog. Run `make test`, `make checks` and Terminus. Preserve the coverage of unrelated checks as fixtures change. Post build facts, verdict and run ID in the stage file. Michael owns acceptance and commits.
 
+Handle straightforward correctness fixes in a batch. If the existing design or convention settles the answer, make the local fix and check it without waiting for a ruling. Verify the batch together and summarize what changed. Bring Michael the remaining decisions together before adding machinery or complexity, changing the design or vetoing a finding.
+
 ## Switching the trial
 
 Ranger is the only v2 project. Try each stage on a copy. In stage 1, sketch a shared order there. Keep deliberate ranks and let dates order the rest.

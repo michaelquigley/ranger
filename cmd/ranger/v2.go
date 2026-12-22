@@ -37,17 +37,26 @@ func v2Commands() []*cobra.Command {
 }
 
 func newViewCommand(name model.ViewName, short string) *cobra.Command {
-	var expression string
-	cmd := newV2Command(string(name), short, cobra.NoArgs,
+	var expression, saved string
+	var cmd *cobra.Command
+	cmd = newV2Command(string(name), short, cobra.NoArgs,
 		func(out io.Writer, project loaded, _ []string) error {
-			parsed, err := filter.Parse(expression)
-			if err != nil {
-				return fmt.Errorf("--filter %w", err)
+			parsed, problem := filter.Parse(expression)
+			if problem != nil {
+				return fmt.Errorf("--filter %w", problem)
+			}
+			if cmd.Flags().Changed("saved") {
+				var err error
+				if parsed, err = workspace.LoadFilters(project.loc).Expression(saved); err != nil {
+					return err
+				}
 			}
 			printView(out, project, name, project.Matching(parsed))
 			return nil
 		})
 	cmd.Flags().StringVar(&expression, "filter", "", "show only the items an expression selects, such as 'kind:defect -tag:spike'")
+	cmd.Flags().StringVar(&saved, "saved", "", "show only the items a filter saved under this name selects")
+	cmd.MarkFlagsMutuallyExclusive("filter", "saved")
 	return cmd
 }
 

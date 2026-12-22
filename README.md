@@ -12,7 +12,7 @@ The roadmap is files in the working tree because that's where both kinds of coll
 
 ## The convention
 
-This section and the next describe v1. v2 is on trial: item directories under `docs/future/` and one optional order file, read and edited in their own UI. Its convention is in [docs/current/v2-convention.md](docs/current/v2-convention.md).
+This section and the next describe v1. v2 is on trial: item directories under `docs/future/`, one optional order file and optional saved filters, read and edited in their own UI. Its convention is in [docs/current/v2-convention.md](docs/current/v2-convention.md).
 
 A roadmap is a directory: `docs/future/roadmap/`, one markdown file per item. An item is YAML frontmatter over a free markdown body:
 

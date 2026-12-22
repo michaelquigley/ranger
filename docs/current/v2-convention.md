@@ -17,7 +17,7 @@ Write every YAML value directly. Ranger refuses YAML anchors (`&name`) and alias
 
 `docs/future` can be a symlink to the directory that holds the roadmap, such as `future/` in a separate metadata checkout. Ranger follows that one link, relative or absolute, and reads and writes the convention in its destination. The project keeps its own name, and Git marks come from the checkout that holds the destination. The destination can have any name and depth, and it must be a directory outside Git metadata. A link that cannot be followed is a project error that names it. Ranger leaves the link in place and does not create a roadmap to replace it. The rules below apply inside the destination.
 
-Ranger follows no other symlink in a v2 project. A symlink at `docs/`, `.ranger/` or `version.yaml` is a project error that names the link. A symlinked `order.yaml` counts as unreadable. Ranger skips symlinked item directories and treats symlinked files and directories inside an item as missing.
+Ranger follows no other symlink in a v2 project. A symlink at `docs/`, `.ranger/` or `version.yaml` is a project error that names the link. A symlinked `order.yaml` or `filters.yaml` counts as unreadable. Ranger skips symlinked item directories and treats symlinked files and directories inside an item as missing.
 
 ## Items
 
@@ -105,7 +105,26 @@ Words and phrases ignore case and count any run of whitespace as one space. They
 
 Any other word with a colon is reported as an unknown field, with its place in the line. Quote it to search for the text, as in `"https://example.com"`. These names are on trial with the item fields and may change.
 
-The browser no longer reads or writes `.ranger/searches.yaml`, which held named searches. An old file is left alone and can be deleted. There is no way to save a filter yet. The address holds the filter, so a bookmark works in the meantime.
+### Saved filters
+
+The optional `.ranger/filters.yaml` gives filters names, and says which one each view opens on in the browser.
+
+```yaml
+filters:
+  Direction: 'kind:epic OR tag:strategic'
+  Development: 'kind:story OR kind:defect OR kind:punchlist'
+  Triage: 'no:kind -state:inbox'
+defaults:
+  roadmap: Direction
+```
+
+Write one name and its expression per line under `filters:`, in the order they should show. Quote the expression. Single quotes leave the filter's own double quotes alone. Names are case sensitive, and `Everything` is taken: it is the view with no filter. Under `defaults:`, `roadmap:` and `queue:` each name a filter, or are left out to open on everything. Both views share the names.
+
+An expression ranger cannot read stays in the file and in the browser, to be repaired there. A default that names one, or that names no filter at all, opens on everything with the reason. Anything else ranger cannot read, such as an unknown key, a name written twice, a name over two lines, a bracketed mapping or line endings other than LF and CRLF, makes the saved filters unavailable until it is repaired. Typed filters go on working.
+
+From the terminal, `ranger roadmap --saved Direction` applies a saved filter by name. The defaults are the browser's. A bare `ranger roadmap` or `ranger queue` always shows the whole project.
+
+Ranger no longer reads `.ranger/searches.yaml`, which held named searches. An old file is left alone and can be deleted.
 
 ## Designs, plans and stages
 
@@ -137,11 +156,13 @@ Needs you collects item and stage requests and built stages awaiting acceptance.
 
 ## Use the CLI and the browser
 
-From inside the project, run `ranger roadmap`, `ranger queue`, `ranger needs`, `ranger show <slug>` or `ranger flags`. Each command reads the files fresh. Narrow the first two with a [filter](#filters), as in `ranger queue --filter 'no:kind -state:inbox'`. Capture with `ranger` and a title, as in v1, and change a state with `ranger state <slug> <state>`. In the browser, `ranger serve` or the daemon also offers capture, drag, the item editor, and delete. An editor works for all of it too.
+From inside the project, run `ranger roadmap`, `ranger queue`, `ranger needs`, `ranger show <slug>` or `ranger flags`. Each command reads the files fresh. Narrow the first two with a [filter](#filters), as in `ranger queue --filter 'no:kind -state:inbox'`, or by the name of a [saved one](#saved-filters) with `--saved`. Capture with `ranger` and a title, as in v1, and change a state with `ranger state <slug> <state>`. In the browser, `ranger serve` or the daemon also offers capture, drag, the item editor, and delete. An editor works for all of it too.
 
 Drag a card or row onto the upper half of another to drop it before that item, or the lower half to drop it after. A slate mark shows the edge. Drop on a lane's header or background to change the state and keep the item's rank. Beside an item that has no line yet, ranger ranks the items above the drop too, because the new line alone would put the dropped item first. A drop that leaves the lane as it was writes nothing.
 
 Type a [filter](#filters) above the roadmap or the queue to narrow it. Each view keeps its own while the project is open. Clicking a kind or tag chip on a roadmap card, or the kind chip on a queue row, adds it to the filter, and an alt-click excludes it. Both views take a typed `tag:`. Filtering does not change where a drop lands: beside a visible item means beside that item, and hidden items keep their places.
+
+**save** beside the filter keeps it under a name, and a name already taken is replaced. The names then stand above the filter. Choosing one starts the view fresh on it, with its expression in brackets. Type after the brackets to narrow it, and they fold to the name, as in `[ Direction ] subsystem:ui`. Click the name to see the expression again. Editing inside the brackets makes the whole filter ordinary text, and Backspace at the start of the line takes the brackets away and keeps the rest. The brackets are only how the browser shows it. The filter is `(kind:epic OR tag:strategic) subsystem:ui`, and saving it writes that, so a later change to Direction leaves the new filter as it was. The menu beside each name renames it, removes it, or makes it what the roadmap or the queue opens on. **clear** and **Everything** show the whole project, default or not.
 
 Browser capture takes a title and an optional body and puts the item in the Inbox. Set its other fields from the pencil on the item page. The form shows title, kind, tags, subsystems, milestone and the Markdown body, even when a field is empty. Pick a kind or leave it unset. Pick tags, subsystems and a milestone from the project's suggestions or type your own. A value typed but not yet added with Enter is still saved. A value the project's declared list lacks carries a quiet “item only” label, and the label clears once the list gains it. Saving writes only the fields you changed, and only to the item. A field ranger cannot read, such as `kind: task`, shows as written with the reason, and the form leaves it alone. Fix it with **edit raw markdown**, which opens the whole `index.md`. When the frontmatter cannot be read at all, the pencil opens the raw file directly with the reason. If the file changes on disk while you edit, the save is refused and your draft stays open. In a v1 project, quote a multiword capture title that begins with a command word, for example `ranger "queue follow-up"`. A quoted reserved word on its own still invokes the command.
 

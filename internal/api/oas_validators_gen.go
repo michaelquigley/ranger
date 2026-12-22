@@ -449,6 +449,29 @@ func (s *SearchItemsOK) Validate() error {
 	return nil
 }
 
+func (s *SetV2DefaultFilterReq) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.View.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "view",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
 func (s *SetV2StateReq) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -1346,6 +1369,17 @@ func (s *V2Project) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.SavedFilters.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "savedFilters",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if s.Needs == nil {
 			return errors.New("nil is invalid value")
 		}
@@ -1425,6 +1459,29 @@ func (s V2Relation) Validate() error {
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
+}
+
+func (s *V2SavedFilters) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Entries == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "entries",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
 }
 
 func (s *V2Stage) Validate() error {
@@ -1524,6 +1581,17 @@ func (s V2VerdictBroker) Validate() error {
 	case "mercurius":
 		return nil
 	case "terminus":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s V2View) Validate() error {
+	switch s {
+	case "roadmap":
+		return nil
+	case "queue":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

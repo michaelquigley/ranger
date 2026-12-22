@@ -3,6 +3,7 @@ package document
 import (
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // emitScalar renders s as YAML scalar text: plain when unambiguously safe,
@@ -21,6 +22,15 @@ func emitScalar(s string) string {
 // would need additional rules, such as inside a flow mapping.
 func EmitQuotedScalar(s string) string {
 	return strconv.Quote(s)
+}
+
+// EmitScalarPreferSingleQuotes leaves double quotes and backslashes readable.
+// It falls back to double quotes to escape nonprinting characters.
+func EmitScalarPreferSingleQuotes(s string) string {
+	if strings.ContainsFunc(s, func(r rune) bool { return !unicode.IsPrint(r) }) {
+		return EmitQuotedScalar(s)
+	}
+	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
 }
 
 // plainSafe reports whether s stays a string under YAML's implicit typing

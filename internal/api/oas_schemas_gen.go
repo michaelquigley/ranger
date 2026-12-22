@@ -333,20 +333,24 @@ func (s *Conflict) SetDestPath(val OptString) {
 	s.DestPath = val
 }
 
-func (*Conflict) captureV2ItemRes()  {}
-func (*Conflict) createItemRes()     {}
-func (*Conflict) deleteItemRes()     {}
-func (*Conflict) deleteV2ItemRes()   {}
-func (*Conflict) patchV2FieldsRes()  {}
-func (*Conflict) placeV2ItemRes()    {}
-func (*Conflict) renameToSlugRes()   {}
-func (*Conflict) reorderLaneRes()    {}
-func (*Conflict) retitleItemRes()    {}
-func (*Conflict) saveContentRes()    {}
-func (*Conflict) saveFiltersRes()    {}
-func (*Conflict) saveV2ContentRes()  {}
-func (*Conflict) setV2StateRes()     {}
-func (*Conflict) transitionItemRes() {}
+func (*Conflict) captureV2ItemRes()      {}
+func (*Conflict) createItemRes()         {}
+func (*Conflict) deleteItemRes()         {}
+func (*Conflict) deleteV2ItemRes()       {}
+func (*Conflict) patchV2FieldsRes()      {}
+func (*Conflict) placeV2ItemRes()        {}
+func (*Conflict) removeV2FilterRes()     {}
+func (*Conflict) renameToSlugRes()       {}
+func (*Conflict) renameV2FilterRes()     {}
+func (*Conflict) reorderLaneRes()        {}
+func (*Conflict) retitleItemRes()        {}
+func (*Conflict) saveContentRes()        {}
+func (*Conflict) saveFiltersRes()        {}
+func (*Conflict) saveV2ContentRes()      {}
+func (*Conflict) saveV2FilterRes()       {}
+func (*Conflict) setV2DefaultFilterRes() {}
+func (*Conflict) setV2StateRes()         {}
+func (*Conflict) transitionItemRes()     {}
 
 type ConflictReason string
 
@@ -1720,6 +1724,39 @@ func (ProjectStatusConvention) AllValues() []ProjectStatusConvention {
 	}
 }
 
+type RemoveV2FilterBadRequest ErrorResponse
+
+func (*RemoveV2FilterBadRequest) removeV2FilterRes() {}
+
+type RemoveV2FilterNotFound ErrorResponse
+
+func (*RemoveV2FilterNotFound) removeV2FilterRes() {}
+
+type RemoveV2FilterReq struct {
+	Name            string `json:"name"`
+	ExpectedVersion string `json:"expectedVersion"`
+}
+
+// GetName returns the value of Name.
+func (s *RemoveV2FilterReq) GetName() string {
+	return s.Name
+}
+
+// GetExpectedVersion returns the value of ExpectedVersion.
+func (s *RemoveV2FilterReq) GetExpectedVersion() string {
+	return s.ExpectedVersion
+}
+
+// SetName sets the value of Name.
+func (s *RemoveV2FilterReq) SetName(val string) {
+	s.Name = val
+}
+
+// SetExpectedVersion sets the value of ExpectedVersion.
+func (s *RemoveV2FilterReq) SetExpectedVersion(val string) {
+	s.ExpectedVersion = val
+}
+
 type RenameToSlugBadRequest ErrorResponse
 
 func (*RenameToSlugBadRequest) renameToSlugRes() {}
@@ -1751,6 +1788,50 @@ func (s *RenameToSlugReq) SetExpectedHash(val string) {
 // SetExpectedOrderVersion sets the value of ExpectedOrderVersion.
 func (s *RenameToSlugReq) SetExpectedOrderVersion(val string) {
 	s.ExpectedOrderVersion = val
+}
+
+type RenameV2FilterBadRequest ErrorResponse
+
+func (*RenameV2FilterBadRequest) renameV2FilterRes() {}
+
+type RenameV2FilterNotFound ErrorResponse
+
+func (*RenameV2FilterNotFound) renameV2FilterRes() {}
+
+type RenameV2FilterReq struct {
+	Name            string `json:"name"`
+	To              string `json:"to"`
+	ExpectedVersion string `json:"expectedVersion"`
+}
+
+// GetName returns the value of Name.
+func (s *RenameV2FilterReq) GetName() string {
+	return s.Name
+}
+
+// GetTo returns the value of To.
+func (s *RenameV2FilterReq) GetTo() string {
+	return s.To
+}
+
+// GetExpectedVersion returns the value of ExpectedVersion.
+func (s *RenameV2FilterReq) GetExpectedVersion() string {
+	return s.ExpectedVersion
+}
+
+// SetName sets the value of Name.
+func (s *RenameV2FilterReq) SetName(val string) {
+	s.Name = val
+}
+
+// SetTo sets the value of To.
+func (s *RenameV2FilterReq) SetTo(val string) {
+	s.To = val
+}
+
+// SetExpectedVersion sets the value of ExpectedVersion.
+func (s *RenameV2FilterReq) SetExpectedVersion(val string) {
+	s.ExpectedVersion = val
 }
 
 type ReorderLaneReq struct {
@@ -1926,6 +2007,50 @@ func (s *SaveV2ContentReq) SetExpectedHash(val string) {
 	s.ExpectedHash = val
 }
 
+type SaveV2FilterBadRequest ErrorResponse
+
+func (*SaveV2FilterBadRequest) saveV2FilterRes() {}
+
+type SaveV2FilterNotFound ErrorResponse
+
+func (*SaveV2FilterNotFound) saveV2FilterRes() {}
+
+type SaveV2FilterReq struct {
+	Name            string `json:"name"`
+	Expression      string `json:"expression"`
+	ExpectedVersion string `json:"expectedVersion"`
+}
+
+// GetName returns the value of Name.
+func (s *SaveV2FilterReq) GetName() string {
+	return s.Name
+}
+
+// GetExpression returns the value of Expression.
+func (s *SaveV2FilterReq) GetExpression() string {
+	return s.Expression
+}
+
+// GetExpectedVersion returns the value of ExpectedVersion.
+func (s *SaveV2FilterReq) GetExpectedVersion() string {
+	return s.ExpectedVersion
+}
+
+// SetName sets the value of Name.
+func (s *SaveV2FilterReq) SetName(val string) {
+	s.Name = val
+}
+
+// SetExpression sets the value of Expression.
+func (s *SaveV2FilterReq) SetExpression(val string) {
+	s.Expression = val
+}
+
+// SetExpectedVersion sets the value of ExpectedVersion.
+func (s *SaveV2FilterReq) SetExpectedVersion(val string) {
+	s.ExpectedVersion = val
+}
+
 // Ref: #/components/schemas/savedFilter
 type SavedFilter struct {
 	Name          string    `json:"name"`
@@ -2083,6 +2208,51 @@ func (s *ServerErrorStatusCode) SetStatusCode(val int) {
 // SetResponse sets the value of Response.
 func (s *ServerErrorStatusCode) SetResponse(val ErrorResponse) {
 	s.Response = val
+}
+
+type SetV2DefaultFilterBadRequest ErrorResponse
+
+func (*SetV2DefaultFilterBadRequest) setV2DefaultFilterRes() {}
+
+type SetV2DefaultFilterNotFound ErrorResponse
+
+func (*SetV2DefaultFilterNotFound) setV2DefaultFilterRes() {}
+
+type SetV2DefaultFilterReq struct {
+	View V2View `json:"view"`
+	// Left out, the view opens on everything.
+	Name            OptString `json:"name"`
+	ExpectedVersion string    `json:"expectedVersion"`
+}
+
+// GetView returns the value of View.
+func (s *SetV2DefaultFilterReq) GetView() V2View {
+	return s.View
+}
+
+// GetName returns the value of Name.
+func (s *SetV2DefaultFilterReq) GetName() OptString {
+	return s.Name
+}
+
+// GetExpectedVersion returns the value of ExpectedVersion.
+func (s *SetV2DefaultFilterReq) GetExpectedVersion() string {
+	return s.ExpectedVersion
+}
+
+// SetView sets the value of View.
+func (s *SetV2DefaultFilterReq) SetView(val V2View) {
+	s.View = val
+}
+
+// SetName sets the value of Name.
+func (s *SetV2DefaultFilterReq) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetExpectedVersion sets the value of ExpectedVersion.
+func (s *SetV2DefaultFilterReq) SetExpectedVersion(val string) {
+	s.ExpectedVersion = val
 }
 
 type SetV2StateBadRequest ErrorResponse
@@ -3611,10 +3781,11 @@ type V2Project struct {
 	Items V2ProjectItems `json:"items"`
 	// The filter terms worth offering for this project, each ready to put in an expression: the field
 	// values in use, then the conditions.
-	Terms  []string    `json:"terms"`
-	Filter OptV2Filter `json:"filter"`
-	Needs  []V2Need    `json:"needs"`
-	Flags  []V2Flag    `json:"flags"`
+	Terms        []string       `json:"terms"`
+	Filter       OptV2Filter    `json:"filter"`
+	SavedFilters V2SavedFilters `json:"savedFilters"`
+	Needs        []V2Need       `json:"needs"`
+	Flags        []V2Flag       `json:"flags"`
 }
 
 // GetProject returns the value of Project.
@@ -3650,6 +3821,11 @@ func (s *V2Project) GetTerms() []string {
 // GetFilter returns the value of Filter.
 func (s *V2Project) GetFilter() OptV2Filter {
 	return s.Filter
+}
+
+// GetSavedFilters returns the value of SavedFilters.
+func (s *V2Project) GetSavedFilters() V2SavedFilters {
+	return s.SavedFilters
 }
 
 // GetNeeds returns the value of Needs.
@@ -3697,6 +3873,11 @@ func (s *V2Project) SetFilter(val OptV2Filter) {
 	s.Filter = val
 }
 
+// SetSavedFilters sets the value of SavedFilters.
+func (s *V2Project) SetSavedFilters(val V2SavedFilters) {
+	s.SavedFilters = val
+}
+
 // SetNeeds sets the value of Needs.
 func (s *V2Project) SetNeeds(val []V2Need) {
 	s.Needs = val
@@ -3707,12 +3888,16 @@ func (s *V2Project) SetFlags(val []V2Flag) {
 	s.Flags = val
 }
 
-func (*V2Project) deleteV2ItemRes()  {}
-func (*V2Project) getV2ProjectRes()  {}
-func (*V2Project) patchV2FieldsRes() {}
-func (*V2Project) placeV2ItemRes()   {}
-func (*V2Project) saveV2ContentRes() {}
-func (*V2Project) setV2StateRes()    {}
+func (*V2Project) deleteV2ItemRes()       {}
+func (*V2Project) getV2ProjectRes()       {}
+func (*V2Project) patchV2FieldsRes()      {}
+func (*V2Project) placeV2ItemRes()        {}
+func (*V2Project) removeV2FilterRes()     {}
+func (*V2Project) renameV2FilterRes()     {}
+func (*V2Project) saveV2ContentRes()      {}
+func (*V2Project) saveV2FilterRes()       {}
+func (*V2Project) setV2DefaultFilterRes() {}
+func (*V2Project) setV2StateRes()         {}
 
 // All current items keyed by directory slug.
 type V2ProjectItems map[string]V2ItemSummary
@@ -3780,6 +3965,124 @@ func (s *V2Relation) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Ref: #/components/schemas/v2SavedFilter
+type V2SavedFilter struct {
+	Name       string           `json:"name"`
+	Expression string           `json:"expression"`
+	Error      OptV2FilterError `json:"error"`
+}
+
+// GetName returns the value of Name.
+func (s *V2SavedFilter) GetName() string {
+	return s.Name
+}
+
+// GetExpression returns the value of Expression.
+func (s *V2SavedFilter) GetExpression() string {
+	return s.Expression
+}
+
+// GetError returns the value of Error.
+func (s *V2SavedFilter) GetError() OptV2FilterError {
+	return s.Error
+}
+
+// SetName sets the value of Name.
+func (s *V2SavedFilter) SetName(val string) {
+	s.Name = val
+}
+
+// SetExpression sets the value of Expression.
+func (s *V2SavedFilter) SetExpression(val string) {
+	s.Expression = val
+}
+
+// SetError sets the value of Error.
+func (s *V2SavedFilter) SetError(val OptV2FilterError) {
+	s.Error = val
+}
+
+// The optional saved filters, .ranger/filters.yaml.
+// Ref: #/components/schemas/v2SavedFilters
+type V2SavedFilters struct {
+	// In file order.
+	Entries []V2SavedFilter `json:"entries"`
+	// The name each view opens on, left out for none or a blank one. it may name no entry, or one with
+	// an error.
+	Defaults V2SavedFiltersDefaults `json:"defaults"`
+	// The file's hash, or "absent" if it does not exist.
+	Version OptString `json:"version"`
+	// When set, entries and defaults are empty and version is absent.
+	Error OptString `json:"error"`
+}
+
+// GetEntries returns the value of Entries.
+func (s *V2SavedFilters) GetEntries() []V2SavedFilter {
+	return s.Entries
+}
+
+// GetDefaults returns the value of Defaults.
+func (s *V2SavedFilters) GetDefaults() V2SavedFiltersDefaults {
+	return s.Defaults
+}
+
+// GetVersion returns the value of Version.
+func (s *V2SavedFilters) GetVersion() OptString {
+	return s.Version
+}
+
+// GetError returns the value of Error.
+func (s *V2SavedFilters) GetError() OptString {
+	return s.Error
+}
+
+// SetEntries sets the value of Entries.
+func (s *V2SavedFilters) SetEntries(val []V2SavedFilter) {
+	s.Entries = val
+}
+
+// SetDefaults sets the value of Defaults.
+func (s *V2SavedFilters) SetDefaults(val V2SavedFiltersDefaults) {
+	s.Defaults = val
+}
+
+// SetVersion sets the value of Version.
+func (s *V2SavedFilters) SetVersion(val OptString) {
+	s.Version = val
+}
+
+// SetError sets the value of Error.
+func (s *V2SavedFilters) SetError(val OptString) {
+	s.Error = val
+}
+
+// The name each view opens on, left out for none or a blank one. it may name no entry, or one with
+// an error.
+type V2SavedFiltersDefaults struct {
+	Roadmap OptString `json:"roadmap"`
+	Queue   OptString `json:"queue"`
+}
+
+// GetRoadmap returns the value of Roadmap.
+func (s *V2SavedFiltersDefaults) GetRoadmap() OptString {
+	return s.Roadmap
+}
+
+// GetQueue returns the value of Queue.
+func (s *V2SavedFiltersDefaults) GetQueue() OptString {
+	return s.Queue
+}
+
+// SetRoadmap sets the value of Roadmap.
+func (s *V2SavedFiltersDefaults) SetRoadmap(val OptString) {
+	s.Roadmap = val
+}
+
+// SetQueue sets the value of Queue.
+func (s *V2SavedFiltersDefaults) SetQueue(val OptString) {
+	s.Queue = val
 }
 
 // Ref: #/components/schemas/v2Stage
@@ -4069,6 +4372,48 @@ func (s *V2VerdictBroker) UnmarshalText(data []byte) error {
 		return nil
 	case V2VerdictBrokerTerminus:
 		*s = V2VerdictBrokerTerminus
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/v2View
+type V2View string
+
+const (
+	V2ViewRoadmap V2View = "roadmap"
+	V2ViewQueue   V2View = "queue"
+)
+
+// AllValues returns all V2View values.
+func (V2View) AllValues() []V2View {
+	return []V2View{
+		V2ViewRoadmap,
+		V2ViewQueue,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s V2View) MarshalText() ([]byte, error) {
+	switch s {
+	case V2ViewRoadmap:
+		return []byte(s), nil
+	case V2ViewQueue:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *V2View) UnmarshalText(data []byte) error {
+	switch V2View(data) {
+	case V2ViewRoadmap:
+		*s = V2ViewRoadmap
+		return nil
+	case V2ViewQueue:
+		*s = V2ViewQueue
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { Foundation } from "./foundation";
 import { routeFromPath, routePath } from "./route";
 import { addressOf, embedded, find, here, routeOf } from "./where";
 
@@ -22,7 +23,11 @@ export function itemReturnUrl(project: string): string | undefined {
 // does any navigation while the address is the host's. a fragment-only
 // link scrolls even when the fragment is already current. hrefs are
 // routes, /p/{project}/...; where.ts puts them in the address.
-export function navigate(href: string, mode: "push" | "replace" = "push"): void {
+//
+// the entry also holds the saved filter the view it shows stands on. it is
+// carried on unless it is given, null for none, so an item keeps the one its
+// Save returns to. a view checks it against its own filter before using it.
+export function navigate(href: string, mode: "push" | "replace" = "push", foundation?: Foundation | null): void {
   const now = here();
   if (!now) return;
   const url = new URL(href, "http://route.invalid" + now.path + now.search);
@@ -33,30 +38,40 @@ export function navigate(href: string, mode: "push" | "replace" = "push"): void 
     return;
   }
   if (url.pathname === now.path && url.search === now.search) {
+    if (foundation !== undefined) {
+      window.history.replaceState({ ...window.history.state, foundation }, "");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }
     if (!url.hash) return;
     if (url.hash !== now.hash) window.history.pushState(window.history.state, "", addressOf(url.pathname + url.search + url.hash));
     find(decodeURIComponent(url.hash.slice(1)))?.scrollIntoView();
     return;
   }
   const returnTo = from?.surface === "item" ? itemReturnUrl(from.project) : now.path + now.search;
-  const state = to?.surface === "item" && returnTo ? { returnTo } : null;
+  const state = {
+    ...(to?.surface === "item" && returnTo ? { returnTo } : {}),
+    foundation: foundation === undefined ? window.history.state?.foundation : foundation,
+  };
   const target = addressOf(url.pathname + url.search + url.hash);
   if (mode === "replace") window.history.replaceState(state, "", target);
   else window.history.pushState(state, "", target);
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
-// usePathAndQuery is the route's path and query, which Back, Forward and
-// navigate move. embedded, the host's own moves of the fragment leave it
-// at Ranger's last route.
-export function usePathAndQuery(): string {
-  const read = (last: string) => {
+// Place is the route's path and query, which Back, Forward and navigate
+// move, and the saved filter its history entry holds.
+export type Place = { at: string; foundation?: Foundation };
+
+// usePlace follows the current route. embedded, the host's own moves of the
+// fragment leave it at Ranger's last one.
+export function usePlace(): Place {
+  const read = (last: Place): Place => {
     const now = here();
-    return now ? now.path + now.search : last;
+    return now ? { at: now.path + now.search, foundation: window.history.state?.foundation ?? undefined } : last;
   };
-  const [location, setLocation] = useState(() => read(""));
+  const [place, setPlace] = useState(() => read({ at: "" }));
   useEffect(() => {
-    const onMove = () => setLocation(read);
+    const onMove = () => setPlace(read);
     window.addEventListener("popstate", onMove);
     window.addEventListener("hashchange", onMove);
     return () => {
@@ -64,15 +79,15 @@ export function usePathAndQuery(): string {
       window.removeEventListener("hashchange", onMove);
     };
   }, []);
-  return location;
+  return place;
 }
 
 // followLink is an in-app anchor's click handler: a plain click
 // navigates in place, and a modified or middle click keeps the
 // browser's own behavior, such as a new tab.
-export function followLink(e: React.MouseEvent<HTMLAnchorElement>): void {
+export function followLink(e: React.MouseEvent<HTMLAnchorElement>, foundation?: Foundation | null): void {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   const to = routeOf(e.currentTarget.href);
-  if (to) navigate(to.path + to.search + to.hash);
+  if (to) navigate(to.path + to.search + to.hash, "push", foundation);
 }

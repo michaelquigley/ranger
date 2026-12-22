@@ -1,15 +1,19 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import type { V2FilterError } from "./api";
+import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import type { V2Api, V2FilterError, V2Outcome, V2SavedFilters, V2View } from "./api";
 import { complete, completions, wordAt } from "./expression";
-import { navigate } from "./nav";
-import { viewPath } from "./route";
-import type { ViewName } from "./v2drag";
+import { before, choose, detached, opening, whole, type Working } from "./foundation";
 
 type FilterProps = {
-  project: string;
-  view: ViewName;
-  // expression is the address's filter, as typed.
-  expression: string;
+  view: V2View;
+  // working is the address's filter, as typed, and the saved filter it stands
+  // on when there is one.
+  working: Working;
+  goTo: (to: Working, mode?: "push" | "replace") => void;
+  // saved is missing until the project has loaded.
+  saved?: V2SavedFilters;
+  filterApi: V2Api;
+  apply: (outcome: V2Outcome) => boolean;
+  onRenamed: (from: string, to: string) => void;
   // terms are the completion choices the server named for this project.
   terms: string[];
   count: string;
@@ -19,11 +23,20 @@ type FilterProps = {
 const listId = "view-filter-terms";
 const optionId = (i: number) => `view-filter-term-${i}`;
 
-// ViewFilter is the one line of text that narrows the roadmap or the queue.
-// the text lives in the address, so Back, a reload and a shared link all
-// carry it. completion offers and never insists: Enter and Tab take a term
-// only once the arrows have picked one.
-export function ViewFilter({ project, view, expression, terms, count, error }: FilterProps) {
+// ViewFilter is the one line of text that narrows the roadmap or the queue,
+// under the names of the saved filters. the text lives in the address, so
+// Back, a reload and a shared link all carry it. completion offers and never
+// insists: Enter and Tab take a term only once the arrows have picked one.
+//
+// a chosen saved filter stands in brackets ahead of the line. they are only
+// typography: it shows its expression until something is typed after it, then
+// folds down to its name, and a click unfolds it. editing inside the brackets
+// makes the whole line ordinary text again, a copy the name has no part in.
+export function ViewFilter({ view, working, goTo, saved, filterApi, apply, onRenamed, terms, count, error }: FilterProps) {
+  const { foundation } = working;
+  // text is what the line itself holds: the filter, or what narrows its
+  // foundation.
+  const text = foundation ? foundation.rest : working.text;
   const input = useRef<HTMLInputElement>(null);
   const [caret, setCaret] = useState(0);
   const [picked, setPicked] = useState(-1);
@@ -32,21 +45,39 @@ export function ViewFilter({ project, view, expression, terms, count, error }: F
   const [list, setList] = useState<"closed" | "typed" | "asked">("closed");
   const textEdit = useRef<string | null>(null);
   const place = useRef<number | null>(null);
+  const [unfolded, setUnfolded] = useState(false);
+  // the name form, holding the file version it opened on.
+  const [saving, setSaving] = useState<string | null>(null);
 
-  const word = wordAt(expression, caret);
+  const word = wordAt(text, caret);
   const offered = list === "closed" ? [] : list === "asked" && !word.text ? terms : completions(terms, word.text);
   const open = offered.length > 0;
 
   // one history step for each continuous edit keeps Back useful while typing.
-  const change = (text: string) => {
-    const href = viewPath(project, view, text);
-    navigate(href, textEdit.current === viewPath(project, view, expression) ? "replace" : "push");
-    textEdit.current = href;
+  const edit = (to: Working) => {
+    goTo(to, textEdit.current === working.text ? "replace" : "push");
+    textEdit.current = to.text;
     setPicked(-1);
+  };
+  const change = (next: string) => {
+    if (!foundation) return edit({ text: next });
+    const narrower = { ...foundation, rest: next };
+    edit({ text: whole(narrower), foundation: narrower });
+  };
+
+  // detach leaves the edited expression and what narrowed it as one line of
+  // text, with the caret where it was.
+  const detach = (edited: string, at: number) => {
+    if (!foundation) return;
+    const { text: joined, shift } = detached(foundation, edited);
+    place.current = at + shift;
+    setUnfolded(false);
+    setList("typed");
+    edit({ text: joined });
   };
 
   const take = (term: string) => {
-    const next = complete(expression, word, term);
+    const next = complete(text, word, term);
     place.current = next.caret;
     setList("closed");
     change(next.text);
@@ -54,10 +85,11 @@ export function ViewFilter({ project, view, expression, terms, count, error }: F
 
   useLayoutEffect(() => {
     if (place.current === null) return;
+    input.current?.focus();
     input.current?.setSelectionRange(place.current, place.current);
     setCaret(place.current);
     place.current = null;
-  }, [expression]);
+  });
 
   useLayoutEffect(() => {
     if (picked < 0) return;
@@ -80,7 +112,18 @@ export function ViewFilter({ project, view, expression, terms, count, error }: F
       e.stopPropagation();
       setList("closed");
       setPicked(-1);
+    } else if (e.key === "Backspace" && foundation && !e.repeat && !e.currentTarget.selectionEnd) {
+      e.preventDefault();
+      place.current = 0;
+      edit({ text });
     }
+  };
+
+  // choosing a name starts fresh, ready to be narrowed.
+  const start = (to: Working) => {
+    textEdit.current = null;
+    goTo(to);
+    input.current?.focus();
   };
 
   // under the line it takes a row of its own and moves the view down. the
@@ -88,19 +131,55 @@ export function ViewFilter({ project, view, expression, terms, count, error }: F
   // the view stays where it is as a term is finished.
   const diagnostic = error && (
     <p className="view-filter-error" role="alert">
-      column {error.column}: {error.message}
+      column {error.column - (foundation ? before(foundation) : 0)}: {error.message}
     </p>
   );
 
+  const problem = saved && !working.text.trim() ? opening(saved, view).problem : undefined;
+  const plain = foundation && !foundation.rest.trim();
+  const named = (name: string) => saved?.entries.some((e) => e.name === name);
+
   return (
     <div className="view-filter">
+      {saved && saved.entries.length > 0 && (
+        <SavedNames
+          saved={saved}
+          current={foundation?.name ?? (working.text.trim() ? null : everything)}
+          onChoose={start}
+          filterApi={filterApi}
+          apply={apply}
+          onRenamed={onRenamed}
+        />
+      )}
       <div className="view-filter-line">
         <div className="view-filter-field">
+          {foundation && (
+            <span className="foundation" title={`${foundation.name}. Backspace at the start of the line takes it away`}>
+              {"[ "}
+              {plain || unfolded ? (
+                <input
+                  type="text"
+                  aria-label={`${foundation.name}, its expression`}
+                  autoFocus={unfolded}
+                  spellCheck={false}
+                  style={{ width: `${foundation.expression.length}ch` }}
+                  value={foundation.expression}
+                  onChange={(e) => detach(e.currentTarget.value, e.currentTarget.selectionStart ?? 0)}
+                  onBlur={() => setUnfolded(false)}
+                />
+              ) : (
+                <button type="button" aria-label={`show what ${foundation.name} stands for`} onClick={() => setUnfolded(true)}>
+                  {foundation.name}
+                </button>
+              )}
+              {" ]"}
+            </span>
+          )}
           <input
             ref={input}
             type="text"
             aria-label={`filter the ${view}`}
-            placeholder="words, kind:defect, -tag:spike"
+            placeholder={foundation ? "narrow it" : "words, kind:defect, -tag:spike"}
             autoComplete="off"
             spellCheck={false}
             role="combobox"
@@ -109,7 +188,7 @@ export function ViewFilter({ project, view, expression, terms, count, error }: F
             aria-autocomplete="list"
             aria-activedescendant={open && picked >= 0 ? optionId(picked) : undefined}
             aria-invalid={error ? true : undefined}
-            value={expression}
+            value={text}
             onChange={(e) => {
               setCaret(e.currentTarget.selectionStart ?? e.currentTarget.value.length);
               setList("typed");
@@ -137,16 +216,204 @@ export function ViewFilter({ project, view, expression, terms, count, error }: F
             </div>
           )}
         </div>
-        {expression && (
-          <button type="button" onClick={() => navigate(viewPath(project, view, ""))}>
-            clear
-          </button>
+        {saving !== null ? (
+          <NameForm
+            label="save this filter as"
+            verb={(name) => (named(name) ? "replace" : "save")}
+            send={(name) => filterApi.saveFilter(name, working.text.trim(), saving)}
+            apply={apply}
+            onDone={(name) => {
+              const expression = working.text.trim();
+              goTo({ text: expression, foundation: { name, expression, rest: "" } }, "replace");
+            }}
+            onClose={() => setSaving(null)}
+          />
+        ) : (
+          working.text && (
+            <>
+              <button type="button" onClick={() => goTo({ text: "" })}>
+                clear
+              </button>
+              {saved?.version && (
+                <button type="button" disabled={Boolean(error || plain || !working.text.trim())} onClick={() => setSaving(saved.version ?? null)}>
+                  save
+                </button>
+              )}
+            </>
+          )
         )}
         <span className="count" role="status">
           {count}
         </span>
       </div>
       {!open && diagnostic}
+      {problem && <p className="view-filter-error">{problem}</p>}
+      {saved?.error && <p className="view-filter-error">saved filters are unavailable. {saved.error}</p>}
     </div>
+  );
+}
+
+const everything = "Everything";
+
+// settle sends one write of the saved filters and shows what came of it.
+async function settle(sent: Promise<V2Outcome>, apply: (outcome: V2Outcome) => boolean): Promise<V2Outcome["kind"]> {
+  const outcome = await sent.catch((err): V2Outcome => ({ kind: "fault", message: err instanceof Error ? err.message : String(err) }));
+  apply(outcome);
+  return outcome.kind;
+}
+
+type NameFormProps = {
+  label: string;
+  initial?: string;
+  verb: (name: string) => string;
+  send: (name: string) => Promise<V2Outcome>;
+  apply: (outcome: V2Outcome) => boolean;
+  onDone: (name: string) => void;
+  onClose: () => void;
+};
+
+// NameForm asks for a name. it stays open on a refusal, which another name
+// may settle, and closes on a conflict: it was opened on a file that has
+// changed since, and has to be opened again on the one there is.
+function NameForm({ label, initial = "", verb, send, apply, onDone, onClose }: NameFormProps) {
+  const [name, setName] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const wanted = name.trim();
+    if (busy || !wanted) return;
+    setBusy(true);
+    const kind = await settle(send(wanted), apply);
+    setBusy(false);
+    if (kind === "ok") onDone(wanted);
+    if (kind === "ok" || kind === "conflict") onClose();
+  };
+  return (
+    <form className="name-form" onSubmit={(e) => void submit(e)} onKeyDown={(e) => e.key === "Escape" && onClose()}>
+      <input
+        type="text"
+        aria-label={label}
+        placeholder="name"
+        autoFocus
+        autoComplete="off"
+        spellCheck={false}
+        readOnly={busy}
+        value={name}
+        onChange={(e) => setName(e.currentTarget.value)}
+      />
+      <button type="submit" disabled={busy || !name.trim()}>
+        {verb(name.trim())}
+      </button>
+      <button type="button" onClick={onClose}>
+        cancel
+      </button>
+    </form>
+  );
+}
+
+type SavedNamesProps = {
+  saved: V2SavedFilters;
+  // current is the name the view stands on, or null for a filter with none.
+  current: string | null;
+  onChoose: (to: Working) => void;
+  filterApi: V2Api;
+  apply: (outcome: V2Outcome) => boolean;
+  onRenamed: (from: string, to: string) => void;
+};
+
+// SavedNames is the project's filters by name, in the file's order, after the
+// one that is always there. each has a menu of what can be done with it.
+function SavedNames({ saved, current, onChoose, filterApi, apply, onRenamed }: SavedNamesProps) {
+  const [menu, setMenu] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<{ name: string; version: string } | null>(null);
+  const version = saved.version ?? "";
+  const act = (sent: Promise<V2Outcome>) => {
+    setMenu(null);
+    void settle(sent, apply);
+  };
+  return (
+    <nav className="saved-names" aria-label="saved filters">
+      <button type="button" aria-current={current === everything} onClick={() => onChoose({ text: "" })}>
+        {everything}
+      </button>
+      {saved.entries.map((entry) => {
+        const { name } = entry;
+        if (renaming?.name === name) {
+          return (
+            <NameForm
+              key={name}
+              label={`rename ${name}`}
+              initial={name}
+              verb={() => "rename"}
+              send={(to) => filterApi.renameFilter(name, to, renaming.version)}
+              apply={apply}
+              onDone={(to) => onRenamed(name, to)}
+              onClose={() => setRenaming(null)}
+            />
+          );
+        }
+        return (
+          <span
+            key={name}
+            className="saved-name"
+            onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setMenu(null)}
+            onKeyDown={(e) => e.key === "Escape" && setMenu(null)}
+          >
+            <button
+              type="button"
+              className={entry.error ? "unreadable" : undefined}
+              title={entry.error ? `cannot be read. column ${entry.error.column}: ${entry.error.message}` : entry.expression}
+              aria-current={current === name}
+              onClick={() => onChoose(choose(entry))}
+            >
+              {name}
+            </button>
+            <button
+              type="button"
+              className="saved-name-more"
+              aria-label={`${name} menu`}
+              aria-haspopup="menu"
+              aria-expanded={menu === name}
+              onClick={() => setMenu(menu === name ? null : name)}
+            >
+              ▾
+            </button>
+            {menu === name && (
+              <span className="saved-name-menu" role="menu">
+                {(["roadmap", "queue"] as const).map((each) => {
+                  const chosen = saved.defaults[each] === name;
+                  return (
+                    <button
+                      key={each}
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={chosen}
+                      onClick={() => act(filterApi.setDefaultFilter(each, chosen ? undefined : name, version))}
+                    >
+                      <span className="tick">{chosen && "✓"}</span>open {each} on this
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenu(null);
+                    setRenaming({ name, version });
+                  }}
+                >
+                  <span className="tick" />
+                  rename
+                </button>
+                <button type="button" role="menuitem" onClick={() => act(filterApi.removeFilter(name, version))}>
+                  <span className="tick" />
+                  remove
+                </button>
+              </span>
+            )}
+          </span>
+        );
+      })}
+    </nav>
   );
 }

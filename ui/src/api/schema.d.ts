@@ -397,6 +397,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project}/v2/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** save an expression under a name, in place when the name is taken */
+        post: operations["saveV2Filter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project}/v2/filters/rename": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** rename a saved filter and the defaults that name it */
+        post: operations["renameV2Filter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project}/v2/filters/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** remove a saved filter and the defaults that name it */
+        post: operations["removeV2Filter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project}/v2/filters/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** choose the saved filter one view opens on */
+        post: operations["setV2DefaultFilter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -495,6 +571,7 @@ export interface components {
             /** @description the filter terms worth offering for this project, each ready to put in an expression: the field values in use, then the conditions. */
             terms: string[];
             filter?: components["schemas"]["v2Filter"];
+            savedFilters: components["schemas"]["v2SavedFilters"];
             needs: components["schemas"]["v2Need"][];
             flags: components["schemas"]["v2Flag"][];
         };
@@ -504,6 +581,27 @@ export interface components {
             expression: string;
             /** @description the slugs it selects, by slug. empty when it selects none. */
             matches?: string[];
+            error?: components["schemas"]["v2FilterError"];
+        };
+        /** @enum {string} */
+        v2View: "roadmap" | "queue";
+        /** @description the optional saved filters, .ranger/filters.yaml. */
+        v2SavedFilters: {
+            /** @description in file order. */
+            entries: components["schemas"]["v2SavedFilter"][];
+            /** @description the name each view opens on, left out for none or a blank one. it may name no entry, or one with an error. */
+            defaults: {
+                roadmap?: string;
+                queue?: string;
+            };
+            /** @description the file's hash, or "absent" if it does not exist. */
+            version?: string;
+            /** @description when set, entries and defaults are empty and version is absent. */
+            error?: string;
+        };
+        v2SavedFilter: {
+            name: string;
+            expression: string;
             error?: components["schemas"]["v2FilterError"];
         };
         v2FilterError: {
@@ -1334,6 +1432,110 @@ export interface operations {
                     /** @description the moved item's index.md hash. index.md is not written. */
                     expectedHash: string;
                     place: components["schemas"]["v2Placement"];
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["freshV2Project"];
+            400: components["responses"]["validationError"];
+            404: components["responses"]["notFound"];
+            409: components["responses"]["conflict"];
+            default: components["responses"]["serverError"];
+        };
+    };
+    saveV2Filter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    expression: string;
+                    expectedVersion: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["freshV2Project"];
+            400: components["responses"]["validationError"];
+            404: components["responses"]["notFound"];
+            409: components["responses"]["conflict"];
+            default: components["responses"]["serverError"];
+        };
+    };
+    renameV2Filter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    to: string;
+                    expectedVersion: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["freshV2Project"];
+            400: components["responses"]["validationError"];
+            404: components["responses"]["notFound"];
+            409: components["responses"]["conflict"];
+            default: components["responses"]["serverError"];
+        };
+    };
+    removeV2Filter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    expectedVersion: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["freshV2Project"];
+            400: components["responses"]["validationError"];
+            404: components["responses"]["notFound"];
+            409: components["responses"]["conflict"];
+            default: components["responses"]["serverError"];
+        };
+    };
+    setV2DefaultFilter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    view: components["schemas"]["v2View"];
+                    /** @description left out, the view opens on everything. */
+                    name?: string;
+                    expectedVersion: string;
                 };
             };
         };

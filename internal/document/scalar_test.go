@@ -38,3 +38,15 @@ func TestHash(t *testing.T) {
 		t.Error("distinct content must hash distinctly")
 	}
 }
+
+func TestEmitScalarPreferSingleQuotes(t *testing.T) {
+	for in, want := range map[string]string{
+		`tag:"C++ & #review"`: `'tag:"C++ & #review"'`,
+		`"isn't" \é`:          `'"isn''t" \é'`,
+		"a\tb \"c\"":          `"a\tb \"c\""`,
+	} {
+		if got := EmitScalarPreferSingleQuotes(in); got != want {
+			t.Errorf("%q = %s, want %s", in, got, want)
+		}
+	}
+}

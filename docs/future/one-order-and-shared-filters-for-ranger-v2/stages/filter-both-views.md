@@ -2,6 +2,7 @@
 title: Filter both views
 status: built
 terminus: clean a657c900dcb7
+accepted: 2026-12-22
 ---
 
 ## Stage 2

@@ -41,8 +41,16 @@ type PlaceV2ItemRes interface {
 	placeV2ItemRes()
 }
 
+type RemoveV2FilterRes interface {
+	removeV2FilterRes()
+}
+
 type RenameToSlugRes interface {
 	renameToSlugRes()
+}
+
+type RenameV2FilterRes interface {
+	renameV2FilterRes()
 }
 
 type ReorderLaneRes interface {
@@ -65,8 +73,16 @@ type SaveV2ContentRes interface {
 	saveV2ContentRes()
 }
 
+type SaveV2FilterRes interface {
+	saveV2FilterRes()
+}
+
 type SearchItemsRes interface {
 	searchItemsRes()
+}
+
+type SetV2DefaultFilterRes interface {
+	setV2DefaultFilterRes()
 }
 
 type SetV2StateRes interface {

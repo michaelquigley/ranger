@@ -46,14 +46,15 @@ func loadV2Project(root future.Location, name string) (*v2.Snapshot, *api.V2Proj
 	}
 	git := v2.GitStatus(root)
 	out := &api.V2Project{
-		Project: name,
-		Roadmap: wireV2Lanes(snap.Project.Roadmap),
-		Queue:   wireV2Lanes(snap.Project.Queue),
-		Order:   wireV2Order(snap.Order, git),
-		Items:   make(api.V2ProjectItems, len(snap.Items)),
-		Terms:   snap.FilterTerms(),
-		Needs:   wireV2Needs(snap.Project.Needs),
-		Flags:   wireV2Flags(snap.Project.Flags),
+		Project:      name,
+		Roadmap:      wireV2Lanes(snap.Project.Roadmap),
+		Queue:        wireV2Lanes(snap.Project.Queue),
+		Order:        wireV2Order(snap.Order, git),
+		Items:        make(api.V2ProjectItems, len(snap.Items)),
+		Terms:        snap.FilterTerms(),
+		SavedFilters: wireV2SavedFilters(v2.LoadFilters(root)),
+		Needs:        wireV2Needs(snap.Project.Needs),
+		Flags:        wireV2Flags(snap.Project.Flags),
 	}
 	for slug, item := range snap.Items {
 		out.Items[slug] = wireV2Summary(item, snap.Project.Items[slug], wireV2Git(git.Known, git.Items[slug]))

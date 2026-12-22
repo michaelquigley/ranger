@@ -39,6 +39,12 @@ The patcher took the first line of the other entry and left `alpha` in place. Th
 
 Terminus `1fea616c89e3` raised this as `order-line-offsets-drift-on-bare-cr` during stage 1 of [one order and shared filters](../one-order-and-shared-filters-for-ranger-v2/index.md). Michael extended the Queue deferral to it on 2026-12-22.
 
+## Item crash
+
+Several bare `\r`s in an item's frontmatter crash the read instead. Write `---\ntitle: a\rstate: inbox\rcreated: 2026-12-01\n---\n` as the bytes of an `index.md`. YAML counts more lines than the span scanner split, and `scanSpans` in `internal/document/parse.go` indexes past the end. The project read panics, so the browser cannot load any of the project, and `ranger queue` fails with the same panic.
+
+Found on 2026-12-22 during stage 3 of [one order and shared filters](../one-order-and-shared-filters-for-ranger-v2/index.md), in code older than the epic. `filters.yaml` refuses such a file, and Michael left the item reader, the order reader and the shared scanner for this item.
+
 ## For later consideration
 
 Structured-editor stage 2 builds structured saves on the same spans and can consider this item then. It is not a prerequisite for stage 2. One option is to refuse a patch when the frontmatter holds a bare `\r` and point the operator to raw editing. That keeps the file untouched, as the canon allows for YAML a gesture cannot patch safely.

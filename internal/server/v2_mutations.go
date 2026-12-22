@@ -221,3 +221,91 @@ func (s *Server) PlaceV2Item(_ context.Context, req *api.PlaceV2ItemReq, params 
 	}
 	return freshV2Project(project.Location(), params.Project)
 }
+
+func (s *Server) SaveV2Filter(_ context.Context, req *api.SaveV2FilterReq, params api.SaveV2FilterParams) (api.SaveV2FilterRes, error) {
+	project, notFound, wrong, err := s.resolve(params.Project, v2.V2)
+	if err != nil {
+		return nil, err
+	}
+	if notFound != nil {
+		return (*api.SaveV2FilterNotFound)(notFound), nil
+	}
+	if wrong != nil {
+		return &api.SaveV2FilterBadRequest{Message: wrong.Message}, nil
+	}
+	err = v2.SaveFilter(project.Location(), req.Name, req.Expression, req.ExpectedVersion)
+	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
+		return conflict, nil
+	} else if refusal != "" {
+		return &api.SaveV2FilterBadRequest{Message: refusal}, nil
+	} else if fault != nil {
+		return nil, fault
+	}
+	return freshV2Project(project.Location(), params.Project)
+}
+
+func (s *Server) RenameV2Filter(_ context.Context, req *api.RenameV2FilterReq, params api.RenameV2FilterParams) (api.RenameV2FilterRes, error) {
+	project, notFound, wrong, err := s.resolve(params.Project, v2.V2)
+	if err != nil {
+		return nil, err
+	}
+	if notFound != nil {
+		return (*api.RenameV2FilterNotFound)(notFound), nil
+	}
+	if wrong != nil {
+		return &api.RenameV2FilterBadRequest{Message: wrong.Message}, nil
+	}
+	err = v2.RenameFilter(project.Location(), req.Name, req.To, req.ExpectedVersion)
+	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
+		return conflict, nil
+	} else if refusal != "" {
+		return &api.RenameV2FilterBadRequest{Message: refusal}, nil
+	} else if fault != nil {
+		return nil, fault
+	}
+	return freshV2Project(project.Location(), params.Project)
+}
+
+func (s *Server) RemoveV2Filter(_ context.Context, req *api.RemoveV2FilterReq, params api.RemoveV2FilterParams) (api.RemoveV2FilterRes, error) {
+	project, notFound, wrong, err := s.resolve(params.Project, v2.V2)
+	if err != nil {
+		return nil, err
+	}
+	if notFound != nil {
+		return (*api.RemoveV2FilterNotFound)(notFound), nil
+	}
+	if wrong != nil {
+		return &api.RemoveV2FilterBadRequest{Message: wrong.Message}, nil
+	}
+	err = v2.RemoveFilter(project.Location(), req.Name, req.ExpectedVersion)
+	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
+		return conflict, nil
+	} else if refusal != "" {
+		return &api.RemoveV2FilterBadRequest{Message: refusal}, nil
+	} else if fault != nil {
+		return nil, fault
+	}
+	return freshV2Project(project.Location(), params.Project)
+}
+
+func (s *Server) SetV2DefaultFilter(_ context.Context, req *api.SetV2DefaultFilterReq, params api.SetV2DefaultFilterParams) (api.SetV2DefaultFilterRes, error) {
+	project, notFound, wrong, err := s.resolve(params.Project, v2.V2)
+	if err != nil {
+		return nil, err
+	}
+	if notFound != nil {
+		return (*api.SetV2DefaultFilterNotFound)(notFound), nil
+	}
+	if wrong != nil {
+		return &api.SetV2DefaultFilterBadRequest{Message: wrong.Message}, nil
+	}
+	err = v2.SetDefaultFilter(project.Location(), model.ViewName(req.View), req.Name.Or(""), req.ExpectedVersion)
+	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
+		return conflict, nil
+	} else if refusal != "" {
+		return &api.SetV2DefaultFilterBadRequest{Message: refusal}, nil
+	} else if fault != nil {
+		return nil, fault
+	}
+	return freshV2Project(project.Location(), params.Project)
+}

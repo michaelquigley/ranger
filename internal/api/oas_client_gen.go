@@ -101,12 +101,24 @@ type Invoker interface {
 	//
 	// POST /projects/{project}/v2/order/place
 	PlaceV2Item(ctx context.Context, request *PlaceV2ItemReq, params PlaceV2ItemParams) (PlaceV2ItemRes, error)
+	// RemoveV2Filter invokes removeV2Filter operation.
+	//
+	// Remove a saved filter and the defaults that name it.
+	//
+	// POST /projects/{project}/v2/filters/remove
+	RemoveV2Filter(ctx context.Context, request *RemoveV2FilterReq, params RemoveV2FilterParams) (RemoveV2FilterRes, error)
 	// RenameToSlug invokes renameToSlug operation.
 	//
 	// Repair the filename-mismatch flag with one rename.
 	//
 	// POST /projects/{project}/items/{filename}/rename-to-slug
 	RenameToSlug(ctx context.Context, request *RenameToSlugReq, params RenameToSlugParams) (RenameToSlugRes, error)
+	// RenameV2Filter invokes renameV2Filter operation.
+	//
+	// Rename a saved filter and the defaults that name it.
+	//
+	// POST /projects/{project}/v2/filters/rename
+	RenameV2Filter(ctx context.Context, request *RenameV2FilterReq, params RenameV2FilterParams) (RenameV2FilterRes, error)
 	// ReorderLane invokes reorderLane operation.
 	//
 	// Rewrite one lane's ranked prefix.
@@ -138,12 +150,24 @@ type Invoker interface {
 	//
 	// PUT /projects/{project}/v2/items/{slug}/content
 	SaveV2Content(ctx context.Context, request *SaveV2ContentReq, params SaveV2ContentParams) (SaveV2ContentRes, error)
+	// SaveV2Filter invokes saveV2Filter operation.
+	//
+	// Save an expression under a name, in place when the name is taken.
+	//
+	// POST /projects/{project}/v2/filters
+	SaveV2Filter(ctx context.Context, request *SaveV2FilterReq, params SaveV2FilterParams) (SaveV2FilterRes, error)
 	// SearchItems invokes searchItems operation.
 	//
 	// Case-insensitive substring search over item titles and bodies, against a fresh read of the disk.
 	//
 	// GET /projects/{project}/search
 	SearchItems(ctx context.Context, params SearchItemsParams) (SearchItemsRes, error)
+	// SetV2DefaultFilter invokes setV2DefaultFilter operation.
+	//
+	// Choose the saved filter one view opens on.
+	//
+	// POST /projects/{project}/v2/filters/default
+	SetV2DefaultFilter(ctx context.Context, request *SetV2DefaultFilterReq, params SetV2DefaultFilterParams) (SetV2DefaultFilterRes, error)
 	// SetV2State invokes setV2State operation.
 	//
 	// Set an item's state and since in index.md, and optionally rank it beside a neighbor in the
@@ -1342,6 +1366,102 @@ func (c *Client) sendPlaceV2Item(ctx context.Context, request *PlaceV2ItemReq, p
 	return result, nil
 }
 
+// RemoveV2Filter invokes removeV2Filter operation.
+//
+// Remove a saved filter and the defaults that name it.
+//
+// POST /projects/{project}/v2/filters/remove
+func (c *Client) RemoveV2Filter(ctx context.Context, request *RemoveV2FilterReq, params RemoveV2FilterParams) (RemoveV2FilterRes, error) {
+	res, err := c.sendRemoveV2Filter(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendRemoveV2Filter(ctx context.Context, request *RemoveV2FilterReq, params RemoveV2FilterParams) (res RemoveV2FilterRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("removeV2Filter"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/projects/{project}/v2/filters/remove"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, RemoveV2FilterOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.Project))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/v2/filters/remove"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeRemoveV2FilterRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeRemoveV2FilterResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // RenameToSlug invokes renameToSlug operation.
 //
 // Repair the filename-mismatch flag with one rename.
@@ -1450,6 +1570,102 @@ func (c *Client) sendRenameToSlug(ctx context.Context, request *RenameToSlugReq,
 
 	stage = "DecodeResponse"
 	result, err := decodeRenameToSlugResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// RenameV2Filter invokes renameV2Filter operation.
+//
+// Rename a saved filter and the defaults that name it.
+//
+// POST /projects/{project}/v2/filters/rename
+func (c *Client) RenameV2Filter(ctx context.Context, request *RenameV2FilterReq, params RenameV2FilterParams) (RenameV2FilterRes, error) {
+	res, err := c.sendRenameV2Filter(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendRenameV2Filter(ctx context.Context, request *RenameV2FilterReq, params RenameV2FilterParams) (res RenameV2FilterRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("renameV2Filter"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/projects/{project}/v2/filters/rename"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, RenameV2FilterOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.Project))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/v2/filters/rename"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeRenameV2FilterRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeRenameV2FilterResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -2013,6 +2229,102 @@ func (c *Client) sendSaveV2Content(ctx context.Context, request *SaveV2ContentRe
 	return result, nil
 }
 
+// SaveV2Filter invokes saveV2Filter operation.
+//
+// Save an expression under a name, in place when the name is taken.
+//
+// POST /projects/{project}/v2/filters
+func (c *Client) SaveV2Filter(ctx context.Context, request *SaveV2FilterReq, params SaveV2FilterParams) (SaveV2FilterRes, error) {
+	res, err := c.sendSaveV2Filter(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendSaveV2Filter(ctx context.Context, request *SaveV2FilterReq, params SaveV2FilterParams) (res SaveV2FilterRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("saveV2Filter"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/projects/{project}/v2/filters"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, SaveV2FilterOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.Project))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/v2/filters"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeSaveV2FilterRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeSaveV2FilterResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // SearchItems invokes searchItems operation.
 //
 // Case-insensitive substring search over item titles and bodies, against a fresh read of the disk.
@@ -2117,6 +2429,102 @@ func (c *Client) sendSearchItems(ctx context.Context, params SearchItemsParams) 
 
 	stage = "DecodeResponse"
 	result, err := decodeSearchItemsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// SetV2DefaultFilter invokes setV2DefaultFilter operation.
+//
+// Choose the saved filter one view opens on.
+//
+// POST /projects/{project}/v2/filters/default
+func (c *Client) SetV2DefaultFilter(ctx context.Context, request *SetV2DefaultFilterReq, params SetV2DefaultFilterParams) (SetV2DefaultFilterRes, error) {
+	res, err := c.sendSetV2DefaultFilter(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendSetV2DefaultFilter(ctx context.Context, request *SetV2DefaultFilterReq, params SetV2DefaultFilterParams) (res SetV2DefaultFilterRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("setV2DefaultFilter"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/projects/{project}/v2/filters/default"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, SetV2DefaultFilterOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.Project))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/v2/filters/default"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeSetV2DefaultFilterRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeSetV2DefaultFilterResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

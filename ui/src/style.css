@@ -718,18 +718,59 @@ textarea {
 
 .view-filter-field {
   position: relative;
+  display: flex;
+  align-items: center;
   flex: 0 1 40rem;
   min-width: 0;
-}
-
-.view-filter input {
-  width: 100%;
-  padding: 0.25rem 0.5rem;
-  color: var(--text);
   background: var(--card);
   border: 1px solid var(--card-edge);
   border-radius: 4px;
   font: 400 0.85rem/1.5 var(--ranger-mono);
+}
+
+.view-filter-field:focus-within {
+  border-color: var(--accent);
+}
+
+.view-filter-field input {
+  min-width: 0;
+  padding: 0.25rem 0.5rem;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font: inherit;
+}
+
+.view-filter-field > input {
+  flex: 1 1 6rem;
+}
+
+/* a saved filter ahead of the line: brackets, and what is in them. */
+.foundation {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-left: 0.5rem;
+  color: var(--dim);
+  white-space: pre;
+}
+
+.foundation input {
+  max-width: 100%;
+  padding: 0;
+  font: inherit;
+}
+
+.view-filter .foundation button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+
+.view-filter .foundation button:hover {
+  color: var(--accent);
 }
 
 /* as tall as the input, so appearing beside it moves nothing. */
@@ -737,6 +778,94 @@ textarea {
   align-self: stretch;
   padding-top: 0;
   padding-bottom: 0;
+}
+
+.name-form {
+  display: flex;
+  align-self: stretch;
+  gap: 0.4rem;
+}
+
+.name-form input {
+  width: 11rem;
+  padding: 0 0.5rem;
+}
+
+/* the saved filters are words to press, not buttons to look at. */
+.saved-names {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.9rem;
+  padding-bottom: 0.4rem;
+}
+
+.saved-names > button,
+.saved-name > button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+
+.saved-names button:hover,
+.saved-names button[aria-current="true"] {
+  color: var(--text);
+}
+
+.saved-names button[aria-current="true"] {
+  font-weight: 700;
+}
+
+.saved-names button.unreadable {
+  color: var(--dirty);
+}
+
+.saved-name {
+  position: relative;
+  display: inline-flex;
+}
+
+.saved-name > .saved-name-more {
+  padding: 0 0.25rem;
+}
+
+.saved-name-menu {
+  position: absolute;
+  z-index: 6;
+  top: 100%;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.2rem 0;
+  background: var(--card);
+  border: 1px solid var(--card-edge);
+  border-radius: 4px;
+}
+
+.saved-name-menu button {
+  padding: 0.2rem 0.8rem 0.2rem 0.5rem;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.saved-name-menu button:hover {
+  background: var(--lane);
+}
+
+.saved-name-menu .tick {
+  display: inline-block;
+  width: 1.2em;
+}
+
+.view-filter button:disabled {
+  color: var(--dim);
+  border-color: var(--card-edge);
+  opacity: 0.6;
+  cursor: default;
 }
 
 .view-filter .count {

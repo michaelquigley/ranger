@@ -82,12 +82,24 @@ type Handler interface {
 	//
 	// POST /projects/{project}/v2/order/place
 	PlaceV2Item(ctx context.Context, req *PlaceV2ItemReq, params PlaceV2ItemParams) (PlaceV2ItemRes, error)
+	// RemoveV2Filter implements removeV2Filter operation.
+	//
+	// Remove a saved filter and the defaults that name it.
+	//
+	// POST /projects/{project}/v2/filters/remove
+	RemoveV2Filter(ctx context.Context, req *RemoveV2FilterReq, params RemoveV2FilterParams) (RemoveV2FilterRes, error)
 	// RenameToSlug implements renameToSlug operation.
 	//
 	// Repair the filename-mismatch flag with one rename.
 	//
 	// POST /projects/{project}/items/{filename}/rename-to-slug
 	RenameToSlug(ctx context.Context, req *RenameToSlugReq, params RenameToSlugParams) (RenameToSlugRes, error)
+	// RenameV2Filter implements renameV2Filter operation.
+	//
+	// Rename a saved filter and the defaults that name it.
+	//
+	// POST /projects/{project}/v2/filters/rename
+	RenameV2Filter(ctx context.Context, req *RenameV2FilterReq, params RenameV2FilterParams) (RenameV2FilterRes, error)
 	// ReorderLane implements reorderLane operation.
 	//
 	// Rewrite one lane's ranked prefix.
@@ -119,12 +131,24 @@ type Handler interface {
 	//
 	// PUT /projects/{project}/v2/items/{slug}/content
 	SaveV2Content(ctx context.Context, req *SaveV2ContentReq, params SaveV2ContentParams) (SaveV2ContentRes, error)
+	// SaveV2Filter implements saveV2Filter operation.
+	//
+	// Save an expression under a name, in place when the name is taken.
+	//
+	// POST /projects/{project}/v2/filters
+	SaveV2Filter(ctx context.Context, req *SaveV2FilterReq, params SaveV2FilterParams) (SaveV2FilterRes, error)
 	// SearchItems implements searchItems operation.
 	//
 	// Case-insensitive substring search over item titles and bodies, against a fresh read of the disk.
 	//
 	// GET /projects/{project}/search
 	SearchItems(ctx context.Context, params SearchItemsParams) (SearchItemsRes, error)
+	// SetV2DefaultFilter implements setV2DefaultFilter operation.
+	//
+	// Choose the saved filter one view opens on.
+	//
+	// POST /projects/{project}/v2/filters/default
+	SetV2DefaultFilter(ctx context.Context, req *SetV2DefaultFilterReq, params SetV2DefaultFilterParams) (SetV2DefaultFilterRes, error)
 	// SetV2State implements setV2State operation.
 	//
 	// Set an item's state and since in index.md, and optionally rank it beside a neighbor in the

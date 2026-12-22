@@ -132,11 +132,34 @@ func wireV2Filter(snap *v2.Snapshot, expression string) api.V2Filter {
 	out := api.V2Filter{Expression: expression}
 	parsed, err := filter.Parse(expression)
 	if err != nil {
-		out.Error = api.NewOptV2FilterError(api.V2FilterError{Column: err.Column, Message: err.Message})
+		out.Error = api.NewOptV2FilterError(wireV2FilterError(err))
 		return out
 	}
 	out.Matches = append([]string{}, snap.Matching(parsed)...)
 	return out
+}
+
+func wireV2SavedFilters(file v2.FilterFile) api.V2SavedFilters {
+	out := api.V2SavedFilters{Entries: make([]api.V2SavedFilter, 0, len(file.Entries))}
+	if file.Err != nil {
+		out.Error = api.NewOptString(file.Err.Error())
+		return out
+	}
+	out.Version = api.NewOptString(file.Version)
+	out.Defaults.Roadmap = optText(file.Defaults[model.Roadmap])
+	out.Defaults.Queue = optText(file.Defaults[model.Queue])
+	for _, entry := range file.Entries {
+		saved := api.V2SavedFilter{Name: entry.Name, Expression: entry.Expression}
+		if _, err := v2.ParseSaved(entry.Expression); err != nil {
+			saved.Error = api.NewOptV2FilterError(wireV2FilterError(err))
+		}
+		out.Entries = append(out.Entries, saved)
+	}
+	return out
+}
+
+func wireV2FilterError(err *filter.Error) api.V2FilterError {
+	return api.V2FilterError{Column: err.Column, Message: err.Message}
 }
 
 // wireV2Suggestions keeps an undeclared list absent and a declared empty

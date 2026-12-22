@@ -12,6 +12,8 @@ export type ProjectIndex = components["schemas"]["projectIndex"];
 export type ProjectStatus = components["schemas"]["projectStatus"];
 export type V2Project = components["schemas"]["v2Project"];
 export type V2FilterError = components["schemas"]["v2FilterError"];
+export type V2SavedFilters = components["schemas"]["v2SavedFilters"];
+export type V2View = components["schemas"]["v2View"];
 export type V2Order = components["schemas"]["v2Order"];
 export type V2Placement = components["schemas"]["v2Placement"];
 export type V2Lane = components["schemas"]["v2Lane"];
@@ -308,6 +310,44 @@ export function makeV2Api(project: string) {
       const { data, error, response } = await client.PATCH("/projects/{project}/v2/items/{slug}/fields", {
         params: { path: { project, slug } },
         body: { ...edits, expectedHash },
+      });
+      if (data) return { kind: "ok", project: data };
+      return failure(response.status, error);
+    },
+
+    // the saved filters are one file, and expectedVersion is its version.
+    async saveFilter(name: string, expression: string, expectedVersion: string): Promise<V2Outcome> {
+      const { data, error, response } = await client.POST("/projects/{project}/v2/filters", {
+        params: { path: { project } },
+        body: { name, expression, expectedVersion },
+      });
+      if (data) return { kind: "ok", project: data };
+      return failure(response.status, error);
+    },
+
+    async renameFilter(name: string, to: string, expectedVersion: string): Promise<V2Outcome> {
+      const { data, error, response } = await client.POST("/projects/{project}/v2/filters/rename", {
+        params: { path: { project } },
+        body: { name, to, expectedVersion },
+      });
+      if (data) return { kind: "ok", project: data };
+      return failure(response.status, error);
+    },
+
+    async removeFilter(name: string, expectedVersion: string): Promise<V2Outcome> {
+      const { data, error, response } = await client.POST("/projects/{project}/v2/filters/remove", {
+        params: { path: { project } },
+        body: { name, expectedVersion },
+      });
+      if (data) return { kind: "ok", project: data };
+      return failure(response.status, error);
+    },
+
+    // setDefaultFilter chooses what a view opens on, everything without a name.
+    async setDefaultFilter(view: V2View, name: string | undefined, expectedVersion: string): Promise<V2Outcome> {
+      const { data, error, response } = await client.POST("/projects/{project}/v2/filters/default", {
+        params: { path: { project } },
+        body: { view, name, expectedVersion },
       });
       if (data) return { kind: "ok", project: data };
       return failure(response.status, error);

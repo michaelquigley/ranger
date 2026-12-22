@@ -56,23 +56,37 @@ export function termFor(name: string, value: string): string {
   return `${name}:${/[\s()"]/.test(value) || !value ? `"${value.replace(/["\\]/g, "\\$&")}"` : value}`;
 }
 
-// withTerm narrows an expression by one more term. an OR at its top level is
-// grouped first, so the new term applies to all of it. a term it already has
+// grouped puts parentheses around an expression with an OR at its top level,
+// so that terms beside it apply to all of it. text that is not finished, with
+// an operator last or a parenthesis unmatched, is left as it is: the server
+// refuses it either way, and then at a place the operator typed.
+export function grouped(text: string): string {
+  let depth = 0;
+  let either = false;
+  let last = "";
+  for (const word of wordsIn(text)) {
+    last = word.text;
+    if (last === "(") depth++;
+    else if (last === ")" && --depth < 0) return text;
+    else if (depth === 0 && last === "OR") either = true;
+  }
+  return either && depth === 0 && last !== "OR" && last !== "AND" ? `(${text})` : text;
+}
+
+// withTerm narrows an expression by one more term. a term it already has
 // changes nothing.
 export function withTerm(expression: string, term: string): string {
   const text = expression.trim();
   if (!text) return term;
+  const group = grouped(text);
+  if (group !== text) return `${group} ${term}`;
   let depth = 0;
-  let either = false;
-  let present = false;
   for (const word of wordsIn(text)) {
     if (word.text === "(") depth++;
     else if (word.text === ")") depth--;
-    else if (depth === 0 && word.text === "OR") either = true;
-    else if (depth === 0 && word.text === term) present = true;
+    else if (depth === 0 && word.text === term) return text;
   }
-  if (either) return `(${text}) ${term}`;
-  return present ? text : `${text} ${term}`;
+  return `${text} ${term}`;
 }
 
 // Shown is a project and what the view's filter keeps of it. the project is

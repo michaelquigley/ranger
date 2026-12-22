@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fetchProjects, makeV2Api, type Conflict, type ProjectIndex, type V2Api, type V2Outcome, type V2Project } from "./api";
 import { CaptureModal } from "./CaptureModal";
 import { useLiveClock } from "./clock";
 import { CaptureIcon, RangerMark } from "./icons";
 import { shownBy, tally, termFor, withTerm, type Shown } from "./expression";
+import { describes, opening, whole, type Working } from "./foundation";
 import { freshest } from "./live";
-import { followLink, navigate, usePathAndQuery } from "./nav";
+import { followLink, navigate, usePlace } from "./nav";
 import { ProjectSelector } from "./ProjectSelector";
 import { filterIn, routeFromPath, routePath, viewPath, type Route, type Surface } from "./route";
 import type { ViewName } from "./v2drag";
@@ -44,15 +45,20 @@ export type V2Actions = {
 // the roadmap and the queue each have a filter, which is in the address. the
 // reads carry it and the server answers it, so what a view shows and the
 // project it shows come from one read. the shell remembers each view's filter
-// while it is mounted, and the links between surfaces carry it.
+// while it is mounted, and the links between surfaces carry it. an address
+// that names no filter gets the one remembered or, the first time, the view's
+// default, and says so from then on.
 export function V2Shell({ project }: { project: string }) {
   const api = useMemo(() => makeV2Api(project), [project]);
-  const location = new URL(usePathAndQuery(), "http://route.invalid");
+  const place = usePlace();
+  const location = new URL(place.at, "http://route.invalid");
   const route: Route = routeFromPath(location.pathname) ?? { project, surface: "roadmap" };
   const view: ViewName | null = route.surface === "roadmap" || route.surface === "queue" ? route.surface : null;
-  const filters = useRef<Partial<Record<ViewName, string>>>({});
-  if (view) filters.current[view] = filterIn(location.search);
-  const expression = (view && filters.current[view]) ?? "";
+  const written = view ? filterIn(location.search) : undefined;
+  const working = useRef<Partial<Record<ViewName, Working>>>({});
+  if (view && written !== undefined) working.current[view] = { text: written, foundation: place.foundation };
+  const unopened = view !== null && written === undefined;
+  const expression = written ?? "";
   // what a read asks for and what its answer has to match. a blank filter
   // needs no answer.
   const asked = useRef("");
@@ -151,8 +157,33 @@ export function V2Shell({ project }: { project: string }) {
   }, [view, now]);
   const shown = now && !now.answered && last.current?.view === view ? last.current.shown : now;
 
+  // before the first paint of a view with nothing in its address.
+  useLayoutEffect(() => {
+    if (!unopened || !data) return;
+    const to = working.current[view] ?? opening(data.savedFilters, view);
+    navigate(viewPath(project, view, to.text), "replace", to.foundation ?? null);
+  });
+
+  const foundation = describes(place.foundation, expression, data?.savedFilters) ? place.foundation : undefined;
+  const goTo = (to: Working, mode: "push" | "replace" = "push") => {
+    if (view) navigate(viewPath(project, view, to.text), mode, to.foundation ?? null);
+  };
   const narrow: Narrow = (name, value, exclude) => {
-    if (view) navigate(viewPath(project, view, withTerm(expression, (exclude ? "-" : "") + termFor(name, value))));
+    const term = (exclude ? "-" : "") + termFor(name, value);
+    if (!foundation) return goTo({ text: withTerm(expression, term) });
+    const narrower = { ...foundation, rest: withTerm(foundation.rest, term) };
+    goTo({ text: whole(narrower), foundation: narrower });
+  };
+  // writing the saved filters changes no item, so the view keeps its matches
+  // while they are read again.
+  const applyFilters = (outcome: V2Outcome) =>
+    apply(outcome.kind === "ok" ? { ...outcome, project: { ...outcome.project, filter: data?.filter } } : outcome);
+  // a view that stands on a renamed filter follows it.
+  const followRename = (from: string, to: string) => {
+    for (const each of Object.values(working.current)) {
+      if (each.foundation?.name === from) each.foundation = { ...each.foundation, name: to };
+    }
+    if (foundation?.name === from) goTo({ text: expression, foundation: { ...foundation, name: to } }, "replace");
   };
 
   useEffect(() => {
@@ -180,7 +211,7 @@ export function V2Shell({ project }: { project: string }) {
           </span>
         )}
         {index && <ProjectSelector index={index} current={project} />}
-        <SurfaceNav project={project} current={route.surface} filters={filters.current} data={data} />
+        <SurfaceNav project={project} current={route.surface} working={working.current} data={data} />
         <CaptureIcon onClick={() => setCaptureOpen(true)} />
       </header>
       {notice && (
@@ -192,9 +223,14 @@ export function V2Shell({ project }: { project: string }) {
       {loadError && data && draftOpen && <div className="refresh-error">{loadError}</div>}
       {view && (
         <ViewFilter
-          project={project}
+          key={view}
           view={view}
-          expression={expression}
+          working={{ text: expression, foundation }}
+          goTo={goTo}
+          saved={data?.savedFilters}
+          filterApi={api}
+          apply={applyFilters}
+          onRenamed={followRename}
           terms={data?.terms ?? []}
           count={shown ? tally(shown, shown.selected?.size ?? 0, Object.keys(shown.project.items).length) : ""}
           error={now?.answered ? now.project.filter?.error : undefined}
@@ -206,7 +242,7 @@ export function V2Shell({ project }: { project: string }) {
         <div className="board-error">
           <p>{loadError}</p>
         </div>
-      ) : !data || !shown ? (
+      ) : !data || !shown || unopened ? (
         <div className="board-error dim">loading…</div>
       ) : (
         <Body route={route} data={data} shown={shown} narrow={narrow} actions={actions} />
@@ -217,7 +253,7 @@ export function V2Shell({ project }: { project: string }) {
 }
 
 function conflictNotice(conflict: Conflict): string {
-  if (conflict.reason === "item_conflict" || conflict.reason === "order_conflict") {
+  if (conflict.reason !== "slug_collision") {
     return `changed on disk — reloaded (${conflict.message})`;
   }
   return conflict.message;
@@ -250,19 +286,20 @@ const surfaces: { surface: Surface; label: string }[] = [
 type NavProps = {
   project: string;
   current: Surface;
-  filters: Partial<Record<ViewName, string>>;
+  working: Partial<Record<ViewName, Working>>;
   data: V2Project | null;
 };
 
-function SurfaceNav({ project, current, filters, data }: NavProps) {
+function SurfaceNav({ project, current, working, data }: NavProps) {
   const count = (surface: Surface): number | null => {
     if (!data) return null;
     if (surface === "needs") return data.needs.length;
     if (surface === "flags") return data.flags.length;
     return null;
   };
+  const workingOn = (surface: Surface) => (surface === "roadmap" || surface === "queue" ? working[surface] : undefined);
   const pathOf = (surface: Surface): string =>
-    surface === "roadmap" || surface === "queue" ? viewPath(project, surface, filters[surface]) : routePath({ project, surface });
+    surface === "roadmap" || surface === "queue" ? viewPath(project, surface, working[surface]?.text) : routePath({ project, surface });
   return (
     <nav className="surface-nav">
       {surfaces.map(({ surface, label }) => {
@@ -273,7 +310,7 @@ function SurfaceNav({ project, current, filters, data }: NavProps) {
             href={addressOf(pathOf(surface))}
             className={surface === current ? "surface-link surface-current" : "surface-link"}
             aria-current={surface === current ? "page" : undefined}
-            onClick={followLink}
+            onClick={(e) => followLink(e, workingOn(surface)?.foundation ?? null)}
           >
             {label}
             {n !== null && <span className="count"> {n}</span>}

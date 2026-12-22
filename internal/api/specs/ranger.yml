@@ -676,6 +676,133 @@ paths:
         default:
           $ref: "#/components/responses/serverError"
 
+  /projects/{project}/v2/filters:
+    parameters:
+      - $ref: "#/components/parameters/project"
+    post:
+      operationId: saveV2Filter
+      summary: save an expression under a name, in place when the name is taken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, expression, expectedVersion]
+              properties:
+                name:
+                  type: string
+                expression:
+                  type: string
+                expectedVersion:
+                  type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/freshV2Project"
+        "400":
+          $ref: "#/components/responses/validationError"
+        "404":
+          $ref: "#/components/responses/notFound"
+        "409":
+          $ref: "#/components/responses/conflict"
+        default:
+          $ref: "#/components/responses/serverError"
+
+  /projects/{project}/v2/filters/rename:
+    parameters:
+      - $ref: "#/components/parameters/project"
+    post:
+      operationId: renameV2Filter
+      summary: rename a saved filter and the defaults that name it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, to, expectedVersion]
+              properties:
+                name:
+                  type: string
+                to:
+                  type: string
+                expectedVersion:
+                  type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/freshV2Project"
+        "400":
+          $ref: "#/components/responses/validationError"
+        "404":
+          $ref: "#/components/responses/notFound"
+        "409":
+          $ref: "#/components/responses/conflict"
+        default:
+          $ref: "#/components/responses/serverError"
+
+  /projects/{project}/v2/filters/remove:
+    parameters:
+      - $ref: "#/components/parameters/project"
+    post:
+      operationId: removeV2Filter
+      summary: remove a saved filter and the defaults that name it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, expectedVersion]
+              properties:
+                name:
+                  type: string
+                expectedVersion:
+                  type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/freshV2Project"
+        "400":
+          $ref: "#/components/responses/validationError"
+        "404":
+          $ref: "#/components/responses/notFound"
+        "409":
+          $ref: "#/components/responses/conflict"
+        default:
+          $ref: "#/components/responses/serverError"
+
+  /projects/{project}/v2/filters/default:
+    parameters:
+      - $ref: "#/components/parameters/project"
+    post:
+      operationId: setV2DefaultFilter
+      summary: choose the saved filter one view opens on
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [view, expectedVersion]
+              properties:
+                view:
+                  $ref: "#/components/schemas/v2View"
+                name:
+                  type: string
+                  description: left out, the view opens on everything.
+                expectedVersion:
+                  type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/freshV2Project"
+        "400":
+          $ref: "#/components/responses/validationError"
+        "404":
+          $ref: "#/components/responses/notFound"
+        "409":
+          $ref: "#/components/responses/conflict"
+        default:
+          $ref: "#/components/responses/serverError"
+
 components:
   parameters:
     project:
@@ -938,7 +1065,7 @@ components:
 
     v2Project:
       type: object
-      required: [project, roadmap, queue, order, items, terms, needs, flags]
+      required: [project, roadmap, queue, order, items, terms, savedFilters, needs, flags]
       properties:
         project:
           type: string
@@ -968,6 +1095,8 @@ components:
             type: string
         filter:
           $ref: "#/components/schemas/v2Filter"
+        savedFilters:
+          $ref: "#/components/schemas/v2SavedFilters"
         needs:
           type: array
           items:
@@ -992,6 +1121,48 @@ components:
           description: the slugs it selects, by slug. empty when it selects none.
           items:
             type: string
+        error:
+          $ref: "#/components/schemas/v2FilterError"
+
+    v2View:
+      type: string
+      enum: [roadmap, queue]
+
+    v2SavedFilters:
+      type: object
+      required: [entries, defaults]
+      description: the optional saved filters, .ranger/filters.yaml.
+      properties:
+        entries:
+          type: array
+          description: in file order.
+          items:
+            $ref: "#/components/schemas/v2SavedFilter"
+        defaults:
+          type: object
+          description: >
+            the name each view opens on, left out for none or a blank one. it
+            may name no entry, or one with an error.
+          properties:
+            roadmap:
+              type: string
+            queue:
+              type: string
+        version:
+          type: string
+          description: the file's hash, or "absent" if it does not exist.
+        error:
+          type: string
+          description: when set, entries and defaults are empty and version is absent.
+
+    v2SavedFilter:
+      type: object
+      required: [name, expression]
+      properties:
+        name:
+          type: string
+        expression:
+          type: string
         error:
           $ref: "#/components/schemas/v2FilterError"
 

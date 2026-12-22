@@ -161,9 +161,16 @@
         host.mounted.push(project);
       }
 
+      // as mega does, a project's fragment and its entry's state are kept
+      // together, and what is in the state is Ranger's business.
+      function remember() {
+        const shown = owner(location.hash);
+        if (shown) places[shown] = { hash: location.hash, state: history.state };
+      }
+
       function route() {
         const shown = owner(location.hash);
-        if (shown) places[shown] = location.hash;
+        remember();
         document.getElementById("conversation").hidden = Boolean(shown);
         for (const project of Object.keys(ids)) {
           document.getElementById(`pane-${project}`).hidden = project !== shown;
@@ -187,12 +194,17 @@
       window.addEventListener("hashchange", route);
       window.addEventListener("popstate", route);
       document.getElementById("to-conversation").onclick = () => {
+        remember();
         location.hash = "#/c/1";
       };
       for (const button of document.querySelectorAll("[data-open]")) {
         const project = button.dataset.open;
         button.onclick = () => {
-          location.hash = places[project] ?? prefix(project);
+          remember();
+          const place = places[project] ?? { hash: prefix(project), state: null };
+          if (location.hash === place.hash) return;
+          history.pushState(place.state, "", location.pathname + location.search + place.hash);
+          window.dispatchEvent(new PopStateEvent("popstate", { state: place.state }));
         };
       }
       document.getElementById("palette").onclick = () => document.documentElement.classList.toggle("dark");

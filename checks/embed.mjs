@@ -144,8 +144,17 @@ const foxtrot = project("foxtrot", {
   "docs/future/beacon/plan.md": "---\nstages: [one]\n---\n\nThe plan.\n",
   "docs/future/beacon/stages/one.md": "---\nstatus: built\n---\n\nStage one.\n",
 });
-const roots = [alpha, bravo, charlie, echo, foxtrot];
-const served = "alpha:true bravo:true charlie:true echo:true foxtrot:true";
+// golf is where filters are saved. it starts with no filters file.
+const filtersRel = "docs/future/.ranger/filters.yaml";
+const golf = project("golf", {
+  "docs/future/.ranger/version.yaml": "version: 2\n",
+  [itemRel("spray")]: filterItem("Spray", "state: inbox", "A capture."),
+  [itemRel("rudder")]: filterItem("Rudder", "state: horizon\nkind: epic\nsubsystems: [ui]", "Steers. See [the keel](../keel/index.md)."),
+  [itemRel("keel")]: filterItem("Keel", "state: pending\nkind: story\ntags: [strategic]", "Holds."),
+  [itemRel("mast")]: filterItem("Mast", "state: pending\nkind: defect\nsubsystems: [ui]", "Leans."),
+});
+const roots = [alpha, bravo, charlie, echo, foxtrot, golf];
+const served = "alpha:true bravo:true charlie:true echo:true foxtrot:true golf:true";
 // status is git's porcelain lines, sorted.
 const status = (root) => git(root, "status", "--porcelain").split("\n").filter(Boolean).sort().join("\n");
 const read = (root, rel) => fs.readFileSync(path.join(root, rel), "utf8");
@@ -243,6 +252,8 @@ async function main() {
   await detection(page);
   await ordering(page);
   await filtering(page);
+  await saving(context, page);
+  await savedEmbedded(page);
   await standalone(page, "after");
 
   check("the host refused no request", violations.length === 0, violations);
@@ -456,8 +467,10 @@ async function filteredTo(pane, want) {
 // asked runs the same filter in the CLI and returns the slugs, in its order.
 function asked(root, view, expression) {
   const run = spawnSync(bin, [view, "--filter", expression], { cwd: root, env: serveEnv, encoding: "utf8" });
-  const slugs = run.stdout.split("\n").filter((l) => l.startsWith("  - ")).map((l) => l.match(/^  - (?:.*\(([^()]+)\)|(\S+))/).slice(1).find(Boolean));
-  return { ok: run.status === 0, slugs, error: run.stderr };
+  return { ok: run.status === 0, slugs: slugsIn(run.stdout), error: run.stderr };
+}
+function slugsIn(printed) {
+  return printed.split("\n").filter((l) => l.startsWith("  - ")).map((l) => l.match(/^  - (?:.*\(([^()]+)\)|(\S+))/).slice(1).find(Boolean));
 }
 // midTerm types kind: in a view that shows the items in before, and checks where
 // the diagnostic is while the completion menu is open and after it closes.
@@ -527,7 +540,7 @@ async function embeddedV2(context, page) {
   const odd = 'tag:"C++ & #review"';
   const inHash = () => page.evaluate(() => new URLSearchParams(location.hash.split("?")[1]).get("filter"));
   await pane.getByRole("link", { name: "queue", exact: true }).click();
-  await hashIs(page, "#/r/7/queue");
+  await hashIs(page, "#/r/7/queue?filter=");
   const oddFrom = await logLength(page);
   await filterBox(pane).fill(odd);
   await filteredTo(pane, ["signal-review"]);
@@ -547,7 +560,7 @@ async function embeddedV2(context, page) {
   // the roadmap keeps a filter of its own, and both survive the host
   // showing something else
   await pane.getByRole("link", { name: "roadmap", exact: true }).click();
-  await hashIs(page, "#/r/7");
+  await hashIs(page, "#/r/7?filter=");
   await filterBox(pane).fill("lantern tag:beacon");
   await hashIs(page, "#/r/7?filter=lantern+tag%3Abeacon");
   await filteredTo(pane, lanterns);
@@ -582,13 +595,13 @@ async function embeddedV2(context, page) {
   check("bravo: the plan and stage text came through the supplied fetch", texts.some((e) => e.path.endsWith("/stages/one.md")) && texts.some((e) => e.path.endsWith("/plan.md")));
 
   // an edit saved through the supplied fetch
-  await page.evaluate(() => (location.hash = "#/r/7"));
+  await page.evaluate(() => (location.hash = "#/r/7?filter="));
   await pane.locator("a.v2-card", { hasText: "Compass rose" }).click();
   await hashIs(page, "#/r/7/i/compass-rose");
   await pane.getByRole("button", { name: "edit", exact: true }).click();
   await pane.locator("#editor-body").fill("No light here. Edited in the embed.");
   await pane.getByRole("button", { name: "save", exact: true }).click();
-  await hashIs(page, "#/r/7");
+  await hashIs(page, "#/r/7?filter=");
   const saved = read(bravo, "docs/future/compass-rose/index.md");
   check("bravo: the save landed", saved.includes("Edited in the embed.") && saved.includes("title: Compass rose"));
   check("bravo: the save went through the supplied fetch", (await page.evaluate(() => window.host.log)).some((e) => e.method === "PATCH" && e.path.endsWith("/v2/items/compass-rose/fields")));
@@ -645,7 +658,7 @@ async function embeddedV2(context, page) {
   await pane.getByRole("button", { name: "cancel", exact: true }).click();
 
   // palette and isolation
-  await page.evaluate(() => (location.hash = "#/r/7"));
+  await page.evaluate(() => (location.hash = "#/r/7?filter="));
   await pane.locator("a.v2-card", { hasText: "Lantern beacon one" }).waitFor();
   const paint = () =>
     page.evaluate(() => {
@@ -691,7 +704,7 @@ async function embeddedV2(context, page) {
   await pane.getByRole("button", { name: "edit", exact: true }).click();
   await shot(page, "bravo-editor-dark");
   await pane.getByRole("button", { name: "cancel", exact: true }).click();
-  await page.evaluate(() => (location.hash = "#/r/7/queue"));
+  await page.evaluate(() => (location.hash = "#/r/7/queue?filter="));
   await pane.locator(".queue-row", { hasText: "Lantern beacon two" }).hover();
   await shot(page, "bravo-queue-dark");
   await page.evaluate(() => (location.hash = "#/r/7/queue?filter=beacon"));
@@ -704,7 +717,7 @@ async function embeddedV2(context, page) {
   await midTerm(page, pane, "embedded-queue-dark", all);
   await pane.getByRole("link", { name: "roadmap", exact: true }).click();
   await midTerm(page, pane, "embedded-roadmap-dark", all);
-  await page.evaluate(() => (location.hash = "#/r/7"));
+  await page.evaluate(() => (location.hash = "#/r/7?filter="));
   await pane.locator("a.v2-card", { hasText: "Lantern beacon one" }).waitFor();
   check("palette: and follows the host to its dark palette", dark.bg === "rgb(23, 24, 27)" && dark.text === "rgb(230, 227, 218)" && dark.lane === "rgb(32, 34, 39)", dark);
   await page.getByRole("button", { name: "palette" }).click();
@@ -736,7 +749,7 @@ async function embeddedV2(context, page) {
   check("bravo: a card dragged into another lane changes its state", moved);
   check("bravo: the drag went through the supplied fetch", (await page.evaluate(() => window.host.log)).some((e) => e.method === "POST" && e.path.endsWith("/v2/items/compass-rose/state")));
   check("bravo: a drop on a lane's header leaves the order file alone", read(bravo, orderRel) === bravoSlugs.map((s) => `- ${s}\n`).join(""));
-  check("bravo: the drag stays on the roadmap", (await page.evaluate(() => location.hash)) === "#/r/7");
+  check("bravo: the drag stays on the roadmap", (await page.evaluate(() => location.hash)) === "#/r/7?filter=");
 }
 
 async function embeddedV1(page) {
@@ -822,7 +835,7 @@ async function embeddedV1(page) {
 async function lifecycle(page) {
   const pane = page.locator("#pane-bravo");
   await page.getByRole("button", { name: "Ranger for bravo" }).click();
-  await hashIs(page, "#/r/7");
+  await hashIs(page, "#/r/7?filter=");
   await pane.locator("a.v2-card", { hasText: "Lantern beacon one" }).waitFor();
   await page.waitForTimeout(500);
   const projectReads = (reads) => reads.filter((e) => e.path.endsWith("/v2/project")).length;
@@ -848,7 +861,7 @@ async function lifecycle(page) {
   check("remount: one poller, as before", second >= 2 && second <= 4 && Math.abs(second - first) <= 1, { first, second });
   check("remount: the same listener balance as the first mount", same(await listeners(page), mounted), { mounted, now: await listeners(page) });
   await pane.getByRole("link", { name: "queue", exact: true }).click();
-  await hashIs(page, "#/r/7/queue");
+  await hashIs(page, "#/r/7/queue?filter=");
   check("remount: navigation still works", (await pane.locator(".surface-current", { hasText: "queue" }).count()) === 1);
 }
 
@@ -861,7 +874,7 @@ async function lifecycle(page) {
 // move, and leave nothing unhandled.
 async function lostAnswers(page) {
   const pane = page.locator("#pane-bravo");
-  await page.evaluate(() => (location.hash = "#/r/7"));
+  await page.evaluate(() => (location.hash = "#/r/7?filter="));
   await pane.locator("a.v2-card", { hasText: "Lantern beacon one" }).waitFor();
   const errors = [];
   const onError = (err) => errors.push(String(err));
@@ -1363,7 +1376,7 @@ async function filtering(page) {
   check("filter: Enter with nothing picked changes nothing", (await box.inputValue()) === "lantern kind:story -tag:sp", await box.inputValue());
   await page.goBack();
   await filteredTo(page, everything);
-  check("filter: one Back undoes one continuous edit", filterIn() === null && (await box.inputValue()) === "");
+  check("filter: one Back undoes one continuous edit", filterIn() === "" && (await box.inputValue()) === "");
   await box.fill("playback OR lantern");
   await filteredTo(page, ["playback", "device-audio", "beacon"]);
   await page.locator("a.v2-card", { hasText: "Beacon" }).locator(".tag-click", { hasText: "spike" }).click();
@@ -1462,6 +1475,283 @@ async function filtering(page) {
 
   check("filter: the old searches file is left as it was", read(foxtrot, searchesRel) === oldSearches);
   check("filter: filtering wrote nothing else", same(status(foxtrot).split("\n").filter((l) => !l.includes("/beacon/")), [" M docs/future/cursor-drift/index.md", " M docs/future/device-audio/index.md"]), status(foxtrot));
+}
+
+// saving: named filters over golf's items, in standalone Ranger. every write
+// is compared with the file whole.
+async function saving(context, page) {
+  const url = (view, expression) => `${ranger}/p/golf${view === "queue" ? "/queue" : ""}${expression === undefined ? "" : `?${new URLSearchParams({ filter: expression })}`}`;
+  const all = ["spray", "rudder", "keel", "mast"];
+  const long = "kind:epic OR tag:strategic";
+  const file = path.join(golf, filtersRel);
+  const holds = (want) => until(() => fs.existsSync(file) && read(golf, filtersRel) === want);
+  const bytes = () => (fs.existsSync(file) ? read(golf, filtersRel) : "absent");
+  const box = filterBox(page);
+  const names = page.getByRole("navigation", { name: "saved filters" });
+  const current = () => names.locator("[aria-current=true]").allTextContents();
+  const foundation = page.locator(".foundation");
+  // the foundation as it reads: its name, or the expression it is unfolded to.
+  const standsOn = () =>
+    page.evaluate(() => {
+      const el = document.querySelector(".foundation");
+      return el && `[ ${el.querySelector("input")?.value ?? el.querySelector("button").textContent} ]`;
+    });
+  const filterIn = () => new URL(page.url()).searchParams.get("filter");
+  const save = async (name, verb = "save") => {
+    await page.getByRole("button", { name: "save", exact: true }).click();
+    await page.getByLabel("save this filter as").fill(name);
+    await page.locator(".name-form").getByRole("button", { name: verb, exact: true }).click();
+  };
+  const menu = async (name, action) => {
+    await names.getByRole("button", { name: `${name} menu` }).click();
+    await names.locator("[role=menu]").getByText(action).click();
+  };
+  const choose = (name) => names.getByRole("button", { name, exact: true }).click();
+  // fresh opens an address in a tab of its own, as a first visit.
+  const fresh = async (address, want) => {
+    const tab = await context.newPage();
+    tab.setDefaultTimeout(8000);
+    await tab.goto(address);
+    await filteredTo(tab, want);
+    const seen = { filter: new URL(tab.url()).searchParams.get("filter"), folded: await tab.locator(".foundation").count(), said: (await tab.locator(".view-filter-error").allTextContents()).join(" ") };
+    await tab.close();
+    return seen;
+  };
+
+  await page.goto(url("roadmap"));
+  await filteredTo(page, all);
+  check("saved: with no default a view opens on everything, and says so in the address", filterIn() === "" && (await names.count()) === 0 && bytes() === "absent");
+
+  await box.fill(long);
+  await filteredTo(page, ["rudder", "keel"]);
+  await save("Direction");
+  const first = `filters:\n  Direction: '${long}'\n`;
+  check("saved: the first save writes the file", await holds(first), bytes());
+  await names.waitFor();
+  check("saved: and the view stands on it, in brackets, with its expression showing", (await standsOn()) === `[ ${long} ]` && (await box.inputValue()) === "" && filterIn() === long && same(await current(), ["Direction"]), await standsOn());
+  await shot(page, "saved-chosen");
+
+  // narrowed, it folds to its name
+  await box.click();
+  await box.pressSequentially("subsystem:ui");
+  await filteredTo(page, ["rudder"]);
+  check("saved: a term after it folds it to its name", (await standsOn()) === "[ Direction ]" && filterIn() === `(${long}) subsystem:ui`, [await standsOn(), filterIn()]);
+  check("saved: the CLI selects the same for the whole expression", same(asked(golf, "roadmap", filterIn()).slugs, ["rudder"]));
+  await shot(page, "saved-narrowed");
+  await box.fill("mast OR subsystem:ui");
+  await filteredTo(page, ["rudder"]);
+  check("saved: an OR added to it narrows and never widens", filterIn() === `(${long}) (mast OR subsystem:ui)`, filterIn());
+  await box.fill("OR mast");
+  await filteredTo(page, []);
+  await box.fill("subsystem:ui kin:x");
+  await page.locator(".view-filter-error").waitFor();
+  check("saved: a diagnostic counts from the text the operator typed", (await page.locator(".view-filter-error").textContent()).startsWith("column 14: "), await page.locator(".view-filter-error").textContent());
+  await box.fill("subsystem:ui");
+  await filteredTo(page, ["rudder"]);
+  await foundation.getByRole("button").click();
+  check("saved: a click unfolds it where it stands", (await standsOn()) === `[ ${long} ]` && (await box.inputValue()) === "subsystem:ui");
+  await shot(page, "saved-unfolded");
+  await box.click();
+  check("saved: and it folds again", (await standsOn()) === "[ Direction ]");
+
+  // it survives a reload, another surface, and an item
+  await page.reload();
+  await filteredTo(page, ["rudder"]);
+  check("saved: a reload keeps it apart from what narrows it", (await standsOn()) === "[ Direction ]" && (await box.inputValue()) === "subsystem:ui");
+  await page.getByRole("link", { name: "queue", exact: true }).click();
+  await filteredTo(page, all);
+  await page.getByRole("link", { name: "roadmap", exact: true }).click();
+  await filteredTo(page, ["rudder"]);
+  check("saved: so does a visit to the queue, which has its own", (await standsOn()) === "[ Direction ]" && (await box.inputValue()) === "subsystem:ui");
+
+  // the refinement saved is an expression of its own
+  await save("Direction in the UI");
+  const second = `${first}  Direction in the UI: '(${long}) subsystem:ui'\n`;
+  check("saved: a refinement saves as one expression", await holds(second), bytes());
+  await until(async () => same(await current(), ["Direction in the UI"]));
+  await choose("Direction");
+  await filteredTo(page, ["rudder", "keel"]);
+  const inner = foundation.locator("input");
+  await inner.click();
+  await inner.press("End");
+  await page.keyboard.type(" OR kind:defect", { delay: 10 });
+  await filteredTo(page, ["rudder", "keel", "mast"]);
+  check("saved: editing in the brackets makes it ordinary text and loses no letters", (await standsOn()) === null && (await box.inputValue()) === `${long} OR kind:defect` && bytes() === second, await box.inputValue());
+  await page.goBack();
+  await filteredTo(page, ["rudder", "keel"]);
+  check("saved: one Back returns to the saved filter", (await standsOn()) === `[ ${long} ]`);
+  await page.goForward();
+  await filteredTo(page, ["rudder", "keel", "mast"]);
+  await save("Direction", "replace");
+  const third = second.replace(`Direction: '${long}'`, `Direction: '${long} OR kind:defect'`);
+  check("saved: the same name replaces in place", await holds(third), bytes());
+  await choose("Direction in the UI");
+  await filteredTo(page, ["rudder"]);
+  check("saved: and leaves the refinement saved from it alone", filterIn() === `(${long}) subsystem:ui`);
+
+  // an OR added to it stays apart when the foundation is edited
+  await box.pressSequentially("keel OR rudder");
+  await filteredTo(page, ["rudder"]);
+  await foundation.getByRole("button").click();
+  await inner.press("End");
+  await page.keyboard.type(" steers", { delay: 10 });
+  const apart = `(${long}) subsystem:ui steers (keel OR rudder)`;
+  await until(() => filterIn() === apart);
+  await filteredTo(page, ["rudder"]);
+  check("saved: editing a narrowed foundation keeps an added OR to itself", (await box.inputValue()) === apart && (await standsOn()) === null, await box.inputValue());
+
+  // taking the foundation away keeps what was added
+  await choose("Direction");
+  await filteredTo(page, ["rudder", "keel", "mast"]);
+  await box.pressSequentially("leans");
+  await filteredTo(page, ["mast"]);
+  await box.press("Home");
+  await box.press("Backspace");
+  await filteredTo(page, ["mast"]);
+  check("saved: Backspace at the start takes the foundation and leaves the terms", (await standsOn()) === null && (await box.inputValue()) === "leans" && filterIn() === "leans");
+
+  // each view opens on its own
+  const filtersOnly = third;
+  await menu("Direction in the UI", "open roadmap on this");
+  check("saved: one view's default is written alone", await holds(`${filtersOnly}defaults:\n  roadmap: Direction in the UI\n`), bytes());
+  await menu("Direction in the UI", "open queue on this");
+  check("saved: then the other's", await holds(`${filtersOnly}defaults:\n  roadmap: Direction in the UI\n  queue: Direction in the UI\n`), bytes());
+  await menu("Direction", "open queue on this");
+  const chosen = `${filtersOnly}defaults:\n  roadmap: Direction in the UI\n  queue: Direction\n`;
+  check("saved: changing one leaves the other", await holds(chosen), bytes());
+  check("saved: choosing defaults leaves the filter in view alone", filterIn() === "leans" && same(await listed(page), ["mast"]));
+  await names.getByRole("button", { name: "Direction menu", exact: true }).click();
+  await shot(page, "saved-menu");
+  await page.keyboard.press("Escape");
+  const onRoadmap = await fresh(url("roadmap"), ["rudder"]);
+  const onQueue = await fresh(url("queue"), ["rudder", "keel", "mast"]);
+  check("saved: a bare address opens each view on its default", onRoadmap.filter === `(${long}) subsystem:ui` && onRoadmap.folded === 1 && onQueue.filter === `${long} OR kind:defect`, [onRoadmap, onQueue]);
+  await page.goto(url("roadmap"));
+  await filteredTo(page, ["rudder"]);
+  await page.getByRole("button", { name: "clear" }).click();
+  await filteredTo(page, all);
+  await page.reload();
+  await filteredTo(page, all);
+  check("saved: clearing outlasts a reload, whatever the default", filterIn() === "" && same(await current(), ["Everything"]));
+  await page.getByRole("link", { name: "queue", exact: true }).click();
+  await filteredTo(page, ["rudder", "keel", "mast"]);
+  await page.getByRole("link", { name: "roadmap", exact: true }).click();
+  await filteredTo(page, all);
+  check("saved: and a visit to the other view", filterIn() === "");
+  check("saved: the CLI's --saved agrees, and a bare command shows everything", same(cliSaved("queue", "Direction").sort(), ["keel", "mast", "rudder"]) && same(cliSaved("queue").sort(), [...all].sort()));
+
+  // a rename and a removal take both defaults along
+  await page.getByRole("link", { name: "queue", exact: true }).click();
+  await menu("Direction", "open roadmap on this");
+  await holds(chosen.replace("roadmap: Direction in the UI", "roadmap: Direction"));
+  await box.fill("subsystem:ui");
+  await filteredTo(page, ["rudder", "mast"]);
+  await menu("Direction", "rename");
+  await page.getByLabel("rename Direction").fill("Direction in the UI");
+  await page.keyboard.press("Enter");
+  await page.locator(".notice").waitFor();
+  check("saved: a rename onto another name is refused", (await page.locator(".notice").textContent()).includes("already a filter"), await page.locator(".notice").textContent());
+  await page.getByLabel("rename Direction").fill("Long view");
+  await page.keyboard.press("Enter");
+  const renamed = `filters:\n  Long view: '${long} OR kind:defect'\n  Direction in the UI: '(${long}) subsystem:ui'\ndefaults:\n  roadmap: Long view\n  queue: Long view\n`;
+  check("saved: a rename moves both defaults in the one write", await holds(renamed), bytes());
+  await until(async () => (await standsOn()) === "[ Long view ]");
+  check("saved: and the view goes on standing on it", (await standsOn()) === "[ Long view ]" && (await box.inputValue()) === "subsystem:ui");
+  await menu("Long view", "remove");
+  const removed = `filters:\n  Direction in the UI: '(${long}) subsystem:ui'\ndefaults:\n`;
+  check("saved: a removal clears both defaults", await holds(removed), bytes());
+  await until(async () => (await standsOn()) === null);
+  await filteredTo(page, ["rudder", "mast"]);
+  check("saved: and leaves the view's filter as text", (await box.inputValue()) === `(${long} OR kind:defect) subsystem:ui`, await box.inputValue());
+
+  // a form is held to the file it was opened on
+  await box.fill("no:kind");
+  await filteredTo(page, ["spray"]);
+  await page.getByRole("button", { name: "save", exact: true }).click();
+  await page.getByLabel("save this filter as").fill("Triage");
+  const byHand = `# by hand\nfilters:\n  Triage: 'no:kind -state:inbox'\ndefaults:\n  roadmap: Triage\n`;
+  fs.writeFileSync(file, byHand);
+  await names.getByRole("button", { name: "Triage", exact: true }).waitFor();
+  await page.keyboard.press("Enter");
+  await page.locator(".notice", { hasText: "changed on disk" }).waitFor();
+  check("saved: a name added by hand meanwhile is not overwritten", bytes() === byHand && (await page.locator(".name-form").count()) === 0 && (await box.inputValue()) === "no:kind" && same(await listed(page), ["spray"]), bytes());
+  await save("Triage", "replace");
+  check("saved: the form opened again on the file there is goes through", await holds(byHand.replace(" -state:inbox", "")), bytes());
+
+  // defaults that cannot be used, and a file that cannot be read
+  const broken = `filters:\n  Direction: 'kind:epic OR kin:x'\ndefaults:\n  roadmap: Direction\n  queue: Gone\n`;
+  fs.writeFileSync(file, broken);
+  const bad = await fresh(url("roadmap"), all);
+  const gone = await fresh(url("queue"), all);
+  check("saved: an unreadable default opens everything and says why", bad.filter === "" && bad.said.includes("Direction") && bad.said.includes("column 14") && bad.said.includes("kin is not a field"), bad);
+  check("saved: so does one that names no filter", gone.filter === "" && gone.said.includes("Gone"), gone);
+  await page.goto(url("roadmap"));
+  await filteredTo(page, all);
+  await shot(page, "saved-broken-default");
+  await choose("Direction");
+  check("saved: an unreadable expression opens as text, to be repaired", (await box.inputValue()) === "kind:epic OR kin:x" && (await standsOn()) === null && bytes() === broken);
+  const unreadable = "filters:\n  Direction:\n    'kind:epic'\n";
+  fs.writeFileSync(file, unreadable);
+  await page.goto(url("roadmap"));
+  await filteredTo(page, all);
+  await box.fill("kind:epic");
+  await filteredTo(page, ["rudder"]);
+  const complaint = (await page.locator(".view-filter-error").allTextContents()).join(" ");
+  check("saved: an unreadable file is explained, filters nothing and offers no save", complaint.includes("filters.yaml: line 2") && (await page.getByRole("button", { name: "save", exact: true }).count()) === 0 && bytes() === unreadable, complaint);
+  fs.rmSync(file);
+  check("saved: nothing else in the checkout changed", status(golf) === "", status(golf));
+
+  // the same names over another project's items
+  fs.writeFileSync(path.join(echo, filtersRel), `filters:\n  Direction: 'alpha OR delta'\ndefaults:\n  queue: Direction\n`);
+  const elsewhere = await fresh(`${ranger}/p/echo/queue`, ["alpha", "delta"]);
+  check("saved: another checkout has filters and defaults of its own", elsewhere.filter === "alpha OR delta" && elsewhere.folded === 1, elsewhere);
+}
+
+// cliSaved is what a view's --saved lists, or the bare command without a name.
+function cliSaved(view, name) {
+  const run = spawnSync(bin, name === undefined ? [view] : [view, "--saved", name], { cwd: golf, env: serveEnv, encoding: "utf8" });
+  return slugsIn(run.stdout);
+}
+
+// savedEmbedded: a saved filter and what narrows it, through an item, a
+// trip to the host's conversation in mid-edit, and one Save.
+async function savedEmbedded(page) {
+  const pane = page.locator("#pane-bravo");
+  fs.writeFileSync(path.join(bravo, filtersRel), "filters:\n  Lanterns: 'tag:beacon OR tag:other'\ndefaults:\n  roadmap: Lanterns\n");
+  await page.goto(`${hostOrigin}/#/c/1`);
+  await page.getByRole("button", { name: "Ranger for bravo" }).click();
+  const three = [...lanterns, "lantern-without-beacon"];
+  await filteredTo(pane, three);
+  check("embedded: the view opens on its default", (await page.evaluate(() => new URLSearchParams(location.hash.split("?")[1]).get("filter"))) === "tag:beacon OR tag:other");
+  await filterBox(pane).click();
+  await filterBox(pane).pressSequentially("-gale");
+  await hashIs(page, "#/r/7?filter=%28tag%3Abeacon+OR+tag%3Aother%29+-gale");
+  await filteredTo(pane, three);
+  await shot(page, "bravo-saved");
+  await pane.locator("a.v2-card", { hasText: "Lantern beacon two" }).click();
+  await pane.getByRole("button", { name: "edit", exact: true }).click();
+  await pane.locator("#editor-body").fill("Blown out in a gale.");
+  await page.getByRole("button", { name: "conversation" }).click();
+  await hashIs(page, "#/c/1");
+  await page.getByRole("button", { name: "Ranger for bravo" }).click();
+  await hashIs(page, "#/r/7/i/lantern-beacon-two");
+  check("embedded: the edit waited", (await pane.locator("#editor-body").inputValue()) === "Blown out in a gale.");
+  await pane.getByRole("button", { name: "save", exact: true }).click();
+  await hashIs(page, "#/r/7?filter=%28tag%3Abeacon+OR+tag%3Aother%29+-gale");
+  await filteredTo(pane, ["lantern-beacon-one", "lantern-without-beacon"]);
+  check(
+    "embedded: one Save returns to the saved filter and what narrows it, with fresh results",
+    (await pane.locator(".foundation button").textContent()) === "Lanterns" && (await filterBox(pane).inputValue()) === "-gale" && read(bravo, itemRel("lantern-beacon-two")).includes("gale"),
+  );
+  // a filter saved from inside the host
+  await pane.getByRole("button", { name: "save", exact: true }).click();
+  await pane.getByLabel("save this filter as").fill("Calm");
+  await page.keyboard.press("Enter");
+  const wrote = await until(() => read(bravo, filtersRel).includes("  Calm: '(tag:beacon OR tag:other) -gale'\n"));
+  check("embedded: a save goes through the host's fetch", wrote && (await page.evaluate(() => window.host.log)).some((e) => e.method === "POST" && e.path.endsWith("/v2/filters")));
+  await pane.getByRole("button", { name: "Calm menu" }).click();
+  await pane.getByRole("menuitem", { name: "remove" }).click();
+  check("embedded: and so does a removal", await until(() => !read(bravo, filtersRel).includes("Calm")));
 }
 
 // detection: an embedded view whose convention read fails, rejected or
