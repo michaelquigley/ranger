@@ -1,6 +1,10 @@
 package workspace
 
-import "github.com/michaelquigley/ranger/internal/gitstatus"
+import (
+	"os"
+
+	"github.com/michaelquigley/ranger/internal/gitstatus"
+)
 
 // GitStatus is one fresh read of the roadmap directory's uncommitted
 // state. read is the operative word: the 2026-07-21 design change opened
@@ -24,6 +28,11 @@ type GitStatus struct {
 // directory, in the worktree that holds it — read-only, fresh per call, and modified, staged, and
 // untracked all count: every one is work the operator hasn't committed.
 func (w *Workspace) GitStatus() GitStatus {
+	// a linked roadmap directory would scope status to the link, not the
+	// files v1 reads through it, so its marks are unknown.
+	if info, err := os.Lstat(w.roadmapDir()); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		return GitStatus{}
+	}
 	worktree, scope, ok := w.loc.GitScope(roadmapName)
 	if !ok {
 		return GitStatus{}

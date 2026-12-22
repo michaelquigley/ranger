@@ -1,5 +1,7 @@
 ---
 title: Use the linked directory in both conventions
+status: built
+terminus: not_clean 747881ae5659
 ---
 
 ## Stage 1
@@ -42,3 +44,23 @@ Extend the workspace, CLI and server tests with the linked layout. Exercise the 
 For hands-on acceptance, open the configured project under its original name, edit an item and follow an attachment. Compare Ranger's marks with the diff in the metadata checkout. Repeat in both conventions.
 
 Update the workspace, v2 convention, API, serving and daemon references in `docs/current/`, the README and Unreleased changelog. Run `make test` and Terminus, handle findings with Michael and post build facts and the verdict here. Leave acceptance to Michael.
+
+## Build facts
+
+- `internal/future` holds the resolver. `Resolve(root)` returns a `Location` with the checkout `Root` and the real `Dir` that stands for `docs/future`. Both workspace packages, the CLI, the API, the project index and both asset routes take a `Location`, so passing a bare root fails to compile. v2 paths are now relative to `Dir`, and `lstatPath` starts by checking `Dir` itself.
+- A link that cannot be used is a plain error naming the link, built with `%v`, so it never reads as not-exist and never reaches `Detect`'s v1 fallback. The API answers 500 and the index marks only that project unavailable. Both file routes answer 404.
+- `DiscoverRoot` checks `docs/future` with `Lstat` first, so a dangling link claims its project. The nested capture check names the nested link and leaves the parent roadmap untouched.
+- `GitScope` walks up from the scoped directory, `docs/future` or its `roadmap`, to the nearest `.git` entry for ordinary and linked projects alike, as finding 2 directed. A project in a subdirectory of its repository now gets marks. A v1 `roadmap` folder that is itself a symlink is still read, but its marks are unknown. `gitstatus.Read` passes `--literal-pathspecs`, and scope `.` strips no prefix.
+- Tests: `internal/future`, `internal/gitstatus`, linked layouts in both workspace packages, and `cmd/ranger/linked_test.go`. The last uses the real mux under the mega-style name `67e697f6c8dd470f`, beside a healthy project. It covers v1 and v2 CLI from `zrok/cmd/zrok`, the embedded probe at 400 and 200, both attachment routes, stale saves, guarded deletes, order and legacy-order moves, Queue placement, a saved search and the exact `git status` in zrok-meta. It also covers code-only and out-of-scope changes reading clean, staged marks, a target without Git, the break-and-restore cycle on one server and a project's first capture.
+- Mutation checks: making `GitScope` use the code checkout, rooting the file routes at the unresolved path and removing the linked-`roadmap` guard each failed the tests.
+- Disposable rehearsal with a scratch binary in `/tmp` sibling checkouts and the real link text. Standalone `serve --project zrok/cmd` served the project as `zrok`. With `serve --config`, under `67e697f6c8dd470f`, the v2 save gave 200, a stale save 409, and the place and search gave 200. zrok-meta showed exactly those three changes, the marks matched them, and zrok stayed clean. With the target moved aside, the index marked only zrok unavailable and the probe returned 500. Both file routes and capture failed, and the CLI named the link. Nothing was created. After the target came back, the same server recovered.
+- `make test` passed: 164 frontend tests, the Go suite and `go vet`.
+- Not done: hands-on acceptance against the real zrok on twentytwo. Nothing touched it, because a v1 load there can move a legacy `order.yaml`.
+
+## Terminus
+
+`d1670c7fe639` returned `not_clean` with five blocking findings. Michael vetoed `metadata-check-after-resolution`: the destination check is enough, and configured roots are trusted. He took `git-scope-uses-wrong-anchor`. He vetoed `git-status-inherits-repository-overrides`, so the operator's environment is trusted. He deferred `v1-raw-save-follows-metadata-link`, as [an Inbox item](../../v1-writes-follow-a-symlinked-item/index.md), and vetoed it as a blocker here. `v2-delete-removes-nested-git-state` falls under the December 7 veto.
+
+`b828d9ab1db0` returned `not_clean`. Michael took the new `v1-status-uses-link-ancestry`, which made a linked v1 `roadmap` read as unknown. The other three findings repeated vetoed ones.
+
+`747881ae5659` returned `not_clean`, the final verdict. Michael vetoed the new `git-scope-walks-symlink-alias-parents`, a root reached through a link into another checkout's subfolder, as too unusual. `git-status-inherits-repository-overrides` repeated. He called no further rounds.

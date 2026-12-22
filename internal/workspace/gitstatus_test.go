@@ -110,3 +110,28 @@ func TestGitStatusUnknown(t *testing.T) {
 		t.Errorf("non-repo root: %+v", status)
 	}
 }
+
+// TestGitStatusLinkedRoadmapIsUnknown: a v1 roadmap directory that is a
+// link reads through it, but status would describe the link, so the marks
+// are unknown rather than a clean that hides modified items.
+func TestGitStatusLinkedRoadmapIsUnknown(t *testing.T) {
+	root, other := gitRepo(t), gitRepo(t)
+	target := filepath.Join(other, filepath.FromSlash(RoadmapRel))
+	roadmap := filepath.Join(root, filepath.FromSlash(RoadmapRel))
+	if err := os.RemoveAll(roadmap); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, roadmap); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(target, "committed.md"), []byte("---\ntitle: committed\nstate: horizon\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w := New(at(t, root))
+	if snap, err := w.Load(); err != nil || len(snap.Items) != 1 {
+		t.Fatalf("reads through the link: %v", err)
+	}
+	if status := w.GitStatus(); status.Known || status.Dirty {
+		t.Errorf("linked roadmap: %+v", status)
+	}
+}
