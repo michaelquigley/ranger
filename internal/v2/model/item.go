@@ -4,7 +4,6 @@ package model
 
 import (
 	"slices"
-	"strings"
 )
 
 type State string
@@ -33,6 +32,14 @@ type LogEntry struct {
 	Note  string
 }
 
+// Task is a box in an item's prompt. Line is its one-based line in index.md
+// and Offset the byte between its brackets.
+type Task struct {
+	Line    int
+	Offset  int
+	Checked bool
+}
+
 type Checklist struct {
 	Open  int
 	Total int
@@ -47,14 +54,12 @@ type Item struct {
 	Tags    []string
 	// Slots holds each declared slot the item gives a readable value, by
 	// name. a slot that takes one value has one entry.
-	Slots     map[string][]string
-	Log       []LogEntry
-	Includes  []Target
-	Requires  []Target
-	BlockedOn []Target
-	Needs     []string
+	Slots map[string][]string
+	Log   []LogEntry
+	Needs []string
 
-	Checklist   Checklist
+	Tasks []Task
+	// BodyTargets names the items the body links to, once each.
 	BodyTargets []string
 	Diagnostics []string
 	// Document is set when the frontmatter cannot be read as a mapping at
@@ -152,6 +157,17 @@ func (i Item) Lane() State {
 	return i.State
 }
 
+// Checklist counts the prompt's tasks.
+func (i Item) Checklist() Checklist {
+	count := Checklist{Total: len(i.Tasks)}
+	for _, task := range i.Tasks {
+		if !task.Checked {
+			count.Open++
+		}
+	}
+	return count
+}
+
 type Plan struct {
 	Mercurius string
 	Stages    []string
@@ -171,39 +187,4 @@ type Stage struct {
 	Needs    []string
 	Accepted string
 	Error    string
-}
-
-type Target struct {
-	Project string
-	Slug    string
-}
-
-func ParseTarget(value string) (Target, bool) {
-	project, slug, crossProject := strings.Cut(value, ":")
-	if !crossProject {
-		return Target{Slug: value}, value != ""
-	}
-	return Target{Project: project, Slug: slug}, project != "" && slug != ""
-}
-
-func (t Target) String() string {
-	if t.Project == "" {
-		return t.Slug
-	}
-	return t.Project + ":" + t.Slug
-}
-
-type Relation string
-
-const (
-	Includes  Relation = "includes"
-	Requires  Relation = "requires"
-	BlockedOn Relation = "blocked_on"
-	BodyLink  Relation = "body"
-)
-
-type Link struct {
-	From     string
-	Relation Relation
-	Target   Target
 }

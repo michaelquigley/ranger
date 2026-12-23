@@ -53,22 +53,15 @@ func TestRehearsals(t *testing.T) {
 	}
 	const punchlist = "look-and-feel-pass"
 	const fullscreen = "fullscreen-in-the-client"
-	if count := screen.Items[punchlist].Checklist; count != (model.Checklist{Open: 2, Total: 4}) {
+	if count := screen.Items[punchlist].Checklist(); count != (model.Checklist{Open: 2, Total: 4}) {
 		t.Errorf("checklist = %+v", count)
 	}
-	wantLinks := []model.Link{
-		{From: punchlist, Relation: model.Includes, Target: model.Target{Slug: fullscreen}},
-		{From: punchlist, Relation: model.BodyLink, Target: model.Target{Slug: "mark-unwatched-leaves-a-resume-card"}},
-		{From: punchlist, Relation: model.BodyLink, Target: model.Target{Slug: fullscreen}},
-	}
+	wantLinks := []string{"mark-unwatched-leaves-a-resume-card", fullscreen}
 	if links := screen.Project.Items[punchlist].LinksOut; !slices.Equal(links, wantLinks) {
 		t.Errorf("links = %+v, want %+v", links, wantLinks)
 	}
-	if links := screen.Project.Items[fullscreen].LinksIn; !slices.Equal(links, []model.Link{wantLinks[0], wantLinks[2]}) {
+	if links := screen.Project.Items[fullscreen].LinksIn; !slices.Equal(links, []string{punchlist}) {
 		t.Errorf("incoming fullscreen links = %+v", links)
-	}
-	if links := screen.Project.Items[fullscreen].LinksOut; len(links) != 1 || links[0].Target.String() != "dfw:window-fullscreen" {
-		t.Errorf("outgoing fullscreen links = %+v", links)
 	}
 	if len(screen.Project.Flags) > 0 {
 		t.Errorf("Screeningroom flags = %+v", screen.Project.Flags)
@@ -92,7 +85,7 @@ func TestTitleEditAndMissingTargets(t *testing.T) {
 	if flags := summary.Flags; len(flags) != 1 || flags[0].Kind != model.SlugMismatch {
 		t.Errorf("renamed title flags = %+v", flags)
 	}
-	if len(summary.LinksIn) != 2 || !slices.Equal(laneItems(snapshot.Project.Queue, model.Pending), []string{slug, "mark-unwatched-leaves-a-resume-card"}) {
+	if len(summary.LinksIn) != 1 || !slices.Equal(laneItems(snapshot.Project.Queue, model.Pending), []string{slug, "mark-unwatched-leaves-a-resume-card"}) {
 		t.Errorf("title edit lost its place or links: %+v, %+v", snapshot.Project.Queue, summary)
 	}
 
@@ -105,8 +98,7 @@ func TestTitleEditAndMissingTargets(t *testing.T) {
 	}
 	want := []model.Flag{
 		{Kind: model.MissingOrderItem, Target: slug, Line: 2},
-		{Kind: model.MissingLink, Item: "look-and-feel-pass", Target: slug, Relation: model.Includes},
-		{Kind: model.MissingLink, Item: "look-and-feel-pass", Target: slug, Relation: model.BodyLink},
+		{Kind: model.MissingLink, Item: "look-and-feel-pass", Target: slug},
 	}
 	if !slices.Equal(snapshot.Project.Flags, want) {
 		t.Errorf("flags = %+v, want %+v", snapshot.Project.Flags, want)

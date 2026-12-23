@@ -688,24 +688,6 @@ func (s *V2Flag) Validate() error {
 			Error: err,
 		})
 	}
-	if err := func() error {
-		if value, ok := s.Relation.Get(); ok {
-			if err := func() error {
-				if err := value.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "relation",
-			Error: err,
-		})
-	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -806,25 +788,19 @@ func (s *V2Item) Validate() error {
 		})
 	}
 	if err := func() error {
-		if s.LinksOut == nil {
+		if s.Tasks == nil {
 			return errors.New("nil is invalid value")
 		}
-		var failures []validate.FieldError
-		for i, elem := range s.LinksOut {
-			if err := func() error {
-				if err := elem.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				failures = append(failures, validate.FieldError{
-					Name:  fmt.Sprintf("[%d]", i),
-					Error: err,
-				})
-			}
-		}
-		if len(failures) > 0 {
-			return &validate.Error{Fields: failures}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "tasks",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.LinksOut == nil {
+			return errors.New("nil is invalid value")
 		}
 		return nil
 	}(); err != nil {
@@ -836,23 +812,6 @@ func (s *V2Item) Validate() error {
 	if err := func() error {
 		if s.LinksIn == nil {
 			return errors.New("nil is invalid value")
-		}
-		var failures []validate.FieldError
-		for i, elem := range s.LinksIn {
-			if err := func() error {
-				if err := elem.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				failures = append(failures, validate.FieldError{
-					Name:  fmt.Sprintf("[%d]", i),
-					Error: err,
-				})
-			}
-		}
-		if len(failures) > 0 {
-			return &validate.Error{Fields: failures}
 		}
 		return nil
 	}(); err != nil {
@@ -1003,39 +962,6 @@ func (s *V2ItemSummary) Validate() error {
 		})
 	}
 	if err := func() error {
-		if s.Includes == nil {
-			return errors.New("nil is invalid value")
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "includes",
-			Error: err,
-		})
-	}
-	if err := func() error {
-		if s.Requires == nil {
-			return errors.New("nil is invalid value")
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "requires",
-			Error: err,
-		})
-	}
-	if err := func() error {
-		if s.BlockedOn == nil {
-			return errors.New("nil is invalid value")
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "blockedOn",
-			Error: err,
-		})
-	}
-	if err := func() error {
 		if value, ok := s.Progress.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -1123,29 +1049,6 @@ func (s *V2Lane) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "items",
-			Error: err,
-		})
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-	return nil
-}
-
-func (s *V2Link) Validate() error {
-	if s == nil {
-		return validate.ErrNilPointer
-	}
-
-	var failures []validate.FieldError
-	if err := func() error {
-		if err := s.Relation.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "relation",
 			Error: err,
 		})
 	}
@@ -1273,11 +1176,9 @@ func (s *V2Progress) Validate() error {
 
 func (s V2ProgressPosition) Validate() error {
 	switch s {
-	case "no-design":
-		return nil
-	case "designing":
-		return nil
 	case "plan-in-review":
+		return nil
+	case "planned":
 		return nil
 	case "ready-to-hand-off":
 		return nil
@@ -1452,21 +1353,6 @@ func (s V2ProjectItems) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
-}
-
-func (s V2Relation) Validate() error {
-	switch s {
-	case "includes":
-		return nil
-	case "requires":
-		return nil
-	case "blocked_on":
-		return nil
-	case "body":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
 }
 
 func (s *V2SavedFilters) Validate() error {

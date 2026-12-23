@@ -104,6 +104,8 @@ func TestSelection(t *testing.T) {
 		{"has:flags", "epic"},
 		{"is:ready", "ready"},
 		{"is:awaiting-acceptance", "built"},
+		{"has:curation", "built"},
+		{"no:curation", "capture defect epic ready"},
 
 		// precedence: exclusion, then AND, then OR
 		{"tag:epic OR tag:story -has:plan", "built epic"},
@@ -118,6 +120,20 @@ func TestSelection(t *testing.T) {
 	} {
 		if got := strings.Join(matching(t, tt.expression), " "); got != tt.want {
 			t.Errorf("%s = %q, want %q", tt.expression, got, tt.want)
+		}
+	}
+}
+
+// only work in Building is ready to hand off.
+func TestReadyIsBuilding(t *testing.T) {
+	parsed, err := Parse("is:ready", declared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary := model.ItemSummary{Progress: model.Progress{Position: model.Ready}}
+	for _, state := range []model.State{model.Pending, model.Building, model.Evaluating} {
+		if got := parsed.Match(subject(model.Item{State: state}, "", summary)); got != (state == model.Building) {
+			t.Errorf("%s = %v", state, got)
 		}
 	}
 }

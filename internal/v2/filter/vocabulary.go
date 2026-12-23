@@ -51,7 +51,7 @@ func fieldsOf(vocabulary model.Vocabulary) []field {
 // Reserved reports whether a filter already gives name a meaning, or is about
 // to, so a project cannot declare a slot with it.
 func Reserved(name string) bool {
-	return slices.Contains([]string{"has", "no", "is", "progress", "curation"}, name) ||
+	return slices.Contains([]string{"has", "no", "is", "progress"}, name) ||
 		slices.ContainsFunc(core, func(f field) bool { return f.name == name }) ||
 		slices.ContainsFunc(conditions, func(c condition) bool { return c.name == name })
 }
@@ -67,7 +67,10 @@ var conditions = []condition{
 	{"has", "design", func(s Subject) bool { return s.Item.HasDesign }},
 	{"has", "plan", func(s Subject) bool { return s.Item.Plan != nil }},
 	{"has", "flags", func(s Subject) bool { return len(s.Summary.Flags) > 0 }},
-	{"is", "ready", func(s Subject) bool { return s.Summary.Progress.Position == model.Ready }},
+	{"has", "curation", func(s Subject) bool { return len(s.Summary.Needs) > 0 }},
+	{"is", "ready", func(s Subject) bool {
+		return s.Item.Lane() == model.Building && s.Summary.Progress.Position == model.Ready
+	}},
 	{"is", "awaiting-acceptance", func(s Subject) bool {
 		return slices.ContainsFunc(s.Summary.Needs, func(n model.Need) bool { return n.Acceptance })
 	}},

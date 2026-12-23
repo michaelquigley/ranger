@@ -23,6 +23,7 @@ log:
   - stamp: 2026-11-24
     note: journal entry
 blocked_on: ["", dependency]
+requires: 3
 needs: [review]
 unknown: ignored
 unknown: still ignored
@@ -35,11 +36,10 @@ A body.
 		item.Created != "2026-11-24" || item.Since != "" {
 		t.Errorf("item = %+v", item)
 	}
-	if !slices.Equal(item.Diagnostics, []string{`invalid since date: "2026-11-31"`, `invalid blocked_on target: ""`}) {
+	if !slices.Equal(item.Diagnostics, []string{`invalid since date: "2026-11-31"`}) {
 		t.Errorf("diagnostics = %v", item.Diagnostics)
 	}
-	if len(item.Log) != 1 || item.Log[0].Note != "journal entry" || len(item.BlockedOn) != 1 ||
-		item.BlockedOn[0].Slug != "dependency" || !slices.Equal(item.Needs, []string{"review"}) ||
+	if len(item.Log) != 1 || item.Log[0].Note != "journal entry" || !slices.Equal(item.Needs, []string{"review"}) ||
 		!slices.Equal(item.Tags, []string{"spike"}) || !slices.Equal(item.Slots["subsystem"], []string{"viewer"}) ||
 		item.Slots["source"][0] != "../readme.md" || item.Slots["milestone"][0] != "beta" || len(item.Slots) != 3 {
 		t.Errorf("optional fields = %+v", item)
@@ -109,8 +109,61 @@ func TestBodyUsesRelativeInlineLinks(t *testing.T) {
 		"[outside](../../outside/index.md) [same](../current/index.md) [hidden](../.ranger/queue.yaml)",
 		"## supporting notes", "- [ ] ignored checkbox, [included link](../third/)",
 	}, "\n")
-	count, targets := scanBody(body, "current")
-	if count != (model.Checklist{Open: 2, Total: 3}) || !slices.Equal(targets, []string{"first", "second", "third"}) {
-		t.Errorf("checklist = %+v, targets = %v", count, targets)
+	tasks, targets := scanBody(body, "current")
+	if len(tasks) != 3 || tasks[0].Checked || !tasks[1].Checked || tasks[2].Checked || !slices.Equal(targets, []string{"first", "second", "third"}) {
+		t.Errorf("tasks = %+v, targets = %v", tasks, targets)
+	}
+}
+
+// the tasks are the prompt's own boxes, wherever Markdown puts one, and none
+// of the text that only looks like one. each is a line of the file and the
+// byte between its brackets.
+func TestTasks(t *testing.T) {
+	const front = "---\ntitle: t\nstate: inbox\ncreated: 2026-12-23\n---\n"
+	for _, tt := range []struct {
+		name string
+		body []string
+		want []int // lines of the body
+	}{
+		{"groups with prose between", []string{"- [ ] same", "", "prose", "", "- [x] same"}, []int{1, 5}},
+		{"every marker", []string{"* [ ] a", "+ [X] b", "", "1. [ ] c", "2) [ ] d"}, []int{1, 2, 4, 5}},
+		{"nested four under a bullet", []string{"- [ ] a", "    - [ ] b", "        - [ ] c"}, []int{1, 2, 3}},
+		{"nested with tabs", []string{"-\t[ ] a", "\t- [ ] b"}, []int{1, 2}},
+		{"nested after a blank line", []string{"1. [ ] a", "", "   - [ ] b"}, []int{1, 3}},
+		{"nested after a lazy line", []string{"- [ ] a", "goes on", "  - [ ] b"}, []int{1, 3}},
+		{"two markers on one line", []string{"- - [ ] a", "    - [ ] b"}, []int{1, 2}},
+		{"indented code", []string{"    - [ ] code", "", "- [ ] a"}, []int{3}},
+		{"code inside an item", []string{"- a", "", "      - [ ] code", "- [ ] b"}, []int{4}},
+		{"code after the list", []string{"- [ ] a", "", "prose", "", "    - [ ] code"}, []int{1}},
+		{"code after a rule", []string{"* * *", "", "    - [ ] code"}, nil},
+		{"code opening an item", []string{"-      - [ ] code"}, nil},
+		{"an indented fence is code", []string{"    ```", "", "- [ ] a"}, []int{3}},
+		{"a fence", []string{"```", "- [ ] code", "```", "- [ ] a"}, []int{4}},
+		{"a fence with an indented run in it", []string{"```", "    ```", "- [ ] code", "```", "- [ ] a"}, []int{5}},
+		{"a fence closed inside an item", []string{"- a", "", "  ```", "      ```", "  - [ ] code", "    ```", "  - [ ] b"}, []int{7}},
+		{"a fence opening an item", []string{"- ```", "  - [ ] code", "  ```", "- [ ] a"}, []int{4}},
+		{"a fence its item ends", []string{"- ```", "  - [ ] code", "- [ ] a"}, []int{3}},
+		{"a comment", []string{"<!-- later", "- [ ] hidden", "-->", "- [ ] a"}, []int{4}},
+		{"a comment on one line", []string{"<!-- later -->", "- [ ] a"}, []int{2}},
+		{"more of a paragraph", []string{"see", "    - [ ] text", "2. [ ] text"}, nil},
+		{"no text of its own", []string{"- [ ]", "- [ ] ", "- [ ]text", "- [-] a", "[ ] a"}, nil},
+		{"a bare CR", []string{"intro\r## notes", "", "- [ ] a"}, nil},
+		{"a quotation", []string{"> - [ ] a"}, nil},
+		{"supporting notes", []string{"- [ ] a", "### still the prompt", "- [ ] b", "## notes", "- [ ] c"}, []int{1, 3}},
+	} {
+		for _, eol := range []string{"\n", "\r\n"} {
+			raw := strings.ReplaceAll(front+strings.Join(tt.body, "\n"), "\n", eol)
+			item, _ := ParseItem([]byte(raw), "t", model.Vocabulary{})
+			var got []int
+			for _, task := range item.Tasks {
+				got = append(got, task.Line-5)
+				if raw[task.Offset-1] != '[' || raw[task.Offset+1] != ']' || task.Checked != (raw[task.Offset] != ' ') || strings.Count(raw[:task.Offset], "\n") != task.Line-1 {
+					t.Errorf("%s, %q: %+v is not a box", tt.name, eol, task)
+				}
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("%s, %q: tasks on %v, want %v", tt.name, eol, got, tt.want)
+			}
+		}
 	}
 }

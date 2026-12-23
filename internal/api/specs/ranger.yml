@@ -616,6 +616,43 @@ paths:
         default:
           $ref: "#/components/responses/serverError"
 
+  /projects/{project}/v2/items/{slug}/task:
+    parameters:
+      - $ref: "#/components/parameters/project"
+      - $ref: "#/components/parameters/slug"
+    post:
+      operationId: setV2Task
+      summary: check or clear one of the prompt's tasks, under index.md's hash
+      description: >
+        changes the one byte between the task's brackets and nothing else.
+        line is one the item read lists in tasks, and a line that holds none
+        of them is a 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [line, checked, expectedHash]
+              properties:
+                line:
+                  type: integer
+                checked:
+                  type: boolean
+                expectedHash:
+                  type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/freshV2Project"
+        "400":
+          $ref: "#/components/responses/validationError"
+        "404":
+          $ref: "#/components/responses/notFound"
+        "409":
+          $ref: "#/components/responses/conflict"
+        default:
+          $ref: "#/components/responses/serverError"
+
   /projects/{project}/v2/items/{slug}/delete:
     parameters:
       - $ref: "#/components/parameters/project"
@@ -1212,7 +1249,7 @@ components:
 
     v2ItemSummary:
       type: object
-      required: [title, state, hash, tags, includes, requires, blockedOn, checklist, needs, flags]
+      required: [title, state, hash, tags, checklist, needs, flags]
       properties:
         title:
           type: string
@@ -1230,18 +1267,6 @@ components:
         since:
           type: string
         tags:
-          type: array
-          items:
-            type: string
-        includes:
-          type: array
-          items:
-            type: string
-        requires:
-          type: array
-          items:
-            type: string
-        blockedOn:
           type: array
           items:
             type: string
@@ -1271,11 +1296,15 @@ components:
 
     v2Progress:
       type: object
+      description: >
+        where the plan stands, in any lane. absent without a readable plan.
+        planned is a plan ready to build, which is ready-to-hand-off in
+        Building.
       required: [position]
       properties:
         position:
           type: string
-          enum: [no-design, designing, plan-in-review, ready-to-hand-off, no-stages, current-stage, complete]
+          enum: [plan-in-review, planned, ready-to-hand-off, no-stages, current-stage, complete]
         stage:
           type: string
         number:
@@ -1324,8 +1353,6 @@ components:
           description: the order file's line, on a flag that belongs to no item.
         target:
           type: string
-        relation:
-          $ref: "#/components/schemas/v2Relation"
         diagnostic:
           type: string
 
@@ -1343,7 +1370,7 @@ components:
 
     v2Item:
       type: object
-      required: [content, hash, summary, linksOut, linksIn, stages, files, hasDesign, fieldDiagnostics, slots, vocabulary]
+      required: [content, hash, summary, linksOut, linksIn, stages, files, hasDesign, tasks, fieldDiagnostics, slots, vocabulary]
       properties:
         content:
           type: string
@@ -1374,14 +1401,21 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/logEntry"
+        tasks:
+          type: array
+          description: the prompt's tasks, which the summary's checklist counts.
+          items:
+            $ref: "#/components/schemas/v2Task"
         linksOut:
           type: array
+          description: the slugs this item's body links to, each once, missing items included.
           items:
-            $ref: "#/components/schemas/v2Link"
+            type: string
         linksIn:
           type: array
+          description: the slugs of the items that link to this one, each once.
           items:
-            $ref: "#/components/schemas/v2Link"
+            type: string
         hasDesign:
           type: boolean
         plan:
@@ -1497,23 +1531,15 @@ components:
         project:
           $ref: "#/components/schemas/v2Project"
 
-    v2Relation:
-      type: string
-      enum: [includes, requires, blocked_on, body]
-
-    v2Link:
+    v2Task:
       type: object
-      required: [from, relation, slug]
+      required: [line, checked]
       properties:
-        from:
-          type: string
-        relation:
-          $ref: "#/components/schemas/v2Relation"
-        slug:
-          type: string
-        project:
-          type: string
-          description: present for a cross-project target.
+        line:
+          type: integer
+          description: the one-based line of index.md the box is on.
+        checked:
+          type: boolean
 
     v2Plan:
       type: object

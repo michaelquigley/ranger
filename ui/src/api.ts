@@ -24,7 +24,7 @@ export type V2Need = components["schemas"]["v2Need"];
 export type V2Flag = components["schemas"]["v2Flag"];
 export type V2GitMark = components["schemas"]["v2GitMark"];
 export type V2Item = components["schemas"]["v2Item"];
-export type V2Link = components["schemas"]["v2Link"];
+export type V2Task = components["schemas"]["v2Task"];
 export type V2Stage = components["schemas"]["v2Stage"];
 export type V2DocumentDiagnostic = components["schemas"]["v2DocumentDiagnostic"];
 export type V2FieldDiagnostic = components["schemas"]["v2FieldDiagnostic"];
@@ -298,6 +298,16 @@ export function makeV2Api(project: string) {
       const { data, error, response } = await client.PUT("/projects/{project}/v2/items/{slug}/content", {
         params: { path: { project, slug } },
         body: { content, expectedHash },
+      });
+      if (data) return { kind: "ok", project: data };
+      return failure(response.status, error);
+    },
+
+    // setTask checks or clears the prompt's task on a line of index.md.
+    async setTask(slug: string, line: number, checked: boolean, expectedHash: string): Promise<V2Outcome> {
+      const { data, error, response } = await client.POST("/projects/{project}/v2/items/{slug}/task", {
+        params: { path: { project, slug } },
+        body: { line, checked, expectedHash },
       });
       if (data) return { kind: "ok", project: data };
       return failure(response.status, error);

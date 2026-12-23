@@ -358,6 +358,29 @@ export interface paths {
         patch: operations["patchV2Fields"];
         trace?: never;
     };
+    "/projects/{project}/v2/items/{slug}/task": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * check or clear one of the prompt's tasks, under index.md's hash
+         * @description changes the one byte between the task's brackets and nothing else. line is one the item read lists in tasks, and a line that holds none of them is a 400.
+         */
+        post: operations["setV2Task"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project}/v2/items/{slug}/delete": {
         parameters: {
             query?: never;
@@ -633,9 +656,6 @@ export interface components {
             created?: string;
             since?: string;
             tags: string[];
-            includes: string[];
-            requires: string[];
-            blockedOn: string[];
             checklist: components["schemas"]["v2Checklist"];
             progress?: components["schemas"]["v2Progress"];
             needs: components["schemas"]["v2Need"][];
@@ -646,9 +666,10 @@ export interface components {
             open: number;
             total: number;
         };
+        /** @description where the plan stands, in any lane. absent without a readable plan. planned is a plan ready to build, which is ready-to-hand-off in Building. */
         v2Progress: {
             /** @enum {string} */
-            position: "no-design" | "designing" | "plan-in-review" | "ready-to-hand-off" | "no-stages" | "current-stage" | "complete";
+            position: "plan-in-review" | "planned" | "ready-to-hand-off" | "no-stages" | "current-stage" | "complete";
             stage?: string;
             number?: number;
             total?: number;
@@ -673,7 +694,6 @@ export interface components {
             /** @description the order file's line, on a flag that belongs to no item. */
             line?: number;
             target?: string;
-            relation?: components["schemas"]["v2Relation"];
             diagnostic?: string;
         };
         /** @description absent when git cannot answer. */
@@ -696,8 +716,12 @@ export interface components {
                 [key: string]: string[];
             };
             log?: components["schemas"]["logEntry"][];
-            linksOut: components["schemas"]["v2Link"][];
-            linksIn: components["schemas"]["v2Link"][];
+            /** @description the prompt's tasks, which the summary's checklist counts. */
+            tasks: components["schemas"]["v2Task"][];
+            /** @description the slugs this item's body links to, each once, missing items included. */
+            linksOut: string[];
+            /** @description the slugs of the items that link to this one, each once. */
+            linksIn: string[];
             hasDesign: boolean;
             plan?: components["schemas"]["v2Plan"];
             planError?: string;
@@ -753,14 +777,10 @@ export interface components {
             slug: string;
             project: components["schemas"]["v2Project"];
         };
-        /** @enum {string} */
-        v2Relation: "includes" | "requires" | "blocked_on" | "body";
-        v2Link: {
-            from: string;
-            relation: components["schemas"]["v2Relation"];
-            slug: string;
-            /** @description present for a cross-project target. */
-            project?: string;
+        v2Task: {
+            /** @description the one-based line of index.md the box is on. */
+            line: number;
+            checked: boolean;
         };
         v2Plan: {
             mercurius?: string;
@@ -1391,6 +1411,33 @@ export interface operations {
                         [key: string]: string[];
                     };
                     body?: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["freshV2Project"];
+            400: components["responses"]["validationError"];
+            404: components["responses"]["notFound"];
+            409: components["responses"]["conflict"];
+            default: components["responses"]["serverError"];
+        };
+    };
+    setV2Task: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    line: number;
+                    checked: boolean;
+                    expectedHash: string;
                 };
             };
         };

@@ -163,9 +163,10 @@ export function useLaneDrop(state: V2State) {
 }
 
 // useDragItem is one card or row, dragged by its own node and dropped
-// against by the same one.
+// against by the same one. it takes none of dnd-kit's button role, since
+// only a pointer drags it and it holds links and controls of its own.
 export function useDragItem(slug: string) {
-  const { attributes, listeners, setNodeRef: setDragRef, isDragging } = useDraggable({ id: slug });
+  const { listeners, setNodeRef: setDragRef, isDragging } = useDraggable({ id: slug });
   const { setNodeRef: setDropRef } = useDroppable({ id: slug });
   const ref = useCallback(
     (node: HTMLElement | null) => {
@@ -174,5 +175,5 @@ export function useDragItem(slug: string) {
     },
     [setDragRef, setDropRef],
   );
-  return { ref, props: { ...attributes, ...listeners }, style: { opacity: isDragging ? 0.35 : undefined } };
+  return { ref, listeners, style: { opacity: isDragging ? 0.35 : undefined } };
 }

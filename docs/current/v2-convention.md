@@ -30,20 +30,21 @@ state: pending
 created: 2026-10-15
 since: 2026-10-15
 tags: [story]
-requires:
-  - dfw:window-fullscreen
 ---
 
-Make the fullscreen action work from the client.
+Make the fullscreen action work from the client. It needs the
+[window handle](../window-handle/index.md) first.
 ```
 
 `title`, `state` and `created` are required. States are `inbox`, `horizon`, `pending`, `building` and `evaluating`. Set `since` to today's date when you change the state. Write dates as `YYYY-MM-DD`. `tags` is an optional list of strings. Use a tag such as `epic`, `story`, `defect` or `punchlist` where the distinction helps. Other classification goes in the [fields the project declares](#project-fields). `log` is an optional list of `stamp` dates and `note` strings. Item fields validate independently. An unreadable state puts the item in Inbox.
 
-Use `includes` for items gathered here, `requires` for dependencies and `blocked_on` for current blockers. Each is a list of directory names. Use `project:slug` for a reference into another project. Ranger shows that reference as written. Write requests for the operator as a `needs` list with one request per entry.
+Write requests for the operator as a `needs` list with one request per entry.
 
-The prompt ends at the first `##` heading. Ranger counts open `[ ]` and checked `[x]` list entries in the prompt. To break out a checklist finding, make an item in Pending and link to it from the checked line.
+The prompt ends at the first `##` heading. A list entry in it that begins with `[ ]` or `[x]` is a task, nested entries included. Ranger counts the tasks, and a click on one in the browser changes that one character in the file. Boxes in code, in a comment or under a `##` heading are neither counted nor clickable. Checking the last task leaves the item in its lane. To break out a checklist finding, make an item in Pending and link to it from the checked line.
 
-Ranger reads inline Markdown links throughout `index.md`, including in supporting sections. Write `[Fullscreen in the client](../fullscreen-in-the-client/index.md)` to link to a sibling item. A relative path into another visible directory under `docs/future/` identifies that directory's item, even if the link names an attachment there. A missing directory raises a flag on the referring item. An existing directory without `index.md` is ignored. Ranger skips fenced code, inline code and reference-style links. Write the link where the relationship is asserted. Ranger derives the incoming links.
+Say how items relate in the prose, with a link: what this gathers, what it depends on, what is holding it up. There are no fields for that. Name an item in another project in words, or link to its URL.
+
+Ranger reads inline Markdown links throughout `index.md`, including in supporting sections. Write `[Fullscreen in the client](../fullscreen-in-the-client/index.md)` to link to a sibling item. A relative path into another visible directory under `docs/future/` identifies that directory's item, even if the link names an attachment there. A missing directory raises a flag on the referring item. An existing directory without `index.md` is ignored. Ranger skips fenced code, inline code and reference-style links. Write the link on the item that asserts the relationship. Ranger shows it from both ends, once in each direction, with the lane the other item is in.
 
 ## Lanes and order
 
@@ -125,7 +126,7 @@ Words and phrases ignore case and count any run of whitespace as one space. They
 - `state:`, `tag:` and each slot the project declares, such as `subsystem:`, match a value exactly, case included. For a list, any one entry is enough. Quote a value that holds spaces, parentheses or quotes, as in `tag:"C++ & #review"`. A value no item has is not an error and selects nothing.
 - `has:` and `no:` ask whether an item has one of those fields with a value ranger can read.
 - `state:` matches the lane an item shows in, and an item with a missing or invalid state shows in the Inbox. So `state:inbox` is everything in the Inbox, `state:inbox has:state` is what was put there explicitly, and `no:state` is the items whose state needs repair.
-- `has:design`, `has:plan` and `has:flags` read the item's files and flags, and `no:` turns each around. A plan that cannot be read is not a plan. `is:ready` is an item in Building that is ready to hand off. `is:awaiting-acceptance` has a built stage waiting for acceptance.
+- `has:design`, `has:plan` and `has:flags` read the item's files and flags, and `no:` turns each around. A plan that cannot be read is not a plan. `has:curation` finds items that ask something of you, in any lane: a request on the item or a stage, or a built stage waiting for acceptance. `is:awaiting-acceptance` is the last of those alone. `is:ready` is an item in Building that is ready to hand off.
 - `-` excludes the term or group after it. Exclusion binds first, then `AND`, then `OR`, and terms side by side are joined by `AND`. Group with parentheses. The operators are uppercase, and quoted they are ordinary words.
 
 Any other word with a colon is reported as an unknown field, with its place in the line. Quote it to search for the text, as in `"https://example.com"`. These names are on trial with the item fields and may change.
@@ -175,15 +176,17 @@ needs:
 ---
 ```
 
-For an item in Building without a plan, ranger shows whether it has a design. A plan with at least one listed stage is complete when all its listed stages are accepted. Once a listed stage has a status or acceptance, the first unaccepted stage is current and supplies its Terminus verdict if posted. Missing or unreadable stage files hold their place in the list. Before any listed stage starts, ranger shows the plan's Mercurius verdict. A verdict beginning with `ready_to_build` means ready to hand off. A plan with an empty stage list says no stages listed.
+Ranger shows what a plan and its stages record in every lane, so moving an item to Evaluating keeps its stage evidence in view. An item without a plan shows no progress. A plan with at least one listed stage is complete when all its listed stages are accepted. Once a listed stage has a status or acceptance, the first unaccepted stage is current and supplies its Terminus verdict if posted. Missing or unreadable stage files hold their place in the list. Before any listed stage starts, ranger shows the plan's Mercurius verdict. When that begins with `ready_to_build`, the plan is ready to hand off if the item is in Building, and planned in any other lane. A plan with an empty stage list says no stages listed.
 
-Needs you collects item and stage requests and built stages awaiting acceptance. Flags report malformed items, title slug mismatches, missing local link targets, and order lines that name a missing item. Flags also cover missing, unlisted and unreadable stage files, unreadable plans, and items still Building after all stages are accepted.
+Needs you collects item and stage requests and built stages awaiting acceptance. Flags report malformed items, title slug mismatches, missing local link targets, and order lines that name a missing item. Flags also cover missing, unlisted and unreadable stage files, unreadable plans, and items still in Building after all stages are accepted.
 
 ## Use the CLI and the browser
 
 From inside the project, run `ranger roadmap`, `ranger queue`, `ranger needs`, `ranger show <slug>`, `ranger flags` or [`ranger metadata`](#project-fields). Each command reads the files fresh. Narrow the first two with a [filter](#filters), as in `ranger queue --filter 'no:tag -state:inbox'`, or by the name of a [saved one](#saved-filters) with `--saved`. Capture with `ranger` and a title, as in v1, and change a state with `ranger state <slug> <state>`. In the browser, `ranger serve` or the daemon also offers capture, drag, the item editor, and delete. An editor works for all of it too.
 
 Drag a card or row onto the upper half of another to drop it before that item, or the lower half to drop it after. A slate mark shows the edge. Drop on a lane's header or background to change the state and keep the item's rank. Beside an item that has no line yet, ranger ranks the items above the drop too, because the new line alone would put the dropped item first. A drop that leaves the lane as it was writes nothing.
+
+An item page opens on its overview: the requests, the prompt with its tasks, the links, and any other files. The design and the plan each have a tab. The plan lists its stages in order with what each file records, and opens the shared plan or one stage at a time. Each has its own address. The rest of the item's fields, its directory and its Git status are under **details**. On a card, press the request count to read the requests, or a flag to read its reason.
 
 Type a [filter](#filters) above the roadmap or the queue to narrow it. Each view keeps its own while the project is open. Clicking a tag on a card or row adds it to the filter, and an alt-click excludes it. Filtering does not change where a drop lands: beside a visible item means beside that item, and hidden items keep their places.
 

@@ -29,5 +29,6 @@ const (
 	SearchItemsOperation        OperationName = "SearchItems"
 	SetV2DefaultFilterOperation OperationName = "SetV2DefaultFilter"
 	SetV2StateOperation         OperationName = "SetV2State"
+	SetV2TaskOperation          OperationName = "SetV2Task"
 	TransitionItemOperation     OperationName = "TransitionItem"
 )

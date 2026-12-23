@@ -66,6 +66,18 @@ func TestV2GesturesOverHTTP(t *testing.T) {
 		t.Fatalf("place = %#v, %v", placed, err)
 	}
 
+	// one task checked, by the line the item read gave it.
+	const punchlist = "look-and-feel-pass"
+	item = readV2Item(t, client, "screen", punchlist)
+	tasked, err := client.SetV2Task(ctx, &api.SetV2TaskReq{Line: item.Tasks[1].Line, Checked: true, ExpectedHash: item.Hash},
+		api.SetV2TaskParams{Project: "screen", Slug: punchlist})
+	if project, ok = tasked.(*api.V2Project); err != nil || !ok || project.Items[punchlist].Checklist != (api.V2Checklist{Open: 1, Total: 4}) {
+		t.Fatalf("task = %#v, %v", tasked, err)
+	}
+	if after := readV2Item(t, client, "screen", punchlist); after.Tasks[0].Checked || !after.Tasks[1].Checked {
+		t.Errorf("tasks = %+v", after.Tasks)
+	}
+
 	// a verbatim save, then a delete under the hash and the order's version.
 	item = readV2Item(t, client, "screen", fullscreen)
 	saved, err := client.SaveV2Content(ctx, &api.SaveV2ContentReq{Content: item.Content + "\nmore\n", ExpectedHash: item.Hash},
@@ -101,6 +113,16 @@ func TestV2GestureRefusalsOverHTTP(t *testing.T) {
 		api.SetV2StateParams{Project: "screen", Slug: fullscreen})
 	if c, ok := res.(*api.Conflict); err != nil || !ok || c.Reason != api.ConflictReasonItemConflict {
 		t.Errorf("stale hash = %#v, %v", res, err)
+	}
+	task := &api.SetV2TaskReq{Line: 1, Checked: true, ExpectedHash: "stale"}
+	tasked, err := client.SetV2Task(ctx, task, api.SetV2TaskParams{Project: "screen", Slug: fullscreen})
+	if c, ok := tasked.(*api.Conflict); err != nil || !ok || c.Reason != api.ConflictReasonItemConflict {
+		t.Errorf("stale task = %#v, %v", tasked, err)
+	}
+	task.ExpectedHash = item.Hash
+	tasked, err = client.SetV2Task(ctx, task, api.SetV2TaskParams{Project: "screen", Slug: fullscreen})
+	if refusal, ok := tasked.(*api.SetV2TaskBadRequest); err != nil || !ok || !strings.Contains(refusal.Message, "no task on line 1") {
+		t.Errorf("no such task = %#v, %v", tasked, err)
 	}
 	place := func(neighbor, version string) *api.PlaceV2ItemReq {
 		return &api.PlaceV2ItemReq{Slug: fullscreen, ExpectedHash: item.Hash,

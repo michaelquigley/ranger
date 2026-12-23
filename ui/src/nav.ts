@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Foundation } from "./foundation";
 import { routeFromPath, routePath } from "./route";
-import { addressOf, embedded, find, here, routeOf } from "./where";
+import { addressOf, embedded, here, routeOf } from "./where";
 
 // The entry belongs to this item visit. Back, Forward and reload restore
 // its starting list, while a freshly opened item URL has no returnTo.
@@ -20,9 +20,9 @@ export function itemReturnUrl(project: string): string | undefined {
 // surfaces. the shell is bound to one project, so a link into another
 // project is an ordinary page load, which mounts that project afresh;
 // embedded, where the host chooses the project, it goes nowhere, and so
-// does any navigation while the address is the host's. a fragment-only
-// link scrolls even when the fragment is already current. hrefs are
-// routes, /p/{project}/...; where.ts puts them in the address.
+// does any navigation while the address is the host's. a fragment names one of
+// an item's documents, and moving between them is one visit to the item, with
+// the list it returns to. hrefs are routes, /p/{project}/...; where.ts puts them in the address.
 //
 // the entry also holds the saved filter the view it shows stands on. it is
 // carried on unless it is given, null for none, so an item keeps the one its
@@ -38,13 +38,10 @@ export function navigate(href: string, mode: "push" | "replace" = "push", founda
     return;
   }
   if (url.pathname === now.path && url.search === now.search) {
-    if (foundation !== undefined) {
-      window.history.replaceState({ ...window.history.state, foundation }, "");
-      window.dispatchEvent(new PopStateEvent("popstate"));
-    }
-    if (!url.hash) return;
-    if (url.hash !== now.hash) window.history.pushState(window.history.state, "", addressOf(url.pathname + url.search + url.hash));
-    find(decodeURIComponent(url.hash.slice(1)))?.scrollIntoView();
+    const moved = url.hash !== now.hash;
+    if (foundation !== undefined) window.history.replaceState({ ...window.history.state, foundation }, "");
+    if (moved) window.history.pushState(window.history.state, "", addressOf(url.pathname + url.search + url.hash));
+    if (moved || foundation !== undefined) window.dispatchEvent(new PopStateEvent("popstate"));
     return;
   }
   const returnTo = from?.surface === "item" ? itemReturnUrl(from.project) : now.path + now.search;
@@ -58,18 +55,18 @@ export function navigate(href: string, mode: "push" | "replace" = "push", founda
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
-// Place is the route's path and query, which Back, Forward and navigate
-// move, and the saved filter its history entry holds.
-export type Place = { at: string; foundation?: Foundation };
+// Place is the route's path and query, and its fragment, which Back, Forward
+// and navigate move, and the saved filter its history entry holds.
+export type Place = { at: string; hash: string; foundation?: Foundation };
 
 // usePlace follows the current route. embedded, the host's own moves of the
 // fragment leave it at Ranger's last one.
 export function usePlace(): Place {
   const read = (last: Place): Place => {
     const now = here();
-    return now ? { at: now.path + now.search, foundation: window.history.state?.foundation ?? undefined } : last;
+    return now ? { at: now.path + now.search, hash: now.hash, foundation: window.history.state?.foundation ?? undefined } : last;
   };
-  const [place, setPlace] = useState(() => read({ at: "" }));
+  const [place, setPlace] = useState(() => read({ at: "", hash: "" }));
   useEffect(() => {
     const onMove = () => setPlace(read);
     window.addEventListener("popstate", onMove);
@@ -82,11 +79,15 @@ export function usePlace(): Place {
   return place;
 }
 
+export function plainClick(e: React.MouseEvent): boolean {
+  return !(e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
+}
+
 // followLink is an in-app anchor's click handler: a plain click
 // navigates in place, and a modified or middle click keeps the
 // browser's own behavior, such as a new tab.
 export function followLink(e: React.MouseEvent<HTMLAnchorElement>, foundation?: Foundation | null): void {
-  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  if (!plainClick(e)) return;
   e.preventDefault();
   const to = routeOf(e.currentTarget.href);
   if (to) navigate(to.path + to.search + to.hash, "push", foundation);

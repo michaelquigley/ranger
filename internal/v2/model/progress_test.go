@@ -1,8 +1,11 @@
 package model
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
-func TestBuildingProgress(t *testing.T) {
+func TestItemProgress(t *testing.T) {
 	oneStage := func(verdict string) *Plan {
 		return &Plan{Mercurius: verdict, Stages: []string{"one"}}
 	}
@@ -11,8 +14,8 @@ func TestBuildingProgress(t *testing.T) {
 		item Item
 		want Progress
 	}{
-		{"no design", Item{}, Progress{Position: NoDesign}},
-		{"designing", Item{HasDesign: true}, Progress{Position: Designing}},
+		{"no plan", Item{HasDesign: true}, Progress{}},
+		{"unreadable plan", Item{PlanError: "bad"}, Progress{}},
 		{"empty plan", Item{Plan: &Plan{Mercurius: "ready_to_build s"}}, Progress{Position: NoStages, Verdict: Verdict{Mercurius, "ready_to_build s"}}},
 		{"review", Item{Plan: oneStage("needs_changes s")}, Progress{Position: PlanInReview, Verdict: Verdict{Mercurius, "needs_changes s"}}},
 		{"ready with missing file", Item{Plan: oneStage("ready_to_build s")}, Progress{Position: Ready, Verdict: Verdict{Mercurius, "ready_to_build s"}}},
@@ -24,13 +27,22 @@ func TestBuildingProgress(t *testing.T) {
 		{"only an unlisted stage has started", Item{Plan: oneStage(""), Stages: map[string]Stage{"extra": {Status: Built}}}, Progress{Position: PlanInReview}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			tt.item.State = Building
-			if got := BuildingProgress(tt.item); got != tt.want {
-				t.Fatalf("progress = %+v, want %+v", got, tt.want)
-			}
-			project := ComputeProject(map[string]Item{"item": tt.item}, nil, nil)
-			if flagged := len(project.Items["item"].Flags) > 0 && project.Items["item"].Flags[0].Kind == StillBuilding; flagged != (tt.want.Position == Complete) {
-				t.Errorf("still building flag = %v", flagged)
+			// the lane changes what a ready plan is called and which complete
+			// one is flagged, and nothing else.
+			for _, state := range laneOrder {
+				tt.item.State = state
+				want := tt.want
+				if state != Building && want.Position == Ready {
+					want.Position = Planned
+				}
+				summary := ComputeProject(map[string]Item{"item": tt.item}, nil, nil).Items["item"]
+				if summary.Progress != want {
+					t.Errorf("%s: progress = %+v, want %+v", state, summary.Progress, want)
+				}
+				flagged := slices.ContainsFunc(summary.Flags, func(f Flag) bool { return f.Kind == StillBuilding })
+				if flagged != (state == Building && want.Position == Complete) {
+					t.Errorf("%s: still building flag = %v", state, flagged)
+				}
 			}
 		})
 	}

@@ -1,19 +1,18 @@
 import type { V2Flag, V2GitMark, V2Item, V2ItemSummary, V2Need, V2Progress, V2Stage } from "./api";
+import type { Doc } from "./route";
 
 // the words the v2 surfaces put on what the payload carries. pure, so the
 // renderers stay thin and the wording is tested in one place.
 
-// progressText is where an item stands in Building, as the queue row says
-// it. undefined outside Building, where the payload carries no progress.
+// progressText is where an item's plan stands, in any lane. undefined without
+// a readable plan.
 export function progressText(progress: V2Progress | undefined): string | undefined {
   if (!progress) return undefined;
   switch (progress.position) {
-    case "no-design":
-      return "no design yet";
-    case "designing":
-      return "designing";
     case "plan-in-review":
       return "plan in review";
+    case "planned":
+      return "planned";
     case "ready-to-hand-off":
       return "ready to hand off";
     case "no-stages":
@@ -34,11 +33,16 @@ export function verdictText(progress: V2Progress | undefined): string | undefine
   return `${verdict.broker}: ${verdict.value}`;
 }
 
-// checklistText is the count of the item's prompt checklist, as "2 open
-// of 4", whatever the item's kind.
+// checklistText is what is left of the prompt's checklist, as "2 open of 4",
+// and checkedText what is done.
 export function checklistText(item: V2ItemSummary): string | undefined {
   if (item.checklist.total === 0) return undefined;
   return `${item.checklist.open} open of ${item.checklist.total}`;
+}
+
+export function checkedText(item: V2ItemSummary): string | undefined {
+  const { open, total } = item.checklist;
+  return total === 0 ? undefined : `${total - open} of ${total} checked`;
 }
 
 // gitMarks lists what git reports for an item or the order file, in a fixed
@@ -59,13 +63,6 @@ export function needText(need: V2Need): string {
   return need.request ?? "";
 }
 
-// needLines is what an item needs, in the order and words the Needs you
-// surface uses for it: the item's own requests, then each stage's
-// requests and its waiting acceptance, with the stage named.
-export function needLines(needs: V2Need[]): { stage?: string; text: string }[] {
-  return needs.map((n) => ({ stage: n.stage, text: needText(n) }));
-}
-
 // flagText says why a flag was raised, from the fields its kind carries.
 export function flagText(flag: V2Flag): string {
   const target = flag.target ?? "";
@@ -77,7 +74,7 @@ export function flagText(flag: V2Flag): string {
     case "still-building":
       return "every stage is accepted and the item is still building";
     case "missing-link":
-      return `${relationText(flag.relation)} ${target}, which is not there`;
+      return `links to ${target}, which is not there`;
     case "missing-order-item":
       return `.ranger/order.yaml line ${flag.line} names ${target}, which is not there`;
     case "missing-stage":
@@ -91,39 +88,8 @@ export function flagText(flag: V2Flag): string {
   }
 }
 
-export function relationText(relation: string | undefined): string {
-  switch (relation) {
-    case "includes":
-      return "includes";
-    case "requires":
-      return "requires";
-    case "blocked_on":
-      return "blocked on";
-    case "body":
-      return "links to";
-    default:
-      return relation ?? "";
-  }
-}
-
-// inverseText reads a link from its target's side, for links in.
-export function inverseText(relation: string): string {
-  switch (relation) {
-    case "includes":
-      return "included by";
-    case "requires":
-      return "required by";
-    case "blocked_on":
-      return "blocks";
-    case "body":
-      return "linked from";
-    default:
-      return relation;
-  }
-}
-
 // flagGroups folds an item's flags into one mark per kind, with every
-// reason for the tooltip. kinds keep the order they were raised in.
+// reason. kinds keep the order they were raised in.
 export function flagGroups(flags: V2Flag[]): { kind: string; reasons: string[] }[] {
   const groups: { kind: string; reasons: string[] }[] = [];
   for (const flag of flags) {
@@ -142,13 +108,6 @@ export function flagGroups(flags: V2Flag[]): { kind: string; reasons: string[] }
 // item.
 export function itemOf<T>(items: Record<string, T>, slug: string): T | undefined {
   return Object.prototype.hasOwnProperty.call(items, slug) ? items[slug] : undefined;
-}
-
-// isProjectQualified tells a `project:slug` link from a local slug,
-// whichever project the qualifier names. the first
-// build shows it as written and never follows it.
-export function isProjectQualified(target: string): boolean {
-  return target.includes(":");
 }
 
 export type StageRow = {
@@ -172,6 +131,22 @@ export function stageRows(item: V2Item): StageRow[] {
     if (!listed.includes(name)) rows.push({ name, listed: false, stage: item.stages[name] });
   }
   return rows;
+}
+
+// stageFact is what a stage's file records about it, in a few words.
+export function stageFact(row: StageRow): string {
+  if (!row.stage) return "no file";
+  if (row.stage.error) return "cannot be read";
+  if (row.stage.accepted) return `accepted ${row.stage.accepted}`;
+  if (row.stage.status === "built") return "built, waiting for acceptance";
+  return row.stage.status ?? "planned";
+}
+
+// docFile is the file a document is read from, by path from the item's
+// directory, and undefined for index.md, whose text comes with the item.
+export function docFile(doc: Doc): string | undefined {
+  if (doc.stage !== undefined) return `stages/${doc.stage}.md`;
+  return doc.tab === "overview" ? undefined : `${doc.tab}.md`;
 }
 
 // itemTextPaths names the files under the item's directory whose text the

@@ -55,6 +55,31 @@ export function filterIn(query: string): string | undefined {
   return new URLSearchParams(query).get("filter") ?? undefined;
 }
 
+// Doc is which of an item's documents its page shows: index.md, design.md,
+// plan.md, or with stage that stage's file.
+export type Doc = { tab: "overview" | "design" | "plan"; stage?: string };
+
+// docPath is an item's page at one of its documents, which the fragment
+// names.
+export function docPath(project: string, slug: string, doc: Doc): string {
+  const page = itemPath(project, slug);
+  if (doc.stage !== undefined) return `${page}#stage-${encodeURIComponent(doc.stage)}`;
+  return doc.tab === "overview" ? page : `${page}#${doc.tab}`;
+}
+
+// docIn is docPath's dual. any other fragment is a place in index.md.
+export function docIn(hash: string): Doc {
+  if (hash === "#design" || hash === "#plan") return { tab: hash === "#design" ? "design" : "plan" };
+  if (hash.startsWith("#stage-")) {
+    try {
+      return { tab: "plan", stage: decodeURIComponent(hash.slice("#stage-".length)) };
+    } catch {
+      return { tab: "plan", stage: hash.slice("#stage-".length) };
+    }
+  }
+  return { tab: "overview" };
+}
+
 export function itemPath(project: string, slug: string): string {
   return routePath({ project, surface: "item", slug });
 }

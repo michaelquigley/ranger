@@ -98,9 +98,6 @@ func TestProjectFlagsAndNeeds(t *testing.T) {
 				"broken": {Error: "invalid date", Status: Built},
 			},
 			Needs:       []string{"choose a direction"},
-			Includes:    []Target{{Slug: "target"}},
-			Requires:    []Target{{Project: "other", Slug: "gone"}},
-			BlockedOn:   []Target{{Slug: "gone"}},
 			BodyTargets: []string{"target", "gone", "notes"},
 		},
 		"target": {},
@@ -117,7 +114,7 @@ func TestProjectFlagsAndNeeds(t *testing.T) {
 		gotKinds = append(gotKinds, flag.Kind)
 	}
 	wantKinds := []FlagKind{MissingOrderItem, UnreadablePlan, StillBuilding,
-		Malformed, SlugMismatch, MissingStage, UnreadableStage, UnlistedStage, MissingLink, MissingLink}
+		Malformed, SlugMismatch, MissingStage, UnreadableStage, UnlistedStage, MissingLink}
 	if !slices.Equal(gotKinds, wantKinds) {
 		t.Errorf("flags = %+v, want kinds %v", project.Flags, wantKinds)
 	}
@@ -125,16 +122,11 @@ func TestProjectFlagsAndNeeds(t *testing.T) {
 		t.Errorf("order flag = %+v", project.Flags[0])
 	}
 
-	wantLinks := []Link{
-		{From: "origin", Relation: Includes, Target: Target{Slug: "target"}},
-		{From: "origin", Relation: BodyLink, Target: Target{Slug: "target"}},
+	if links := project.Items["target"].LinksIn; !slices.Equal(links, []string{"origin"}) {
+		t.Errorf("incoming links = %v", links)
 	}
-	if links := project.Items["target"].LinksIn; !slices.Equal(links, wantLinks) {
-		t.Errorf("incoming links = %+v", links)
-	}
-	linksOut := project.Items["origin"].LinksOut
-	if len(linksOut) != 5 || linksOut[1].Target.String() != "other:gone" {
-		t.Errorf("outgoing links = %+v", linksOut)
+	if links := project.Items["origin"].LinksOut; !slices.Equal(links, []string{"target", "gone"}) {
+		t.Errorf("outgoing links = %v", links)
 	}
 	wantNeeds := []Need{
 		{Item: "origin", Request: "choose a direction"},

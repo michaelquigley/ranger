@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterIn, itemPath, routeFromPath, routePath, viewPath } from "./route";
+import { docIn, docPath, filterIn, itemPath, routeFromPath, routePath, viewPath } from "./route";
 
 describe("routeFromPath", () => {
   it("reads the roadmap from the bare project path", () => {
@@ -57,5 +57,25 @@ describe("viewPath", () => {
     expect(viewPath("baab", "roadmap", "")).toBe("/p/baab?filter=");
     expect(filterIn("")).toBeUndefined();
     expect(filterIn("?filter=")).toBe("");
+  });
+});
+
+describe("docPath", () => {
+  it("is docIn's dual", () => {
+    for (const doc of [
+      { tab: "overview" },
+      { tab: "design" },
+      { tab: "plan" },
+      { tab: "plan", stage: "the first" },
+    ] as const) {
+      const url = new URL(docPath("baab", "a b", doc), "http://route.invalid");
+      expect(url.pathname).toBe("/p/baab/i/a%20b");
+      expect(docIn(url.hash)).toEqual(doc);
+    }
+  });
+
+  it("reads any other fragment as the overview", () => {
+    expect(docIn("#why")).toEqual({ tab: "overview" });
+    expect(docIn("#stage-%")).toEqual({ tab: "plan", stage: "%" });
   });
 });

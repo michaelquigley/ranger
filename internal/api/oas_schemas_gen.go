@@ -350,6 +350,7 @@ func (*Conflict) saveV2ContentRes()      {}
 func (*Conflict) saveV2FilterRes()       {}
 func (*Conflict) setV2DefaultFilterRes() {}
 func (*Conflict) setV2StateRes()         {}
+func (*Conflict) setV2TaskRes()          {}
 func (*Conflict) transitionItemRes()     {}
 
 type ConflictReason string
@@ -1392,52 +1393,6 @@ func (o OptV2Progress) Or(d V2Progress) V2Progress {
 	return d
 }
 
-// NewOptV2Relation returns new OptV2Relation with value set to v.
-func NewOptV2Relation(v V2Relation) OptV2Relation {
-	return OptV2Relation{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptV2Relation is optional V2Relation.
-type OptV2Relation struct {
-	Value V2Relation
-	Set   bool
-}
-
-// IsSet returns true if OptV2Relation was set.
-func (o OptV2Relation) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptV2Relation) Reset() {
-	var v V2Relation
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptV2Relation) SetTo(v V2Relation) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptV2Relation) Get() (v V2Relation, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptV2Relation) Or(d V2Relation) V2Relation {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptV2StageStatus returns new OptV2StageStatus with value set to v.
 func NewOptV2StageStatus(v V2StageStatus) OptV2StageStatus {
 	return OptV2StageStatus{
@@ -2359,6 +2314,50 @@ func (s *SetV2StateReq) SetPlace(val OptV2Placement) {
 	s.Place = val
 }
 
+type SetV2TaskBadRequest ErrorResponse
+
+func (*SetV2TaskBadRequest) setV2TaskRes() {}
+
+type SetV2TaskNotFound ErrorResponse
+
+func (*SetV2TaskNotFound) setV2TaskRes() {}
+
+type SetV2TaskReq struct {
+	Line         int    `json:"line"`
+	Checked      bool   `json:"checked"`
+	ExpectedHash string `json:"expectedHash"`
+}
+
+// GetLine returns the value of Line.
+func (s *SetV2TaskReq) GetLine() int {
+	return s.Line
+}
+
+// GetChecked returns the value of Checked.
+func (s *SetV2TaskReq) GetChecked() bool {
+	return s.Checked
+}
+
+// GetExpectedHash returns the value of ExpectedHash.
+func (s *SetV2TaskReq) GetExpectedHash() string {
+	return s.ExpectedHash
+}
+
+// SetLine sets the value of Line.
+func (s *SetV2TaskReq) SetLine(val int) {
+	s.Line = val
+}
+
+// SetChecked sets the value of Checked.
+func (s *SetV2TaskReq) SetChecked(val bool) {
+	s.Checked = val
+}
+
+// SetExpectedHash sets the value of ExpectedHash.
+func (s *SetV2TaskReq) SetExpectedHash(val string) {
+	s.ExpectedHash = val
+}
+
 // Ref: #/components/schemas/state
 type State string
 
@@ -2696,10 +2695,9 @@ type V2Flag struct {
 	Kind V2FlagKind `json:"kind"`
 	Item OptString  `json:"item"`
 	// The order file's line, on a flag that belongs to no item.
-	Line       OptInt        `json:"line"`
-	Target     OptString     `json:"target"`
-	Relation   OptV2Relation `json:"relation"`
-	Diagnostic OptString     `json:"diagnostic"`
+	Line       OptInt    `json:"line"`
+	Target     OptString `json:"target"`
+	Diagnostic OptString `json:"diagnostic"`
 }
 
 // GetKind returns the value of Kind.
@@ -2720,11 +2718,6 @@ func (s *V2Flag) GetLine() OptInt {
 // GetTarget returns the value of Target.
 func (s *V2Flag) GetTarget() OptString {
 	return s.Target
-}
-
-// GetRelation returns the value of Relation.
-func (s *V2Flag) GetRelation() OptV2Relation {
-	return s.Relation
 }
 
 // GetDiagnostic returns the value of Diagnostic.
@@ -2750,11 +2743,6 @@ func (s *V2Flag) SetLine(val OptInt) {
 // SetTarget sets the value of Target.
 func (s *V2Flag) SetTarget(val OptString) {
 	s.Target = val
-}
-
-// SetRelation sets the value of Relation.
-func (s *V2Flag) SetRelation(val OptV2Relation) {
-	s.Relation = val
 }
 
 // SetDiagnostic sets the value of Diagnostic.
@@ -2902,13 +2890,17 @@ type V2Item struct {
 	Summary          V2ItemSummary       `json:"summary"`
 	// The declared slots this item holds a readable value for, by name. a slot declared as one value has
 	// one entry.
-	Slots     V2ItemSlots `json:"slots"`
-	Log       []LogEntry  `json:"log"`
-	LinksOut  []V2Link    `json:"linksOut"`
-	LinksIn   []V2Link    `json:"linksIn"`
-	HasDesign bool        `json:"hasDesign"`
-	Plan      OptV2Plan   `json:"plan"`
-	PlanError OptString   `json:"planError"`
+	Slots V2ItemSlots `json:"slots"`
+	Log   []LogEntry  `json:"log"`
+	// The prompt's tasks, which the summary's checklist counts.
+	Tasks []V2Task `json:"tasks"`
+	// The slugs this item's body links to, each once, missing items included.
+	LinksOut []string `json:"linksOut"`
+	// The slugs of the items that link to this one, each once.
+	LinksIn   []string  `json:"linksIn"`
+	HasDesign bool      `json:"hasDesign"`
+	Plan      OptV2Plan `json:"plan"`
+	PlanError OptString `json:"planError"`
 	// Stage files keyed by basename without .md, including unlisted stages.
 	Stages V2ItemStages `json:"stages"`
 	// Sidecar paths relative to the item directory.
@@ -2955,13 +2947,18 @@ func (s *V2Item) GetLog() []LogEntry {
 	return s.Log
 }
 
+// GetTasks returns the value of Tasks.
+func (s *V2Item) GetTasks() []V2Task {
+	return s.Tasks
+}
+
 // GetLinksOut returns the value of LinksOut.
-func (s *V2Item) GetLinksOut() []V2Link {
+func (s *V2Item) GetLinksOut() []string {
 	return s.LinksOut
 }
 
 // GetLinksIn returns the value of LinksIn.
-func (s *V2Item) GetLinksIn() []V2Link {
+func (s *V2Item) GetLinksIn() []string {
 	return s.LinksIn
 }
 
@@ -3030,13 +3027,18 @@ func (s *V2Item) SetLog(val []LogEntry) {
 	s.Log = val
 }
 
+// SetTasks sets the value of Tasks.
+func (s *V2Item) SetTasks(val []V2Task) {
+	s.Tasks = val
+}
+
 // SetLinksOut sets the value of LinksOut.
-func (s *V2Item) SetLinksOut(val []V2Link) {
+func (s *V2Item) SetLinksOut(val []string) {
 	s.LinksOut = val
 }
 
 // SetLinksIn sets the value of LinksIn.
-func (s *V2Item) SetLinksIn(val []V2Link) {
+func (s *V2Item) SetLinksIn(val []string) {
 	s.LinksIn = val
 }
 
@@ -3131,9 +3133,6 @@ type V2ItemSummary struct {
 	Created   OptString     `json:"created"`
 	Since     OptString     `json:"since"`
 	Tags      []string      `json:"tags"`
-	Includes  []string      `json:"includes"`
-	Requires  []string      `json:"requires"`
-	BlockedOn []string      `json:"blockedOn"`
 	Checklist V2Checklist   `json:"checklist"`
 	Progress  OptV2Progress `json:"progress"`
 	Needs     []V2Need      `json:"needs"`
@@ -3169,21 +3168,6 @@ func (s *V2ItemSummary) GetSince() OptString {
 // GetTags returns the value of Tags.
 func (s *V2ItemSummary) GetTags() []string {
 	return s.Tags
-}
-
-// GetIncludes returns the value of Includes.
-func (s *V2ItemSummary) GetIncludes() []string {
-	return s.Includes
-}
-
-// GetRequires returns the value of Requires.
-func (s *V2ItemSummary) GetRequires() []string {
-	return s.Requires
-}
-
-// GetBlockedOn returns the value of BlockedOn.
-func (s *V2ItemSummary) GetBlockedOn() []string {
-	return s.BlockedOn
 }
 
 // GetChecklist returns the value of Checklist.
@@ -3241,21 +3225,6 @@ func (s *V2ItemSummary) SetTags(val []string) {
 	s.Tags = val
 }
 
-// SetIncludes sets the value of Includes.
-func (s *V2ItemSummary) SetIncludes(val []string) {
-	s.Includes = val
-}
-
-// SetRequires sets the value of Requires.
-func (s *V2ItemSummary) SetRequires(val []string) {
-	s.Requires = val
-}
-
-// SetBlockedOn sets the value of BlockedOn.
-func (s *V2ItemSummary) SetBlockedOn(val []string) {
-	s.BlockedOn = val
-}
-
 // SetChecklist sets the value of Checklist.
 func (s *V2ItemSummary) SetChecklist(val V2Checklist) {
 	s.Checklist = val
@@ -3306,55 +3275,6 @@ func (s *V2Lane) SetState(val V2State) {
 // SetItems sets the value of Items.
 func (s *V2Lane) SetItems(val []string) {
 	s.Items = val
-}
-
-// Ref: #/components/schemas/v2Link
-type V2Link struct {
-	From     string     `json:"from"`
-	Relation V2Relation `json:"relation"`
-	Slug     string     `json:"slug"`
-	// Present for a cross-project target.
-	Project OptString `json:"project"`
-}
-
-// GetFrom returns the value of From.
-func (s *V2Link) GetFrom() string {
-	return s.From
-}
-
-// GetRelation returns the value of Relation.
-func (s *V2Link) GetRelation() V2Relation {
-	return s.Relation
-}
-
-// GetSlug returns the value of Slug.
-func (s *V2Link) GetSlug() string {
-	return s.Slug
-}
-
-// GetProject returns the value of Project.
-func (s *V2Link) GetProject() OptString {
-	return s.Project
-}
-
-// SetFrom sets the value of From.
-func (s *V2Link) SetFrom(val string) {
-	s.From = val
-}
-
-// SetRelation sets the value of Relation.
-func (s *V2Link) SetRelation(val V2Relation) {
-	s.Relation = val
-}
-
-// SetSlug sets the value of Slug.
-func (s *V2Link) SetSlug(val string) {
-	s.Slug = val
-}
-
-// SetProject sets the value of Project.
-func (s *V2Link) SetProject(val OptString) {
-	s.Project = val
 }
 
 // Ref: #/components/schemas/v2Need
@@ -3555,6 +3475,8 @@ func (s *V2Plan) SetStages(val []string) {
 	s.Stages = val
 }
 
+// Where the plan stands, in any lane. absent without a readable plan. planned is a plan ready to
+// build, which is ready-to-hand-off in Building.
 // Ref: #/components/schemas/v2Progress
 type V2Progress struct {
 	Position V2ProgressPosition `json:"position"`
@@ -3628,9 +3550,8 @@ func (s *V2Progress) SetVerdict(val OptV2Verdict) {
 type V2ProgressPosition string
 
 const (
-	V2ProgressPositionNoDesign       V2ProgressPosition = "no-design"
-	V2ProgressPositionDesigning      V2ProgressPosition = "designing"
 	V2ProgressPositionPlanInReview   V2ProgressPosition = "plan-in-review"
+	V2ProgressPositionPlanned        V2ProgressPosition = "planned"
 	V2ProgressPositionReadyToHandOff V2ProgressPosition = "ready-to-hand-off"
 	V2ProgressPositionNoStages       V2ProgressPosition = "no-stages"
 	V2ProgressPositionCurrentStage   V2ProgressPosition = "current-stage"
@@ -3640,9 +3561,8 @@ const (
 // AllValues returns all V2ProgressPosition values.
 func (V2ProgressPosition) AllValues() []V2ProgressPosition {
 	return []V2ProgressPosition{
-		V2ProgressPositionNoDesign,
-		V2ProgressPositionDesigning,
 		V2ProgressPositionPlanInReview,
+		V2ProgressPositionPlanned,
 		V2ProgressPositionReadyToHandOff,
 		V2ProgressPositionNoStages,
 		V2ProgressPositionCurrentStage,
@@ -3653,11 +3573,9 @@ func (V2ProgressPosition) AllValues() []V2ProgressPosition {
 // MarshalText implements encoding.TextMarshaler.
 func (s V2ProgressPosition) MarshalText() ([]byte, error) {
 	switch s {
-	case V2ProgressPositionNoDesign:
-		return []byte(s), nil
-	case V2ProgressPositionDesigning:
-		return []byte(s), nil
 	case V2ProgressPositionPlanInReview:
+		return []byte(s), nil
+	case V2ProgressPositionPlanned:
 		return []byte(s), nil
 	case V2ProgressPositionReadyToHandOff:
 		return []byte(s), nil
@@ -3675,14 +3593,11 @@ func (s V2ProgressPosition) MarshalText() ([]byte, error) {
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *V2ProgressPosition) UnmarshalText(data []byte) error {
 	switch V2ProgressPosition(data) {
-	case V2ProgressPositionNoDesign:
-		*s = V2ProgressPositionNoDesign
-		return nil
-	case V2ProgressPositionDesigning:
-		*s = V2ProgressPositionDesigning
-		return nil
 	case V2ProgressPositionPlanInReview:
 		*s = V2ProgressPositionPlanInReview
+		return nil
+	case V2ProgressPositionPlanned:
+		*s = V2ProgressPositionPlanned
 		return nil
 	case V2ProgressPositionReadyToHandOff:
 		*s = V2ProgressPositionReadyToHandOff
@@ -3830,6 +3745,7 @@ func (*V2Project) saveV2ContentRes()      {}
 func (*V2Project) saveV2FilterRes()       {}
 func (*V2Project) setV2DefaultFilterRes() {}
 func (*V2Project) setV2StateRes()         {}
+func (*V2Project) setV2TaskRes()          {}
 
 // All current items keyed by directory slug.
 type V2ProjectItems map[string]V2ItemSummary
@@ -3841,62 +3757,6 @@ func (s *V2ProjectItems) init() V2ProjectItems {
 		*s = m
 	}
 	return m
-}
-
-// Ref: #/components/schemas/v2Relation
-type V2Relation string
-
-const (
-	V2RelationIncludes  V2Relation = "includes"
-	V2RelationRequires  V2Relation = "requires"
-	V2RelationBlockedOn V2Relation = "blocked_on"
-	V2RelationBody      V2Relation = "body"
-)
-
-// AllValues returns all V2Relation values.
-func (V2Relation) AllValues() []V2Relation {
-	return []V2Relation{
-		V2RelationIncludes,
-		V2RelationRequires,
-		V2RelationBlockedOn,
-		V2RelationBody,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s V2Relation) MarshalText() ([]byte, error) {
-	switch s {
-	case V2RelationIncludes:
-		return []byte(s), nil
-	case V2RelationRequires:
-		return []byte(s), nil
-	case V2RelationBlockedOn:
-		return []byte(s), nil
-	case V2RelationBody:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *V2Relation) UnmarshalText(data []byte) error {
-	switch V2Relation(data) {
-	case V2RelationIncludes:
-		*s = V2RelationIncludes
-		return nil
-	case V2RelationRequires:
-		*s = V2RelationRequires
-		return nil
-	case V2RelationBlockedOn:
-		*s = V2RelationBlockedOn
-		return nil
-	case V2RelationBody:
-		*s = V2RelationBody
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // Ref: #/components/schemas/v2SavedFilter
@@ -4230,6 +4090,33 @@ func (s *V2State) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Ref: #/components/schemas/v2Task
+type V2Task struct {
+	// The one-based line of index.md the box is on.
+	Line    int  `json:"line"`
+	Checked bool `json:"checked"`
+}
+
+// GetLine returns the value of Line.
+func (s *V2Task) GetLine() int {
+	return s.Line
+}
+
+// GetChecked returns the value of Checked.
+func (s *V2Task) GetChecked() bool {
+	return s.Checked
+}
+
+// SetLine sets the value of Line.
+func (s *V2Task) SetLine(val int) {
+	s.Line = val
+}
+
+// SetChecked sets the value of Checked.
+func (s *V2Task) SetChecked(val bool) {
+	s.Checked = val
 }
 
 // Ref: #/components/schemas/v2Verdict

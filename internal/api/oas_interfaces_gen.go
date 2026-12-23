@@ -89,6 +89,10 @@ type SetV2StateRes interface {
 	setV2StateRes()
 }
 
+type SetV2TaskRes interface {
+	setV2TaskRes()
+}
+
 type TransitionItemRes interface {
 	transitionItemRes()
 }

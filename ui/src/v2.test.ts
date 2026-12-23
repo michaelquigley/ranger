@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { V2Item, V2ItemSummary } from "./api";
 import {
+  checkedText,
   checklistText,
   deleteWarning,
+  docFile,
   flagGroups,
   flagText,
   gitMarks,
-  inverseText,
   itemOf,
   itemTextPaths,
-  needLines,
   needText,
   progressText,
+  stageFact,
   stageRows,
   verdictText,
 } from "./v2";
@@ -22,9 +23,6 @@ function summary(over: Partial<V2ItemSummary> = {}): V2ItemSummary {
     state: "building",
     hash: "h",
     tags: [],
-    includes: [],
-    requires: [],
-    blockedOn: [],
     checklist: { open: 0, total: 0 },
     needs: [],
     flags: [],
@@ -42,6 +40,7 @@ function item(over: Partial<V2Item> = {}): V2Item {
     hasDesign: false,
     stages: {},
     files: [],
+    tasks: [],
     fieldDiagnostics: [],
     slots: {},
     vocabulary: { slots: [], problems: [] },
@@ -51,9 +50,8 @@ function item(over: Partial<V2Item> = {}): V2Item {
 
 describe("progressText", () => {
   it("says where a plan stands", () => {
-    expect(progressText({ position: "no-design" })).toBe("no design yet");
-    expect(progressText({ position: "designing" })).toBe("designing");
     expect(progressText({ position: "plan-in-review" })).toBe("plan in review");
+    expect(progressText({ position: "planned" })).toBe("planned");
     expect(progressText({ position: "ready-to-hand-off" })).toBe("ready to hand off");
     expect(progressText({ position: "no-stages" })).toBe("no stages listed");
     expect(progressText({ position: "complete" })).toBe("every stage accepted");
@@ -66,7 +64,7 @@ describe("progressText", () => {
     expect(progressText({ position: "current-stage", stage: "s", number: 1, total: 1 })).toBe("stage 1 of 1");
   });
 
-  it("is undefined outside Building", () => {
+  it("is undefined without a plan", () => {
     expect(progressText(undefined)).toBeUndefined();
   });
 });
@@ -80,17 +78,19 @@ describe("verdictText", () => {
 
   it("is blank until one is posted", () => {
     expect(verdictText({ position: "current-stage", verdict: { broker: "terminus", value: "" } })).toBeUndefined();
-    expect(verdictText({ position: "no-design" })).toBeUndefined();
+    expect(verdictText({ position: "no-stages" })).toBeUndefined();
   });
 });
 
 describe("checklistText", () => {
   it("counts the prompt's boxes", () => {
     expect(checklistText(summary({ checklist: { open: 2, total: 4 } }))).toBe("2 open of 4");
+    expect(checkedText(summary({ checklist: { open: 1, total: 4 } }))).toBe("3 of 4 checked");
   });
 
   it("says nothing without a checklist", () => {
     expect(checklistText(summary())).toBeUndefined();
+    expect(checkedText(summary())).toBeUndefined();
   });
 });
 
@@ -115,9 +115,7 @@ describe("needText", () => {
 
 describe("flagText", () => {
   it("explains a flag from the fields its kind carries", () => {
-    expect(flagText({ kind: "missing-link", item: "a", target: "gone", relation: "blocked_on" })).toBe(
-      "blocked on gone, which is not there",
-    );
+    expect(flagText({ kind: "missing-link", item: "a", target: "gone" })).toBe("links to gone, which is not there");
     expect(flagText({ kind: "missing-order-item", line: 3, target: "gone" })).toBe(
       ".ranger/order.yaml line 3 names gone, which is not there",
     );
@@ -129,12 +127,12 @@ describe("flagText", () => {
 describe("flagGroups", () => {
   it("folds flags of one kind into one mark with every reason", () => {
     const groups = flagGroups([
-      { kind: "missing-link", item: "a", target: "x", relation: "body" },
+      { kind: "missing-link", item: "a", target: "x" },
       { kind: "still-building", item: "a" },
-      { kind: "missing-link", item: "a", target: "y", relation: "requires" },
+      { kind: "missing-link", item: "a", target: "y" },
     ]);
     expect(groups.map((g) => g.kind)).toEqual(["missing-link", "still-building"]);
-    expect(groups[0].reasons).toEqual(["links to x, which is not there", "requires y, which is not there"]);
+    expect(groups[0].reasons).toEqual(["links to x, which is not there", "links to y, which is not there"]);
   });
 });
 
@@ -178,14 +176,23 @@ describe("itemTextPaths", () => {
   });
 });
 
-describe("inverseText", () => {
-  it("reads each relation from the target's side", () => {
-    expect(["includes", "requires", "blocked_on", "body"].map(inverseText)).toEqual([
-      "included by",
-      "required by",
-      "blocks",
-      "linked from",
-    ]);
+describe("stageFact", () => {
+  it("says what the stage's file records", () => {
+    const row = (stage?: object) => stageFact({ name: "s", listed: true, stage: stage && { needs: [], ...stage } });
+    expect(row()).toBe("no file");
+    expect(row({})).toBe("planned");
+    expect(row({ status: "started" })).toBe("started");
+    expect(row({ status: "built" })).toBe("built, waiting for acceptance");
+    expect(row({ status: "built", accepted: "2026-12-22" })).toBe("accepted 2026-12-22");
+    expect(row({ error: "bad yaml" })).toBe("cannot be read");
+  });
+});
+
+describe("docFile", () => {
+  it("names the file a document is read from", () => {
+    expect(docFile({ tab: "overview" })).toBeUndefined();
+    expect(docFile({ tab: "plan" })).toBe("plan.md");
+    expect(docFile({ tab: "plan", stage: "a" })).toBe("stages/a.md");
   });
 });
 
@@ -195,22 +202,6 @@ describe("itemOf", () => {
     expect(itemOf(items, "real")).toBe(1);
     expect(itemOf(items, "constructor")).toBeUndefined();
     expect(itemOf(items, "toString")).toBeUndefined();
-  });
-});
-
-describe("needLines", () => {
-  it("keeps the payload's order and the Needs you surface's words", () => {
-    expect(
-      needLines([
-        { item: "a", request: "choose a trial project", acceptance: false },
-        { item: "a", stage: "show", request: "hands-on pass", acceptance: false },
-        { item: "a", stage: "show", acceptance: true },
-      ]),
-    ).toEqual([
-      { stage: undefined, text: "choose a trial project" },
-      { stage: "show", text: "hands-on pass" },
-      { stage: "show", text: "built, waiting for acceptance" },
-    ]);
   });
 });
 

@@ -161,9 +161,7 @@ func printView(out io.Writer, project loaded, name model.ViewName, matching []st
 				fmt.Fprint(out, " [flagged]")
 			}
 			fmt.Fprintln(out)
-			if name == model.Queue {
-				printQueueDetails(out, item, summary)
-			}
+			printProgress(out, item, summary)
 		}
 	}
 	switch {
@@ -175,29 +173,27 @@ func printView(out io.Writer, project loaded, name model.ViewName, matching []st
 	}
 }
 
-func printQueueDetails(out io.Writer, item workspace.Item, summary *model.ItemSummary) {
+// printProgress says how far an item has got and what it waits on.
+func printProgress(out io.Writer, item workspace.Item, summary *model.ItemSummary) {
 	if summary.Progress.Position != "" {
 		fmt.Fprintf(out, "    %s\n", progressLabel(summary.Progress))
 	}
-	if item.Checklist.Total > 0 {
-		fmt.Fprintf(out, "    %d open of %d\n", item.Checklist.Open, item.Checklist.Total)
+	if count := item.Checklist(); count.Total > 0 {
+		fmt.Fprintf(out, "    %d open of %d\n", count.Open, count.Total)
 	}
-	printTargets(out, "    requires", item.Requires)
-	printTargets(out, "    blocked on", item.BlockedOn)
 	for _, need := range summary.Needs {
 		fmt.Fprintf(out, "    %s\n", needLabel(need))
 	}
 }
 
-func printTargets(out io.Writer, label string, targets []model.Target) {
-	if len(targets) == 0 {
+// printLink names a linked item with the lane it is in now.
+func printLink(out io.Writer, label, slug string, snapshot *workspace.Snapshot) {
+	item, ok := snapshot.Items[slug]
+	if !ok {
+		fmt.Fprintf(out, "%s: %s [missing]\n", label, slug)
 		return
 	}
-	values := make([]string, 0, len(targets))
-	for _, target := range targets {
-		values = append(values, target.String())
-	}
-	fmt.Fprintf(out, "%s: %s\n", label, strings.Join(values, ", "))
+	fmt.Fprintf(out, "%s: %s [%s]\n", label, v2ItemLabel(slug, item.Title), item.Lane())
 }
 
 func v2ItemLabel(slug, title string) string {
@@ -210,8 +206,6 @@ func v2ItemLabel(slug, title string) string {
 func progressLabel(progress model.Progress) string {
 	label := string(progress.Position)
 	switch progress.Position {
-	case model.NoDesign:
-		label = "no design yet"
 	case model.PlanInReview:
 		label = "plan in review"
 	case model.Ready:
@@ -270,7 +264,7 @@ func flagLabel(flag model.Flag) string {
 	case model.StillBuilding:
 		return "all stages accepted, still building"
 	case model.MissingLink:
-		return fmt.Sprintf("%s link to missing item %s", flag.Relation, flag.Target)
+		return "link to missing item " + flag.Target
 	case model.MissingOrderItem:
 		return "missing item " + flag.Target
 	case model.SlugMismatch:
@@ -310,17 +304,17 @@ func printItem(out io.Writer, snapshot *workspace.Snapshot, slug string) error {
 	for _, entry := range item.Log {
 		fmt.Fprintf(out, "log: %s %s\n", entry.Stamp, entry.Note)
 	}
-	if item.Checklist.Total > 0 {
-		fmt.Fprintf(out, "%d open of %d\n", item.Checklist.Open, item.Checklist.Total)
+	if count := item.Checklist(); count.Total > 0 {
+		fmt.Fprintf(out, "%d open of %d\n", count.Open, count.Total)
 	}
 	if body := strings.TrimSpace(item.Body); body != "" {
 		fmt.Fprintf(out, "\n%s\n\n", body)
 	}
-	for _, link := range summary.LinksOut {
-		fmt.Fprintf(out, "link out (%s): %s\n", link.Relation, link.Target)
+	for _, linked := range summary.LinksOut {
+		printLink(out, "links to", linked, snapshot)
 	}
-	for _, link := range summary.LinksIn {
-		fmt.Fprintf(out, "link in (%s): %s\n", link.Relation, link.From)
+	for _, linked := range summary.LinksIn {
+		printLink(out, "linked from", linked, snapshot)
 	}
 	if summary.Progress.Position != "" {
 		fmt.Fprintf(out, "progress: %s\n", progressLabel(summary.Progress))

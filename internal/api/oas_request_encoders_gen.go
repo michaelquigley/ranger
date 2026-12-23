@@ -248,6 +248,20 @@ func encodeSetV2StateRequest(
 	return nil
 }
 
+func encodeSetV2TaskRequest(
+	req *SetV2TaskReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeTransitionItemRequest(
 	req *TransitionItemReq,
 	r *http.Request,

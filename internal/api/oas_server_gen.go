@@ -156,6 +156,13 @@ type Handler interface {
 	//
 	// POST /projects/{project}/v2/items/{slug}/state
 	SetV2State(ctx context.Context, req *SetV2StateReq, params SetV2StateParams) (SetV2StateRes, error)
+	// SetV2Task implements setV2Task operation.
+	//
+	// Changes the one byte between the task's brackets and nothing else. line is one the item read lists
+	// in tasks, and a line that holds none of them is a 400.
+	//
+	// POST /projects/{project}/v2/items/{slug}/task
+	SetV2Task(ctx context.Context, req *SetV2TaskReq, params SetV2TaskParams) (SetV2TaskRes, error)
 	// TransitionItem implements transitionItem operation.
 	//
 	// Transition, or transition-and-place when position is given.

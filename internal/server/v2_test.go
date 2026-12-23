@@ -192,13 +192,12 @@ func TestV2ReadsOverHTTP(t *testing.T) {
 	const punchlist = "look-and-feel-pass"
 	const fullscreen = "fullscreen-in-the-client"
 	punch := readV2Item(t, client, "screen", punchlist)
-	if punch.Summary.Checklist != (api.V2Checklist{Open: 2, Total: 4}) || len(punch.LinksOut) != 3 {
+	if punch.Summary.Checklist != (api.V2Checklist{Open: 2, Total: 4}) || len(punch.LinksOut) != 2 ||
+		len(punch.Tasks) != 4 || punch.Tasks[0] != (api.V2Task{Line: 13}) || !punch.Tasks[2].Checked {
 		t.Errorf("punchlist = %+v", punch)
 	}
 	full := readV2Item(t, client, "screen", fullscreen)
-	if len(full.LinksIn) != 2 || full.LinksIn[0].From != punchlist ||
-		len(full.LinksOut) != 1 || full.LinksOut[0].Project.Value != "dfw" ||
-		full.LinksOut[0].Slug != "window-fullscreen" {
+	if !slices.Equal(full.LinksIn, []string{punchlist}) || len(full.LinksOut) != 0 {
 		t.Errorf("fullscreen links in = %+v, out = %+v", full.LinksIn, full.LinksOut)
 	}
 	if project.Order.Git.Set || project.Items[score].Git.Set || item.Summary.Git.Set {

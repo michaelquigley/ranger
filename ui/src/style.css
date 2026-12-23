@@ -919,22 +919,73 @@ textarea {
   cursor: default;
 }
 
-a.v2-card {
-  display: block;
-  color: inherit;
-  text-decoration: none;
+/* the title's link covers the card, so a press anywhere on it opens the
+   item. the card's other controls sit above that. */
+.v2-card {
+  position: relative;
   cursor: pointer;
 }
 
-/* waiting on the operator: the accent's quiet tint, beside the flags */
-.mark-needs {
-  font-size: 0.7rem;
-  padding: 0.05rem 0.4rem;
-  border-radius: 3px;
-  background: #dbe6fd;
-  border: 1px solid #93b1ef;
-  color: #1d4ed8;
-  cursor: help;
+.card-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+}
+
+.card-link:focus-visible {
+  outline: none;
+}
+
+.card-link:focus-visible::after {
+  outline: 2px solid var(--accent);
+}
+
+.v2-card :is(.disclosure, .item-link, .tag-click) {
+  position: relative;
+  z-index: 1;
+}
+
+.card-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.7rem;
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--dim);
+}
+
+.v2-card .card-progress .item-link {
+  color: inherit;
+}
+
+.disclosure > summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.requests {
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+}
+
+.requests > summary,
+div.requests {
+  color: var(--accent);
+}
+
+.requests[open] > summary {
+  margin-bottom: 0.3rem;
+}
+
+.disclosure.flag {
+  cursor: auto;
+  overflow-wrap: anywhere;
 }
 
 /* the item page's first block: everything the item waits on, in full */
@@ -950,15 +1001,6 @@ a.v2-card {
   font-size: 0.85rem;
   font-weight: 700;
   color: #1d4ed8;
-}
-
-.needs-block ul {
-  margin: 0;
-  padding-left: 1.2rem;
-}
-
-.needs-block li + li {
-  margin-top: 0.2rem;
 }
 
 .needs-block a {
@@ -1056,7 +1098,6 @@ a.v2-card {
   color: var(--dirty);
 }
 
-.relation-line,
 .link-row {
   display: flex;
   gap: 0.5rem;
@@ -1065,6 +1106,7 @@ a.v2-card {
 }
 
 .relation-label {
+  min-width: 5rem;
   color: var(--dim);
   font-size: 0.72rem;
   font-weight: 700;
@@ -1094,8 +1136,92 @@ a.v2-card {
   font-size: 1.25rem;
 }
 
+.item-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.9rem;
+  align-items: baseline;
+  font-size: 0.85rem;
+  color: var(--dim);
+}
+
+.item-head .meta-block,
 .item-head .card-flags {
+  margin-top: 0.4rem;
+}
+
+.item-facts .card-tags {
   margin-top: 0;
+}
+
+.item-facts .text-button {
+  margin-left: auto;
+  color: inherit;
+}
+
+.item-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.3rem 1rem;
+  border-bottom: 1px solid var(--card-edge);
+}
+
+.item-tabs .surface-link {
+  margin-bottom: -1px;
+}
+
+.file-link {
+  color: var(--dim);
+  text-decoration: none;
+}
+
+.file-link:hover {
+  color: var(--accent);
+}
+
+/* the prompt's tasks: a ruled row each, with the box where the bullet was */
+.item-body li.task-list-item {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0.45rem 0 0.45rem 1.6rem;
+  border-top: 1px solid var(--card-edge);
+}
+
+.item-body .contains-task-list {
+  padding-left: 0;
+}
+
+.item-body .contains-task-list > li:not(.task-list-item) {
+  margin-left: 1.6rem;
+}
+
+.item-body > .contains-task-list {
+  border-bottom: 1px solid var(--card-edge);
+}
+
+.item-body li .contains-task-list {
+  margin: 0.45rem 0 -0.45rem;
+}
+
+.item-body li.task-list-item > input,
+.item-body li.task-list-item > p:first-child > input {
+  position: absolute;
+  left: 0;
+  top: 0.8em;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+}
+
+.item-body li.task-list-item > p {
+  margin: 0;
+}
+
+.item-body li.task-list-item > input:enabled {
+  cursor: pointer;
 }
 
 .v2-section {
@@ -1111,32 +1237,60 @@ a.v2-card {
 }
 
 .link-list {
+  border-top: 0;
+  padding-top: 0;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
   font-size: 0.9rem;
 }
 
-.stage {
-  margin-top: 1rem;
-  padding: 0.6rem 0.8rem;
-  background: var(--card);
-  border: 1px solid var(--card-edge);
-  border-radius: 6px;
+/* the plan's documents: a ruled row each, the open one marked at its left */
+.stage-list {
+  display: flex;
+  flex-direction: column;
 }
 
-.stage h4 {
-  margin: 0 0 0.4rem;
-  font-size: 0.85rem;
-  font-weight: 700;
-  display: flex;
-  gap: 0.5rem;
+.stage-row {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr auto;
+  column-gap: 0.6rem;
   align-items: baseline;
-  flex-wrap: wrap;
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--card-edge);
+  font-size: 0.85rem;
+  color: var(--dim);
+  text-decoration: none;
+}
+
+.stage-row:hover {
+  background: var(--lane);
+}
+
+.stage-row.surface-current {
+  background: var(--lane);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.stage-number {
+  font-family: var(--ranger-mono);
+  font-size: 0.75rem;
 }
 
 .stage-title {
-  font-weight: 500;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.stage-waiting > :last-child {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.stage-head > h3 {
+  margin: 0 0 0.3rem;
+  font-size: 1.1rem;
 }
 
 .stage-facts {
@@ -1144,13 +1298,19 @@ a.v2-card {
   gap: 0.6rem;
   flex-wrap: wrap;
   align-items: baseline;
-  font-size: 0.8rem;
-  margin-bottom: 0.4rem;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  color: var(--dim);
 }
 
-.stage-needs {
-  font-size: 0.85rem;
-  margin-bottom: 0.4rem;
+.stage-head .needs-block {
+  margin-top: 0.8rem;
+}
+
+.verdict {
+  font-family: var(--ranger-mono);
+  font-size: 0.72rem;
+  color: var(--dim);
 }
 
 .file-list {
@@ -1158,10 +1318,6 @@ a.v2-card {
   padding-left: 1.2rem;
   font-family: var(--ranger-mono);
   font-size: 0.75rem;
-}
-
-.file-list a {
-  color: var(--accent);
 }
 
 /* design, plan and stage text render at one size: the prompt's two tiers

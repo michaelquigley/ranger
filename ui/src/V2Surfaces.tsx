@@ -1,14 +1,14 @@
 import { DndContext, DragOverlay, MeasuringStrategy } from "@dnd-kit/core";
-import type { MouseEvent } from "react";
-import type { V2ItemSummary, V2Lane, V2Order, V2Project } from "./api";
+import type { MouseEvent, ReactNode } from "react";
+import type { V2Flag, V2ItemSummary, V2Lane, V2Need, V2Order, V2Project } from "./api";
 import { tableLanes, tally, visible, type Shown } from "./expression";
 import { labelColor, sortedTags } from "./labels";
 import { followLink } from "./nav";
 import { addressOf } from "./where";
-import { itemPath } from "./route";
+import { docPath, itemPath } from "./route";
 import {
+  checkedText,
   checklistText,
-  isProjectQualified,
   flagGroups,
   flagText,
   gitMarks,
@@ -92,36 +92,116 @@ function V2Card({ slug, data, at, narrow }: ItemProps) {
   if (!item) return null;
   const git = gitTitle(item);
   return (
-    <a
+    <div
       ref={drag.ref}
       style={drag.style}
-      {...drag.props}
-      draggable={false}
+      {...drag.listeners}
       className={(git ? "card v2-card card-dirty" : "card v2-card") + dropClass(slug, at)}
       title={git}
-      href={addressOf(itemPath(data.project, slug))}
-      onClick={followLink}
     >
-      <CardFace slug={slug} item={item} narrow={narrow} />
+      <CardFace slug={slug} item={item} live={{ project: data.project, narrow }} />
       {git && <span className="sr-only">{git}</span>}
-    </a>
+    </div>
   );
 }
 
 // CardFace is the card's presentation alone, shared by the card in its
-// lane and the copy that follows the pointer.
-function CardFace({ slug, item, narrow }: { slug: string; item: V2ItemSummary; narrow?: Narrow }) {
+// lane and the copy that follows the pointer, which has nothing to press. the
+// title's link covers the live card, and its other controls sit above that.
+function CardFace({ slug, item, live }: { slug: string; item: V2ItemSummary; live?: { project: string; narrow: Narrow } }) {
+  const checked = checkedText(item);
+  const requests = item.needs.length === 1 ? "1 request" : `${item.needs.length} requests`;
   return (
     <>
-      <div className="card-title">{item.title || slug}</div>
-      <Chips item={item} narrow={narrow} />
-      <Marks item={item} />
+      <div className="card-title">
+        {live ? (
+          <a className="card-link" href={addressOf(itemPath(live.project, slug))} onClick={followLink} draggable={false}>
+            {item.title || slug}
+          </a>
+        ) : (
+          item.title || slug
+        )}
+      </div>
+      <Chips item={item} narrow={live?.narrow} />
+      {(item.progress || checked) && (
+        <div className="card-progress">
+          <Progress item={item} slug={slug} project={live?.project} />
+          {checked && <span>{checked}</span>}
+        </div>
+      )}
+      {item.needs.length > 0 &&
+        (live ? (
+          <Disclosure className="requests" label={requests}>
+            <Requests needs={item.needs} project={live.project} />
+          </Disclosure>
+        ) : (
+          <div className="requests">{requests}</div>
+        ))}
+      <Flags flags={item.flags} />
     </>
   );
 }
 
+// Disclosure is something short that opens in place. pressing it never drags
+// or opens the card it is on.
+function Disclosure({ className, label, children }: { className: string; label: string; children: ReactNode }) {
+  return (
+    <details className={`disclosure ${className}`} onPointerDown={(e) => e.stopPropagation()}>
+      <summary>{label}</summary>
+      {children}
+    </details>
+  );
+}
+
+// Progress is where the item's plan stands. a current stage links to its
+// file, given the project.
+export function Progress({ item, slug, project }: { item: V2ItemSummary; slug: string; project?: string }) {
+  const text = progressText(item.progress);
+  const stage = item.progress?.stage;
+  if (!text || !project || !stage) return text ? <span>{text}</span> : null;
+  return (
+    <a className="item-link" href={addressOf(docPath(project, slug, { tab: "plan", stage }))} onClick={followLink} draggable={false}>
+      {text}
+    </a>
+  );
+}
+
+// Requests is everything an item asks of the operator, in full, each with a
+// link to the file that asks.
+export function Requests({ needs, project }: { needs: V2Need[]; project: string }) {
+  return needs.map((n, i) => (
+    <div key={i} className="need-line">
+      <a
+        className="item-link"
+        href={addressOf(docPath(project, n.item, n.stage ? { tab: "plan", stage: n.stage } : { tab: "overview" }))}
+        onClick={followLink}
+        draggable={false}
+      >
+        {n.stage ?? needText(n)}
+      </a>
+      {n.stage && `: ${needText(n)}`}
+    </div>
+  ));
+}
+
+// Flags is a mark for each kind of flag, which opens on its reasons.
+export function Flags({ flags }: { flags: V2Flag[] }) {
+  if (flags.length === 0) return null;
+  return (
+    <div className="card-flags">
+      {flagGroups(flags).map((g) => (
+        <Disclosure key={g.kind} className={`flag flag-${g.kind}`} label={g.kind}>
+          {g.reasons.map((reason, i) => (
+            <div key={i}>{reason}</div>
+          ))}
+        </Disclosure>
+      ))}
+    </div>
+  );
+}
+
 // Chips shows the tags as the board's label chips.
-function Chips({ item, narrow }: { item: V2ItemSummary; narrow?: Narrow }) {
+export function Chips({ item, narrow }: { item: V2ItemSummary; narrow?: Narrow }) {
   if (item.tags.length === 0) return null;
   return (
     <div className="card-tags">
@@ -143,41 +223,12 @@ function Pill({ name, value, narrow }: { name: string; value: string; narrow?: N
     );
   }
   const onClick = (e: MouseEvent) => {
-    // the card around it is a link.
-    e.preventDefault();
-    e.stopPropagation();
     narrow(name, value, e.altKey);
   };
   return (
     <span className="tag-pill tag-click" style={labelColor(value)} title={`filter by ${value} (alt-click excludes)`} onClick={onClick}>
       {value}
     </span>
-  );
-}
-
-// Only the item page spells out the Git status. Cards and rows use the red edge.
-export function Marks({ item, showGit = false }: { item: V2ItemSummary; showGit?: boolean }) {
-  const git = showGit ? gitMarks(item.git) : [];
-  const flags = flagGroups(item.flags);
-  if (item.needs.length === 0 && flags.length === 0 && git.length === 0) return null;
-  return (
-    <div className="card-flags">
-      {item.needs.length > 0 && (
-        <span className="mark-needs" title={item.needs.map((n) => (n.stage ? `${n.stage}: ` : "") + needText(n)).join("\n")}>
-          needs you
-        </span>
-      )}
-      {flags.map((g) => (
-        <span key={g.kind} className={`flag flag-${g.kind}`} title={g.reasons.join("\n")}>
-          {g.kind}
-        </span>
-      ))}
-      {git.length > 0 && (
-        <span className="git-mark" title="uncommitted in git">
-          {git.join(" · ")}
-        </span>
-      )}
-    </div>
   );
 }
 
@@ -211,14 +262,6 @@ export function ItemLink({ project, slug, data }: { project: string; slug: strin
   );
 }
 
-// Target is one link target as written: a local item opens its page, a
-// local name with no item is shown as missing, and a project:slug link is
-// shown as written and never followed.
-export function Target({ target, data }: { target: string; data: V2Project }) {
-  if (isProjectQualified(target)) return <span className="meta-mono">{target}</span>;
-  return <ItemLink project={data.project} slug={target} data={data} />;
-}
-
 // the queue leaves out a lane with no rows, but for an Inbox whose captures
 // are filtered out, except while a row is being dragged: then every lane
 // shows, so an empty one can take the drop.
@@ -237,10 +280,8 @@ export function QueueView({ shown: live, actions, narrow }: ViewProps) {
               <tr>
                 <th>item</th>
                 <th>tags</th>
-                <th>where</th>
-                <th>verdict</th>
-                <th>requires / blocked on</th>
-                <th>needs you</th>
+                <th>progress</th>
+                <th>curation</th>
               </tr>
             </thead>
             {lanes.map((lane) => (
@@ -266,7 +307,7 @@ function QueueLane({ lane, shown, at, narrow }: LaneProps) {
   return (
     <tbody ref={ref}>
       <tr className="table-lane">
-        <th colSpan={6}>
+        <th colSpan={4}>
           {lane.state} <span className="count">{tally(shown, items.length, lane.items.length)}</span>
         </th>
       </tr>
@@ -281,53 +322,35 @@ function QueueRow({ slug, data, at, narrow }: ItemProps) {
   const drag = useDragItem(slug);
   const item = itemOf(data.items, slug);
   if (!item) return null;
-  const where = [progressText(item.progress), checklistText(item)].filter(Boolean).join(" · ");
+  const open = checklistText(item);
   const verdict = verdictText(item.progress);
-  const marks = { ...item, needs: [] };
   const git = gitTitle(item);
   return (
     <tr
       ref={drag.ref}
       style={drag.style}
-      {...drag.props}
+      {...drag.listeners}
       className={(git ? "queue-row row-dirty" : "queue-row") + dropClass(slug, at)}
       title={git}
     >
       <td>
         <ItemLink project={data.project} slug={slug} data={data} />
         {git && <span className="sr-only">{git}</span>}
-        <Marks item={marks} />
+        <Flags flags={item.flags} />
       </td>
       <td>
         <Chips item={item} narrow={narrow} />
       </td>
-      <td>{where}</td>
-      <td className="meta-mono">{verdict}</td>
       <td>
-        <Relations label="requires" targets={item.requires} data={data} />
-        <Relations label="blocked on" targets={item.blockedOn} data={data} />
+        <Progress item={item} slug={slug} project={data.project} />
+        {item.progress && open && " · "}
+        {open}
+        {verdict && <div className="verdict">{verdict}</div>}
       </td>
       <td>
-        {item.needs.map((n, i) => (
-          <div key={i} className="need-line">
-            {n.stage && <span className="meta-mono">{n.stage}: </span>}
-            {needText(n)}
-          </div>
-        ))}
+        <Requests needs={item.needs} project={data.project} />
       </td>
     </tr>
-  );
-}
-
-function Relations({ label, targets, data }: { label: string; targets: string[]; data: V2Project }) {
-  if (targets.length === 0) return null;
-  return (
-    <div className="relation-line">
-      <span className="relation-label">{label}</span>
-      {targets.map((t) => (
-        <Target key={t} target={t} data={data} />
-      ))}
-    </div>
   );
 }
 
@@ -349,7 +372,13 @@ export function NeedsView({ data }: { data: V2Project }) {
               <td>
                 <ItemLink project={data.project} slug={n.item} data={data} />
               </td>
-              <td className="meta-mono">{n.stage}</td>
+              <td className="meta-mono">
+                {n.stage && (
+                  <a className="item-link" href={addressOf(docPath(data.project, n.item, { tab: "plan", stage: n.stage }))} onClick={followLink}>
+                    {n.stage}
+                  </a>
+                )}
+              </td>
               <td>{needText(n)}</td>
             </tr>
           ))}

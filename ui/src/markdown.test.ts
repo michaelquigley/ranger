@@ -60,7 +60,8 @@ describe("makeFutureUrl", () => {
   it("opens another item's page from a link to its index.md", () => {
     expect(fromIndex("../fullscreen/index.md", "href")).toBe("/p/a/i/fullscreen");
     expect(fromIndex("../fullscreen/", "href")).toBe("/p/a/i/fullscreen");
-    expect(fromIndex("../fullscreen/index.md#why", "href")).toBe("/p/a/i/fullscreen#why");
+    expect(fromIndex("../fullscreen/index.md#why", "href")).toBe("/p/a/i/fullscreen");
+    expect(fromIndex("../fullscreen/index.md#plan", "href")).toBe("/p/a/i/fullscreen");
   });
 
   it("opens an item's design and stage sections", () => {

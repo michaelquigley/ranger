@@ -8,7 +8,7 @@ import { describes, opening, whole, type Working } from "./foundation";
 import { freshest } from "./live";
 import { followLink, navigate, usePlace } from "./nav";
 import { ProjectSelector } from "./ProjectSelector";
-import { filterIn, routeFromPath, routePath, viewPath, type Route, type Surface } from "./route";
+import { docIn, filterIn, routeFromPath, routePath, viewPath, type Route, type Surface } from "./route";
 import type { ViewName } from "./v2drag";
 import { ViewFilter } from "./V2Filter";
 import { FlagsView, NeedsView, QueueView, RoadmapView, type Narrow } from "./V2Surfaces";
@@ -245,7 +245,7 @@ export function V2Shell({ project }: { project: string }) {
       ) : !data || !shown || unopened ? (
         <div className="board-error dim">loading…</div>
       ) : (
-        <Body route={route} data={data} shown={shown} narrow={narrow} actions={actions} />
+        <Body route={route} data={data} shown={shown} narrow={narrow} actions={actions} hash={place.hash} />
       )}
       {captureOpen && <CaptureModal capture={api.capture} onOutcome={apply} onClose={() => setCaptureOpen(false)} />}
     </div>
@@ -259,9 +259,9 @@ function conflictNotice(conflict: Conflict): string {
   return conflict.message;
 }
 
-type BodyProps = { route: Route; data: V2Project; shown: Shown; narrow: Narrow; actions: V2Actions };
+type BodyProps = { route: Route; data: V2Project; shown: Shown; narrow: Narrow; actions: V2Actions; hash: string };
 
-function Body({ route, data, shown, narrow, actions }: BodyProps) {
+function Body({ route, data, shown, narrow, actions, hash }: BodyProps) {
   switch (route.surface) {
     case "roadmap":
       return <RoadmapView shown={shown} narrow={narrow} actions={actions} />;
@@ -272,7 +272,7 @@ function Body({ route, data, shown, narrow, actions }: BodyProps) {
     case "flags":
       return <FlagsView data={data} />;
     case "item":
-      return <ItemPage key={route.slug} actions={actions} slug={route.slug ?? ""} data={data} />;
+      return <ItemPage key={route.slug} actions={actions} slug={route.slug ?? ""} data={data} doc={docIn(hash)} />;
   }
 }
 

@@ -216,6 +216,35 @@ func SaveFields(loc future.Location, slug string, edits document.FieldEdits, exp
 	return shared.CompareAndWrite(indexPath(dir, slug), expectedHash, out)
 }
 
+// SetTask checks or clears the prompt's task on one line of index.md, under
+// the hash the click was made against, and changes only the byte between its
+// brackets. the lane is left alone, even by the last task. setting what the
+// task already says writes nothing.
+func SetTask(loc future.Location, slug string, line int, checked bool, expectedHash string) error {
+	dir := loc.Dir
+	snap, err := Load(loc)
+	if err != nil {
+		return err
+	}
+	item, err := snap.verifyItem(dir, slug, expectedHash)
+	if err != nil {
+		return err
+	}
+	at := slices.IndexFunc(item.Tasks, func(task model.Task) bool { return task.Line == line })
+	if at < 0 {
+		return &Refusal{Msg: fmt.Sprintf("%s has no task on line %d", indexPath(dir, slug), line)}
+	}
+	if item.Tasks[at].Checked == checked {
+		return nil
+	}
+	out := slices.Clone(item.Raw)
+	out[item.Tasks[at].Offset] = ' '
+	if checked {
+		out[item.Tasks[at].Offset] = 'x'
+	}
+	return shared.CompareAndWrite(indexPath(dir, slug), expectedHash, out)
+}
+
 // Delete removes the item's directory, everything in it included, and every
 // line the order file holds for it. the guards are index.md's hash and the
 // order's version, and nothing more: other files in the directory are not

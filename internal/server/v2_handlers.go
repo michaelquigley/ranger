@@ -88,7 +88,8 @@ func (s *Server) GetV2Item(_ context.Context, params api.GetV2ItemParams) (api.G
 		Summary:    wireV2Summary(item, summary, wireV2Git(git.Known, git.Items[params.Slug])),
 		Slots:      make(api.V2ItemSlots, len(item.Slots)),
 		Vocabulary: wireV2Vocabulary(snap),
-		LinksOut:   wireV2Links(summary.LinksOut), LinksIn: wireV2Links(summary.LinksIn),
+		LinksOut:   append([]string{}, summary.LinksOut...), LinksIn: append([]string{}, summary.LinksIn...),
+		Tasks:     make([]api.V2Task, 0, len(item.Tasks)),
 		HasDesign: item.HasDesign, PlanError: optText(item.PlanError),
 		Stages:           make(api.V2ItemStages, len(item.Stages)),
 		Files:            append([]string{}, item.Files...),
@@ -103,6 +104,9 @@ func (s *Server) GetV2Item(_ context.Context, params api.GetV2ItemParams) (api.G
 		out.FieldDiagnostics = append(out.FieldDiagnostics, api.V2FieldDiagnostic{
 			Field: field.Field, Source: field.Source, Message: field.Message,
 		})
+	}
+	for _, task := range item.Tasks {
+		out.Tasks = append(out.Tasks, api.V2Task{Line: task.Line, Checked: task.Checked})
 	}
 	for name, values := range item.Slots {
 		out.Slots[name] = append([]string{}, values...)

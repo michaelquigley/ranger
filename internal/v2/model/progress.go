@@ -5,9 +5,10 @@ import "strings"
 type Position string
 
 const (
-	NoDesign     Position = "no-design"
-	Designing    Position = "designing"
 	PlanInReview Position = "plan-in-review"
+	// Planned is a plan ready to build outside Building.
+	Planned Position = "planned"
+	// Ready is the same plan in Building.
 	Ready        Position = "ready-to-hand-off"
 	NoStages     Position = "no-stages"
 	CurrentStage Position = "current-stage"
@@ -35,14 +36,13 @@ type Progress struct {
 	Verdict  Verdict
 }
 
-// BuildingProgress follows the plan's order, including missing or invalid
-// stages, which hold their places without contributing any facts.
-func BuildingProgress(item Item) Progress {
+// ItemProgress is what the item's plan and stages record, in any lane, or
+// nothing without a readable plan. it follows the plan's order, including
+// missing or invalid stages, which hold their places without contributing any
+// facts.
+func ItemProgress(item Item) Progress {
 	if item.Plan == nil {
-		if item.HasDesign {
-			return Progress{Position: Designing}
-		}
-		return Progress{Position: NoDesign}
+		return Progress{}
 	}
 
 	plan := item.Plan
@@ -79,7 +79,10 @@ func BuildingProgress(item Item) Progress {
 	case len(plan.Stages) == 0:
 		position = NoStages
 	case strings.HasPrefix(plan.Mercurius, "ready_to_build"):
-		position = Ready
+		position = Planned
+		if item.Lane() == Building {
+			position = Ready
+		}
 	}
 	return Progress{Position: position, Verdict: postedVerdict(Mercurius, plan.Mercurius)}
 }

@@ -17,7 +17,7 @@ func TestV2CLIReadsLeaveRehearsalsUnchanged(t *testing.T) {
 		name, item, queue, detail, needs string
 	}{
 		{"baab", "agent-mcp-score-creation-from-a-local-file", "stage 1 of 1 (file-backed-score-calls): built [terminus: clean rehearsal-run]", "file: stages/file-backed-score-calls.md", "awaiting acceptance"},
-		{"screeningroom", "fullscreen-in-the-client", "2 open of 4", "link in (body): look-and-feel-pass", "nothing needs you"},
+		{"screeningroom", "fullscreen-in-the-client", "2 open of 4", "linked from: look-and-feel pass (look-and-feel-pass) [building]", "nothing needs you"},
 	} {
 		t.Run(project.name, func(t *testing.T) {
 			root := t.TempDir()

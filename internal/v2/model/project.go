@@ -54,14 +54,16 @@ type Flag struct {
 	Item       string
 	Line       int
 	Target     string
-	Relation   Relation
 	Diagnostic string
 }
 
+// ItemSummary is what an item's facts come to within its project. LinksOut
+// names the items its body links to, missing ones included, and LinksIn the
+// items that link to it, each once.
 type ItemSummary struct {
 	Progress Progress
-	LinksOut []Link
-	LinksIn  []Link
+	LinksOut []string
+	LinksIn  []string
 	Needs    []Need
 	Flags    []Flag
 }
@@ -105,20 +107,20 @@ func ComputeProject(items map[string]Item, directories map[string]bool, order []
 		item := items[slug]
 		summary := project.Items[slug]
 		project.Needs = append(project.Needs, summary.Needs...)
-		if item.Lane() == Building {
-			summary.Progress = BuildingProgress(item)
-		}
+		summary.Progress = ItemProgress(item)
 		project.classifyItem(slug, item, stageNames[slug])
-		for _, link := range itemLinks(slug, item, items, directories) {
-			summary.LinksOut = append(summary.LinksOut, link)
-			if link.Target.Project != "" {
+		for _, name := range item.BodyTargets {
+			target := project.Items[name]
+			switch {
+			case target != nil:
+				target.LinksIn = append(target.LinksIn, slug)
+			case directories[name]:
+				// a directory without an item, such as shared attachments.
 				continue
+			default:
+				project.flag(Flag{Kind: MissingLink, Item: slug, Target: name})
 			}
-			if target := project.Items[link.Target.Slug]; target != nil {
-				target.LinksIn = append(target.LinksIn, link)
-			} else {
-				project.flag(Flag{Kind: MissingLink, Item: slug, Target: link.Target.Slug, Relation: link.Relation})
-			}
+			summary.LinksOut = append(summary.LinksOut, name)
 		}
 	}
 	return project
@@ -213,7 +215,7 @@ func (p *Project) classifyItem(itemName string, item Item, stages []string) {
 	if expected := slug.FromTitle(item.Title); item.TitleOK && expected != "" && expected != itemName {
 		p.flag(Flag{Kind: SlugMismatch, Item: itemName, Target: expected})
 	}
-	if p.Items[itemName].Progress.Position == Complete {
+	if item.Lane() == Building && p.Items[itemName].Progress.Position == Complete {
 		p.flag(Flag{Kind: StillBuilding, Item: itemName})
 	}
 	if item.PlanError != "" {
@@ -239,26 +241,4 @@ func (p *Project) flag(flag Flag) {
 		summary := p.Items[flag.Item]
 		summary.Flags = append(summary.Flags, flag)
 	}
-}
-
-func itemLinks(slug string, item Item, items map[string]Item, directories map[string]bool) []Link {
-	var links []Link
-	for _, group := range []struct {
-		relation Relation
-		targets  []Target
-	}{
-		{Includes, item.Includes},
-		{Requires, item.Requires},
-		{BlockedOn, item.BlockedOn},
-	} {
-		for _, target := range group.targets {
-			links = append(links, Link{From: slug, Relation: group.relation, Target: target})
-		}
-	}
-	for _, target := range item.BodyTargets {
-		if _, itemExists := items[target]; itemExists || !directories[target] {
-			links = append(links, Link{From: slug, Relation: BodyLink, Target: Target{Slug: target}})
-		}
-	}
-	return links
 }

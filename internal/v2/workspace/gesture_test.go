@@ -556,3 +556,64 @@ func TestCaptureRefusesASymlinkedDraft(t *testing.T) {
 		t.Errorf("the draft was not left where it was: %v", err)
 	}
 }
+
+// a click changes the one byte of the box it is on: of two tasks worded the
+// same, and of one nested, in a CRLF file that also shows boxes as code.
+func TestSetTask(t *testing.T) {
+	root, _, _ := gestureFixture(t, "screeningroom")
+	file := strings.ReplaceAll("---\ntitle: mark unwatched leaves a resume card\nstate: evaluating\ncreated: 2026-10-15 # é\n---\n\n"+
+		"    - [ ] an example\n\n- [ ] same\n\nprose\n\n- [ ] same\n    - [ ] nested\n\n```\n- [ ] fenced\n```\n\n## Notes\n\n- [ ] later\n", "\n", "\r\n")
+	path := filepath.Join(root, index(unwatched))
+	writeFixtureFile(t, path, file)
+	snap, before := reload(t, root)
+	item := snap.Items[unwatched]
+	if count := item.Checklist(); count != (model.Checklist{Open: 3, Total: 3}) {
+		t.Fatalf("checklist = %+v", count)
+	}
+	set := func(line int, checked bool, hash string) error {
+		return SetTask(at(t, root), unwatched, line, checked, hash)
+	}
+
+	steps := []struct {
+		task     int
+		checked  bool
+		old, new string
+		open     int
+	}{
+		{1, true, "prose\r\n\r\n- [ ] same", "prose\r\n\r\n- [x] same", 2},
+		{2, true, "    - [ ] nested", "    - [x] nested", 1},
+		{1, false, "prose\r\n\r\n- [x] same", "prose\r\n\r\n- [ ] same", 2},
+		{1, true, "prose\r\n\r\n- [ ] same", "prose\r\n\r\n- [x] same", 1},
+		{0, true, "example\r\n\r\n- [ ] same", "example\r\n\r\n- [x] same", 0},
+	}
+	for _, step := range steps {
+		if err := set(item.Tasks[step.task].Line, step.checked, snap.Items[unwatched].Hash); err != nil {
+			t.Fatal(err)
+		}
+		file = strings.Replace(file, step.old, step.new, 1)
+		assertTree(t, root, before, map[string]string{index(unwatched): file})
+		snap, _ = reload(t, root)
+		if got := snap.Items[unwatched]; got.Checklist().Open != step.open || got.Lane() != model.Evaluating {
+			t.Errorf("after %+v: %+v in %s", step, got.Checklist(), got.Lane())
+		}
+	}
+
+	hash := snap.Items[unwatched].Hash
+	if err := set(item.Tasks[0].Line, true, hash); err != nil {
+		t.Errorf("setting it to what it says = %v", err)
+	}
+	var refused *Refusal
+	for _, line := range []int{0, 7, 17, 22, 99} {
+		if err := set(line, true, hash); !errors.As(err, &refused) {
+			t.Errorf("line %d = %v", line, err)
+		}
+	}
+	// a line put in above since the click moves nothing under it.
+	inserted := strings.Replace(file, "    - [ ] an example", "new\r\n\r\n    - [ ] an example", 1)
+	writeFixtureFile(t, path, inserted)
+	var stale *shared.ConflictError
+	if err := set(item.Tasks[0].Line, false, hash); !errors.As(err, &stale) {
+		t.Errorf("a stale click = %v", err)
+	}
+	assertTree(t, root, before, map[string]string{index(unwatched): inserted})
+}

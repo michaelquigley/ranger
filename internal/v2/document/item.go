@@ -1,6 +1,7 @@
 package document
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 
@@ -8,11 +9,9 @@ import (
 	"github.com/michaelquigley/ranger/internal/v2/model"
 )
 
-// itemFields are the core fields and the typed relationships. a project
-// cannot declare a slot with one of these names.
-var itemFields = []string{
-	"title", "state", "created", "since", "tags", "log", "includes", "requires", "blocked_on", "needs",
-}
+// itemFields are the core fields. a project cannot declare a slot with one of
+// these names.
+var itemFields = []string{"title", "state", "created", "since", "tags", "log", "needs"}
 
 // documentReason sorts a frontmatter mapping that could not be read.
 func documentReason(err error) model.DocumentReason {
@@ -28,16 +27,13 @@ func documentReason(err error) model.DocumentReason {
 }
 
 type itemSchema struct {
-	Title     string
-	State     string
-	Created   string
-	Since     string
-	Tags      []string
-	Log       []model.LogEntry
-	Includes  []string
-	Requires  []string
-	BlockedOn []string
-	Needs     []string
+	Title   string
+	State   string
+	Created string
+	Since   string
+	Tags    []string
+	Log     []model.LogEntry
+	Needs   []string
 }
 
 // ParseItem returns the readable fields and the body even when some fields
@@ -45,8 +41,14 @@ type itemSchema struct {
 // vocabulary's slots are read beside the core fields.
 func ParseItem(raw []byte, slug string, vocabulary model.Vocabulary) (model.Item, string) {
 	front, body, err := splitFrontmatter(raw, true)
-	checklist, targets := scanBody(body, slug)
-	item := model.Item{Checklist: checklist, BodyTargets: targets}
+	tasks, targets := scanBody(body, slug)
+	// the body ends the file, so what is before it is the frontmatter.
+	above := raw[:len(raw)-len(body)]
+	for i := range tasks {
+		tasks[i].Line += bytes.Count(above, []byte("\n"))
+		tasks[i].Offset += len(above)
+	}
+	item := model.Item{Tasks: tasks, BodyTargets: targets}
 	if err != nil {
 		item.Diagnostics = []string{err.Error()}
 		item.Document = &model.DocumentError{Reason: model.Fence, Message: err.Error()}
@@ -93,9 +95,6 @@ func ParseItem(raw []byte, slug string, vocabulary model.Vocabulary) (model.Item
 			item.Diagnostics = append(item.Diagnostics, fmt.Sprintf("invalid log stamp: %q", entry.Stamp))
 		}
 	}
-	item.Includes = itemTargets(&item, model.Includes, schema.Includes)
-	item.Requires = itemTargets(&item, model.Requires, schema.Requires)
-	item.BlockedOn = itemTargets(&item, model.BlockedOn, schema.BlockedOn)
 	return item, body
 }
 
@@ -105,17 +104,4 @@ func itemDate(item *model.Item, field, value string) string {
 	}
 	item.Diagnostics = append(item.Diagnostics, fmt.Sprintf("invalid %s date: %q", field, value))
 	return ""
-}
-
-func itemTargets(item *model.Item, relation model.Relation, values []string) []model.Target {
-	var targets []model.Target
-	for _, value := range values {
-		target, ok := model.ParseTarget(value)
-		if !ok {
-			item.Diagnostics = append(item.Diagnostics, fmt.Sprintf("invalid %s target: %q", relation, value))
-			continue
-		}
-		targets = append(targets, target)
-	}
-	return targets
 }

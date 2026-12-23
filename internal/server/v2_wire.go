@@ -24,24 +24,16 @@ func wireV2Order(order v2.OrderFile, git v2.ProjectGitStatus) api.V2Order {
 }
 
 func wireV2Summary(item v2.Item, summary *model.ItemSummary, git api.OptV2GitMark) api.V2ItemSummary {
+	checklist := item.Checklist()
 	out := api.V2ItemSummary{
 		Title: item.Title, State: api.V2State(item.Lane()), Hash: item.Hash,
 		Created: optText(item.Created), Since: optText(item.Since),
-		Tags:     append([]string{}, item.Tags...),
-		Includes: wireV2Targets(item.Includes), Requires: wireV2Targets(item.Requires), BlockedOn: wireV2Targets(item.BlockedOn),
-		Checklist: api.V2Checklist{Open: item.Checklist.Open, Total: item.Checklist.Total},
+		Tags:      append([]string{}, item.Tags...),
+		Checklist: api.V2Checklist{Open: checklist.Open, Total: checklist.Total},
 		Needs:     wireV2Needs(summary.Needs), Flags: wireV2Flags(summary.Flags), Git: git,
 	}
 	if summary.Progress.Position != "" {
 		out.Progress = api.NewOptV2Progress(wireV2Progress(summary.Progress))
-	}
-	return out
-}
-
-func wireV2Targets(targets []model.Target) []string {
-	out := make([]string, 0, len(targets))
-	for _, target := range targets {
-		out = append(out, target.String())
 	}
 	return out
 }
@@ -90,21 +82,7 @@ func wireV2Flags(flags []model.Flag) []api.V2Flag {
 		if flag.Line != 0 {
 			wf.Line = api.NewOptInt(flag.Line)
 		}
-		if flag.Relation != "" {
-			wf.Relation = api.NewOptV2Relation(api.V2Relation(flag.Relation))
-		}
 		out = append(out, wf)
-	}
-	return out
-}
-
-func wireV2Links(links []model.Link) []api.V2Link {
-	out := make([]api.V2Link, 0, len(links))
-	for _, link := range links {
-		out = append(out, api.V2Link{
-			From: link.From, Relation: api.V2Relation(link.Relation),
-			Slug: link.Target.Slug, Project: optText(link.Target.Project),
-		})
 	}
 	return out
 }

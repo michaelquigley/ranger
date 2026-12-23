@@ -8,6 +8,18 @@ CHANGE: **v2 items no longer have built-in `kind`, `subsystems`, `milestone` and
 
 CHANGE: the v2 item editor shows only the fields an item has a value for, with **+ add field** for the rest, so a capture opens as a title and a body. Suggestions open under the field that has the focus.
 
+FEATURE: the tasks in a v2 item's prompt can be checked and cleared on the item page. A click changes the one character between the brackets and nothing else, and leaves the item in its lane. If the file changed since the page read it, the click is refused and the page reloads.
+
+FEATURE: `has:curation` and `no:curation` filter v2 items by whether they ask anything of you, in any lane: a request on the item or a stage, or a built stage waiting for acceptance.
+
+CHANGE: the v2 item page opens on an overview, with the design and the plan on tabs of their own. The plan lists its stages with what each file records and shows one document at a time, and each document has its own address. The less-used fields are under **details**.
+
+CHANGE: v2 cards and Queue rows show the plan's progress, the checklist and the requests in every lane. On a card the request count opens on the requests and a flag on its reason, where the reasons used to show only on hover. An item without a plan no longer reads "no design yet". `ranger roadmap` prints the same detail as `ranger queue`. "ready to hand off", `is:ready` and the still-building flag remain for Building alone, and a plan that is ready in another lane reads "planned".
+
+CHANGE: **v2 items no longer have built-in `includes`, `requires` and `blocked_on` fields.** Say it in the prose with a link. The item page and `ranger show` list the links out of an item and into it, once each, with the lane the other item is in. Old keys stay in the file as unknown material until they are converted by hand.
+
+CHANGE: **the v2 API drops typed links and adds tasks.** `linksOut` and `linksIn` on the item read are lists of slugs. `includes`, `requires` and `blockedOn` are gone from summaries, and `relation` from flags. The item read has `tasks`, and `POST /v2/items/{slug}/task` sets one. Progress comes in every lane, with the position `planned` in and `no-design` and `designing` out.
+
 CHANGE: **the v2 API carries declared fields by name.** The item read has `slots` and `vocabulary` in place of `subsystems`, `source`, `milestone` and `suggestions`, and `kind` is gone from summaries. A structured save takes `one` and `many`, maps from slot name to value, beside `title`, `tags` and `body`. It refuses a slot whose declaration was removed or changed shape since the form was opened.
 
 CHANGE: v2 Roadmap cards and Queue rows mark uncommitted changes with just the red left edge. Hover over the item or open it to see the Git status.

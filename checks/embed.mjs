@@ -4,8 +4,8 @@
 //   node checks/embed.mjs       with ui/dist already built
 //
 // it builds a scratch binary from this tree (go build, never go install),
-// makes five disposable git checkouts, alpha (v1, the server's default),
-// bravo, echo, foxtrot, golf, hotel and india (v2) and charlie (v1), and runs `ranger serve --config` over them
+// makes nine disposable git checkouts, alpha (v1, the server's default),
+// bravo, echo, foxtrot, golf, hotel, india and juliet (v2) and charlie (v1), and runs `ranger serve --config` over them
 // with the config in scratch. a small Node server plays mega: it serves
 // checks/host.html and maps /ranger/{id}/ onto Ranger, giving each project
 // its own module URL. it passes only the embedded build, that project's
@@ -19,7 +19,8 @@
 // hidden, palette and isolation, unmount and remount), then bravo's
 // drags with their answers lost, then charlie's failed convention read,
 // then echo's shared order dragged in standalone Ranger, whole and filtered,
-// then foxtrot's filters against the command line's, then standalone again. lines marked OBSERVED are measurements, not pass/fail steps, and
+// then foxtrot's filters against the command line's, then juliet's items read
+// and acted on, then standalone again. lines marked OBSERVED are measurements, not pass/fail steps, and
 // shots/ in the scratch directory holds screenshots of the embedded views
 // for a look by eye.
 //
@@ -106,7 +107,7 @@ const bravo = project("bravo", {
   "docs/future/signal-review/index.md": v2("Signal review", "evaluating", ["defect", "'C++ & #review'"], "A review of the signals."),
   "docs/future/staged-work/index.md": v2("Staged work", "building", ["epic"], "Work with a plan."),
   "docs/future/staged-work/plan.md": "---\nstages:\n  - one\n---\n\nThe plan's own words.\n",
-  "docs/future/staged-work/stages/one.md": "---\nstatus: built\n---\n\nStage one text from the stage file.\n",
+  "docs/future/staged-work/stages/one.md": "---\nstatus: built\n---\n\nStage one text from the stage file. See [the plan](../plan.md#terms).\n",
 });
 const charlie = project("charlie", {
   [`${roadmap}charlie-lantern.md`]: v1("Charlie lantern", "horizon", ["beacon"], "A lantern on the charlie board."),
@@ -140,7 +141,7 @@ const foxtrot = project("foxtrot", {
   [searchesRel]: oldSearches,
   ...Object.fromEntries(captures.map((slug, i) => [itemRel(slug), filterItem(`Capture ${i + 1}`, "state: inbox", i ? "Later." : "The device goes\n  quiet. alpha")])),
   [itemRel("playback")]: filterItem("Playback", "state: horizon\ntags: [epic, strategic, spike]\nmilestone: beta", "Either this OR that, in beta. See [the cursor](../cursor-drift/index.md)."),
-  [itemRel("cursor-drift")]: filterItem("Cursor drift", "state: pending\ntags: [defect, 'C++ & #review']\nsubsystem: [ui, viewer]\nsource: journal (May)\nrequires: [gone-missing]", 'Say "hi" to C:\\audio.'),
+  [itemRel("cursor-drift")]: filterItem("Cursor drift", "state: pending\ntags: [defect, 'C++ & #review']\nsubsystem: [ui, viewer]\nsource: journal (May)", 'Say "hi" to C:\\audio. See [the log](../gone-missing/index.md).'),
   [itemRel("device-audio")]: filterItem("Device audio", "state: building\ntags: [story]", "A tale of lanterns."),
   "docs/future/device-audio/design.md": "The design.\n",
   "docs/future/device-audio/plan.md": "---\nmercurius: ready_to_build\nstages: [one]\n---\n\nThe plan.\n",
@@ -173,8 +174,33 @@ const india = project("india", {
   "docs/future/.ranger/version.yaml": "version: 2\n",
   [itemRel("lamp")]: lamp,
 });
-const roots = [alpha, bravo, charlie, echo, foxtrot, golf, hotel, india];
-const served = "alpha:true bravo:true charlie:true echo:true foxtrot:true golf:true hotel:true india:true";
+// juliet is where items are read: links, stages, a punchlist, requests.
+const punchlist = [
+  "---", "title: Punchlist", "state: building", `created: ${created}`, "tags: [punchlist]", "---", "",
+  "    - [ ] a code example", "", "Two alike.", "",
+  "- [ ] tighten", "", "Between them.", "", "- [ ] tighten", "    - [ ] the nested one", "",
+  "```", "- [ ] fenced", "```", "", "## Notes", "", "- [ ] a note", "",
+].join("\r\n");
+const surveyIndex = (state) => `---\ntitle: Survey\nstate: ${state}\ncreated: ${created}\nneeds: ["Which harbor first?"]\n---\n\nSee [the soundings](stages/soundings.md) and [the plan](plan.md).\n`;
+const chartStage = (more) => `---\ntitle: Charts\nstatus: built\nterminus: not_clean abc123\n${more}---\n\nDraw them. See [the terms](../plan.md#terms).\n`;
+const kitIndex = (state) => `---\ntitle: Kit\nstate: ${state}\ncreated: ${created}\n---\n\nPack it.\n`;
+const juliet = project("juliet", {
+  "docs/future/.ranger/version.yaml": "version: 2\n",
+  [itemRel("harbor")]: filterItem("Harbor", "state: building", "Beside [the buoy](../buoy/index.md) and [one that is gone](../gone/index.md).\n\n## Notes\n\nThat [same buoy](../buoy/index.md), and [the charts](../survey/stages/charts.md)."),
+  [itemRel("buoy")]: filterItem("Buoy", "state: pending", "It floats."),
+  [itemRel("punchlist")]: punchlist,
+  [itemRel("survey")]: surveyIndex("building"),
+  "docs/future/survey/plan.md": "---\nmercurius: ready_to_build s_1\nstages: [soundings, charts]\n---\n\nThe shared words.\n\n## Terms\n\nAgreed.\n",
+  "docs/future/survey/stages/soundings.md": "---\ntitle: Soundings\nstatus: built\naccepted: 2026-12-02\n---\n\nMeasure them.\n",
+  "docs/future/survey/stages/charts.md": chartStage(""),
+  [itemRel("loose")]: filterItem("Loose", "state: pending", "No plan here."),
+  "docs/future/loose/stages/stray.md": "---\nneeds: [\"Keep this?\"]\n---\n\nA stage nobody listed.\n",
+  [itemRel("kit")]: kitIndex("pending"),
+  "docs/future/kit/plan.md": "---\nmercurius: ready_to_build s_2\nstages: [pack]\n---\n\nPack.\n",
+  "docs/future/kit/stages/pack.md": "---\ntitle: Pack\n---\n\nPack it all.\n",
+});
+const roots = [alpha, bravo, charlie, echo, foxtrot, golf, hotel, india, juliet];
+const served = "alpha:true bravo:true charlie:true echo:true foxtrot:true golf:true hotel:true india:true juliet:true";
 // status is git's porcelain lines, sorted.
 const status = (root) => git(root, "status", "--porcelain").split("\n").filter(Boolean).sort().join("\n");
 const read = (root, rel) => fs.readFileSync(path.join(root, rel), "utf8");
@@ -277,6 +303,7 @@ async function main() {
   await saving(context, page);
   await savedEmbedded(page);
   await fields(page);
+  await reading(page);
   await standalone(page, "after");
 
   check("the host refused no request", violations.length === 0, violations);
@@ -379,7 +406,7 @@ async function standalone(page, when) {
   );
   await page.goto(`${ranger}/p/bravo?filter=lantern`);
   await filteredTo(page, ["lantern-beacon-one", "lantern-beacon-two", "lantern-without-beacon"]);
-  await page.locator("a.v2-card", { hasText: "Lantern beacon one" }).click();
+  await page.locator(".v2-card", { hasText: "Lantern beacon one" }).locator(".card-link").click();
   await page.waitForURL(`${ranger}/p/bravo/i/lantern-beacon-one`);
   await page.locator(".item-title-row h2", { hasText: "Lantern beacon one" }).waitFor();
   await page.goBack();
@@ -481,7 +508,7 @@ async function until(test, ms = 5000) {
 // wait for them. a pane is an embedded view, or the page standalone.
 const filterBox = (pane) => pane.getByRole("combobox", { name: /^filter the/ });
 const listed = (pane) =>
-  pane.locator("a.v2-card, tr.queue-row td:first-child > a.item-link").evaluateAll((els) => els.map((el) => decodeURIComponent(el.href.split("/i/")[1])));
+  pane.locator(".card-link, tr.queue-row td:first-child > a.item-link").evaluateAll((els) => els.map((el) => decodeURIComponent(el.href.split("/i/")[1])));
 async function filteredTo(pane, want) {
   let seen;
   const ok = await until(async () => same((seen = (await listed(pane)).sort()), [...want].sort()));
@@ -552,7 +579,7 @@ async function embeddedV2(context, page) {
   const pane = page.locator("#pane-bravo");
   const beforeBravo = await listeners(page);
   await page.getByRole("button", { name: "Ranger for bravo" }).click();
-  await pane.locator("a.v2-card", { hasText: "Lantern beacon one" }).waitFor();
+  await pane.locator(".v2-card", { hasText: "Lantern beacon one" }).waitFor();
   bravoListeners = minus(await listeners(page), beforeBravo);
   observed("bravo's listener balance on its roadmap", JSON.stringify(bravoListeners));
   check("bravo: mounts the named project, not the server's default", (await pane.getByText("Alpha only card").count()) === 0);
@@ -587,7 +614,7 @@ async function embeddedV2(context, page) {
   await filterBox(pane).fill("lantern tag:beacon");
   await hashIs(page, "#/r/7?filter=lantern+tag%3Abeacon");
   await filteredTo(pane, lanterns);
-  const resultHref = await pane.locator("a.v2-card", { hasText: "Lantern beacon one" }).getAttribute("href");
+  const resultHref = await pane.locator(".v2-card", { hasText: "Lantern beacon one" }).locator(".card-link").getAttribute("href");
   check("bravo: a result's href is a host address", resultHref === "/#/r/7/i/lantern-beacon-one", resultHref);
   await page.getByRole("button", { name: "conversation" }).click();
   await hashIs(page, "#/c/1");
@@ -607,19 +634,37 @@ async function embeddedV2(context, page) {
   check("bravo: the link opens the item in another tab", true);
   await tab.close();
 
-  // a stage section link and a stage file read through the host's fetch
+  // a request's link opens the stage's own text, read through the host's
+  // fetch, and holds when the page is loaded there and when the file changes
   await page.evaluate(() => (location.hash = "#/r/7/i/staged-work"));
-  await pane.getByText("Stage one text from the stage file.").waitFor();
   const stageLink = pane.locator(".needs-block a", { hasText: "one" });
   check("bravo: a section link keeps its fragment inside the route", (await stageLink.getAttribute("href")) === "/#/r/7/i/staged-work#stage-one");
   await stageLink.click();
   await hashIs(page, "#/r/7/i/staged-work#stage-one");
+  await pane.getByText("Stage one text from the stage file.").waitFor();
+  await pane.locator(".item-body").getByRole("link", { name: "the plan" }).click();
+  await hashIs(page, "#/r/7/i/staged-work#plan");
+  await pane.getByText("The plan's own words.").waitFor();
+  await page.goBack();
+  await pane.getByText("Stage one text from the stage file.").waitFor();
+  check("bravo: a stage's link opens the shared plan, and Back the stage", (await page.evaluate(() => location.hash)) === "#/r/7/i/staged-work#stage-one");
+  const direct = await context.newPage();
+  await direct.goto(`${hostOrigin}/#/r/7/i/staged-work#stage-one`);
+  await direct.locator("#pane-bravo").getByText("Stage one text from the stage file.").waitFor();
+  check("bravo: a stage's address opens on it", true);
+  await direct.close();
+  const stageRel = "docs/future/staged-work/stages/one.md";
+  const stageText = read(bravo, stageRel);
+  fs.writeFileSync(path.join(bravo, stageRel), `${stageText}\nAdded on disk.\n`);
+  await pane.getByText("Added on disk.").waitFor();
+  check("bravo: a stage edited on disk shows, with the same stage open", (await page.evaluate(() => location.hash)) === "#/r/7/i/staged-work#stage-one");
+  fs.writeFileSync(path.join(bravo, stageRel), stageText);
   const texts = (await page.evaluate(() => window.host.log)).filter((e) => e.path.includes("/future/bravo/staged-work/"));
   check("bravo: the plan and stage text came through the supplied fetch", texts.some((e) => e.path.endsWith("/stages/one.md")) && texts.some((e) => e.path.endsWith("/plan.md")));
 
   // an edit saved through the supplied fetch
   await page.evaluate(() => (location.hash = "#/r/7?filter="));
-  await pane.locator("a.v2-card", { hasText: "Compass rose" }).click();
+  await pane.locator(".v2-card", { hasText: "Compass rose" }).locator(".card-link").click();
   await hashIs(page, "#/r/7/i/compass-rose");
   await pane.getByRole("button", { name: "edit", exact: true }).click();
   await pane.getByRole("button", { name: "+ add field" }).click();
@@ -640,7 +685,7 @@ async function embeddedV2(context, page) {
   check("bravo: alpha and charlie are clean", status(alpha) === "" && status(charlie) === "");
 
   // a conflicting edit is refused
-  await pane.locator("a.v2-card", { hasText: "Lantern without beacon" }).click();
+  await pane.locator(".v2-card", { hasText: "Lantern without beacon" }).locator(".card-link").click();
   await hashIs(page, "#/r/7/i/lantern-without-beacon");
   await pane.getByRole("button", { name: "edit", exact: true }).click();
   const elsewhere = v2("Lantern without beacon", "pending", ["story", "other"], "Changed by another hand.");
@@ -686,7 +731,7 @@ async function embeddedV2(context, page) {
 
   // palette and isolation
   await page.evaluate(() => (location.hash = "#/r/7?filter="));
-  await pane.locator("a.v2-card", { hasText: "Lantern beacon one" }).waitFor();
+  await pane.locator(".v2-card", { hasText: "Lantern beacon one" }).waitFor();
   const paint = () =>
     page.evaluate(() => {
       const shadow = document.getElementById("pane-bravo").shadowRoot;
@@ -702,8 +747,8 @@ async function embeddedV2(context, page) {
   // the drop mark's colour follows the host's color-scheme. each drag ends
   // on the card's own lane, so nothing is written.
   const held = async () => {
-    const target = pane.locator("a.v2-card", { hasText: "Lantern beacon one" });
-    await pick(page, pane.locator("a.v2-card", { hasText: "Compass rose" }));
+    const target = pane.locator(".v2-card", { hasText: "Lantern beacon one" });
+    await pick(page, pane.locator(".v2-card", { hasText: "Compass rose" }));
     await over(page, target, 0.8);
     const seen = await edges(page, target, 0.5);
     await shot(page, `bravo-drop-${await page.evaluate(() => document.documentElement.className || "light")}`);
@@ -725,7 +770,7 @@ async function embeddedV2(context, page) {
   const onDark = await held();
   check("palette: and pale slate on its dark one", near(onDark, slateOnDark), onDark);
   await shot(page, "bravo-roadmap-dark");
-  await page.evaluate(() => (location.hash = "#/r/7/i/staged-work"));
+  await page.evaluate(() => (location.hash = "#/r/7/i/staged-work#stage-one"));
   await pane.getByText("Stage one text from the stage file.").waitFor();
   await shot(page, "bravo-item-dark");
   await pane.getByRole("button", { name: "edit", exact: true }).click();
@@ -745,7 +790,7 @@ async function embeddedV2(context, page) {
   await pane.getByRole("link", { name: "roadmap", exact: true }).click();
   await midTerm(page, pane, "embedded-roadmap-dark", all, "tag:story");
   await page.evaluate(() => (location.hash = "#/r/7?filter="));
-  await pane.locator("a.v2-card", { hasText: "Lantern beacon one" }).waitFor();
+  await pane.locator(".v2-card", { hasText: "Lantern beacon one" }).waitFor();
   check("palette: and follows the host to its dark palette", dark.bg === "rgb(23, 24, 27)" && dark.text === "rgb(230, 227, 218)" && dark.lane === "rgb(32, 34, 39)", dark);
   await page.getByRole("button", { name: "palette" }).click();
   const isolation = await page.evaluate(() => {
@@ -771,7 +816,7 @@ async function embeddedV2(context, page) {
   );
 
   // a drag across lanes inside the shadow root
-  await drag(page, pane.locator("a.v2-card", { hasText: "Compass rose" }), header(pane, "pending"));
+  await drag(page, pane.locator(".v2-card", { hasText: "Compass rose" }), header(pane, "pending"));
   const moved = await until(() => read(bravo, "docs/future/compass-rose/index.md").includes("state: pending"));
   check("bravo: a card dragged into another lane changes its state", moved);
   check("bravo: the drag went through the supplied fetch", (await page.evaluate(() => window.host.log)).some((e) => e.method === "POST" && e.path.endsWith("/v2/items/compass-rose/state")));
@@ -863,7 +908,7 @@ async function lifecycle(page) {
   const pane = page.locator("#pane-bravo");
   await page.getByRole("button", { name: "Ranger for bravo" }).click();
   await hashIs(page, "#/r/7?filter=");
-  await pane.locator("a.v2-card", { hasText: "Lantern beacon one" }).waitFor();
+  await pane.locator(".v2-card", { hasText: "Lantern beacon one" }).waitFor();
   await page.waitForTimeout(500);
   const projectReads = (reads) => reads.filter((e) => e.path.endsWith("/v2/project")).length;
   const first = projectReads(await quiet(page, "bravo", 6500));
@@ -881,7 +926,7 @@ async function lifecycle(page) {
   check("unmount: bravo's listener adds and removes balance, but React's selectionchange", same(afterUnmount, expected), { expected, afterUnmount });
 
   await page.evaluate(() => window.host.remount("bravo"));
-  await pane.locator("a.v2-card", { hasText: "Lantern beacon one" }).waitFor();
+  await pane.locator(".v2-card", { hasText: "Lantern beacon one" }).waitFor();
   await page.waitForTimeout(500);
   const second = projectReads(await quiet(page, "bravo", 6500));
   observed("bravo project reads in 6.5 s, after remount", second);
@@ -902,15 +947,15 @@ async function lifecycle(page) {
 async function lostAnswers(page) {
   const pane = page.locator("#pane-bravo");
   await page.evaluate(() => (location.hash = "#/r/7?filter="));
-  await pane.locator("a.v2-card", { hasText: "Lantern beacon one" }).waitFor();
+  await pane.locator(".v2-card", { hasText: "Lantern beacon one" }).waitFor();
   const errors = [];
   const onError = (err) => errors.push(String(err));
   page.on("pageerror", onError);
   const item = "docs/future/lantern-beacon-two/index.md";
   const view = orderRel;
-  const card = (title) => pane.locator("a.v2-card", { hasText: title });
+  const card = (title) => pane.locator(".v2-card", { hasText: title });
   const titles = async (state) => {
-    const texts = await lane(pane, state).locator("a.v2-card").allTextContents();
+    const texts = await lane(pane, state).locator(".v2-card").allTextContents();
     return texts.map((t) => ["Lantern beacon one", "Lantern beacon two", "Lantern without beacon", "Compass rose"].find((n) => t.includes(n)));
   };
   const notice = pane.locator(".notice");
@@ -1001,9 +1046,9 @@ async function ordering(page) {
   const surfaces = {
     roadmap: {
       url: `${ranger}/p/echo`,
-      item: (slug) => page.locator("a.v2-card", { hasText: `Item ${slug}` }),
+      item: (slug) => page.locator(".v2-card", { hasText: `Item ${slug}` }),
       header: (state) => page.locator(".lane h2", { hasText: state }),
-      lane: async (state) => slugs(await lane(page, state).locator("a.v2-card").allTextContents()),
+      lane: async (state) => slugs(await lane(page, state).locator(".v2-card").allTextContents()),
     },
     queue: {
       url: `${ranger}/p/echo/queue`,
@@ -1121,7 +1166,7 @@ async function ordering(page) {
     await setup(view, ranks, states);
     const settle = async (state) => {
       if (name === "queue") return over(page, view.header(state));
-      const last = await lane(page, state).locator("a.v2-card").last().boundingBox();
+      const last = await lane(page, state).locator(".v2-card").last().boundingBox();
       const box = await lane(page, state).boundingBox();
       await page.mouse.move(box.x + box.width / 2, (last.y + last.height + box.y + box.height) / 2, { steps: 8 });
       await page.waitForTimeout(150);
@@ -1358,6 +1403,8 @@ async function filtering(page) {
       ["has:flags", "cursor-drift"],
       ["is:ready", "device-audio"],
       ["is:awaiting-acceptance", "beacon"],
+      ["has:curation", "beacon"],
+      ["no:curation has:plan", "device-audio"],
       ["tag:nonsense"],
     ]) {
       await box.fill(expression);
@@ -1411,10 +1458,10 @@ async function filtering(page) {
   check("filter: one Back undoes one continuous edit", filterIn() === "" && (await box.inputValue()) === "");
   await box.fill("playback OR lantern");
   await filteredTo(page, ["playback", "device-audio", "beacon"]);
-  await page.locator("a.v2-card", { hasText: "Beacon" }).locator(".tag-click", { hasText: "spike" }).click();
+  await page.locator(".v2-card", { hasText: "Beacon" }).locator(".tag-click", { hasText: "spike" }).click();
   await filteredTo(page, ["playback", "beacon"]);
   check("filter: a clicked tag narrows all of an OR", (await box.inputValue()) === "(playback OR lantern) tag:spike", await box.inputValue());
-  await page.locator("a.v2-card", { hasText: "Playback" }).locator(".tag-click", { hasText: "epic" }).click({ modifiers: ["Alt"] });
+  await page.locator(".v2-card", { hasText: "Playback" }).locator(".tag-click", { hasText: "epic" }).click({ modifiers: ["Alt"] });
   await filteredTo(page, ["beacon"]);
   check("filter: an alt-click excludes, and neither opens the item", (await box.inputValue()) === "(playback OR lantern) tag:spike -tag:epic" && !page.url().includes("/i/"));
   await page.goBack();
@@ -1451,7 +1498,7 @@ async function filtering(page) {
   // opened it or a link from another item did
   await page.goto(url("roadmap", "say OR beta"));
   await filteredTo(page, ["playback", "cursor-drift"]);
-  await page.locator("a.v2-card", { hasText: "Playback" }).click();
+  await page.locator(".v2-card", { hasText: "Playback" }).locator(".card-link").click();
   await page.getByRole("link", { name: "the cursor" }).click();
   await page.locator(".item-title-row h2", { hasText: "Cursor drift" }).waitFor();
   await page.getByRole("button", { name: "edit", exact: true }).click();
@@ -1465,14 +1512,14 @@ async function filtering(page) {
   );
   await page.goto(url("roadmap", "lantern"));
   await filteredTo(page, ["device-audio", "beacon"]);
-  await page.locator("a.v2-card", { hasText: "Device audio" }).click();
+  await page.locator(".v2-card", { hasText: "Device audio" }).locator(".card-link").click();
   await page.getByRole("button", { name: "edit", exact: true }).click();
   await page.locator("#editor-body").fill("No light in this story now.");
   await page.getByRole("button", { name: "save", exact: true }).click();
   await page.waitForURL(url("roadmap", "lantern"));
   await filteredTo(page, ["beacon"]);
   check("filter: a saved item that no longer matches is gone on return", (await box.inputValue()) === "lantern");
-  await page.locator("a.v2-card", { hasText: "Beacon" }).click();
+  await page.locator(".v2-card", { hasText: "Beacon" }).locator(".card-link").click();
   await page.getByRole("button", { name: "delete item", exact: true }).click();
   await page.locator(".delete-button").click();
   await page.waitForURL(url("roadmap", "lantern"));
@@ -1507,6 +1554,159 @@ async function filtering(page) {
 
   check("filter: the old searches file is left as it was", read(foxtrot, searchesRel) === oldSearches);
   check("filter: filtering wrote nothing else", same(status(foxtrot).split("\n").filter((l) => !l.includes("/beacon/")), [" M docs/future/cursor-drift/index.md", " M docs/future/device-audio/index.md"]), status(foxtrot));
+}
+
+// reading: juliet's items in standalone Ranger. links and stages open the
+// document they name, a punchlist is clicked against the file's bytes, and
+// requests and flags open without a drag or a move to the item.
+async function reading(page) {
+  const at = (slug, doc = "") => `${ranger}/p/juliet/i/${slug}${doc}`;
+  const title = (text) => page.locator(".item-title-row h2", { hasText: text }).waitFor();
+  const show = (view, ...args) => spawnSync(bin, [view, ...args], { cwd: juliet, env: serveEnv, encoding: "utf8" }).stdout;
+  const card = (text) => page.locator(".v2-card", { hasText: text });
+  const facts = page.locator(".item-facts");
+  const links = page.locator(".link-row");
+
+  // a sibling the filter hides, linked twice
+  await page.goto(`${ranger}/p/juliet?filter=harbor+state%3Abuilding`);
+  await filteredTo(page, ["harbor"]);
+  await card("Harbor").locator(".card-link").click();
+  await title("Harbor");
+  const out = await links.first().innerText();
+  check("reading: a sibling linked twice is listed once, with its lane", out.split("Buoy").length === 2 && /Buoy\s+pending/.test(out) && /gone\s+not there/.test(out), out);
+  await page.getByRole("link", { name: "same buoy" }).click();
+  await title("Buoy");
+  const back = await links.first().innerText();
+  check("reading: and the sibling lists the backlink with its lane", /linked from\s+Harbor\s+building/.test(back), back);
+  await page.goBack();
+  await title("Harbor");
+  await page.getByRole("link", { name: "the charts" }).click();
+  await page.getByText("Draw them.").waitFor();
+  check("reading: a link to another item's stage opens that stage", page.url() === at("survey", "#stage-charts"));
+  await page.goBack();
+  await title("Harbor");
+  await page.goBack();
+  await filteredTo(page, ["harbor"]);
+  check("reading: Back returns to the filter", page.url().endsWith("?filter=harbor+state%3Abuilding"));
+
+  // the plan's documents, by address and by link
+  await page.goto(at("survey", "#stage-charts"));
+  await page.getByText("Draw them.").waitFor();
+  check("reading: a stage's address opens on it", (await page.locator(".stage-row.surface-current").innerText()).includes("Charts") && (await page.locator(".item-tabs .surface-current").textContent()) === "plan");
+  const stageHead = await page.locator(".stage-head").innerText();
+  check("reading: the stage's verdict and status are apart", stageHead.includes("terminus: not_clean abc123") && stageHead.includes("built"), stageHead);
+  await shot(page, "reading-stage");
+  await page.getByRole("link", { name: "the terms" }).click();
+  await page.getByText("The shared words.").waitFor();
+  check("reading: ../plan.md#terms opens the shared plan", page.url() === at("survey", "#plan"));
+  await page.getByRole("link", { name: "overview", exact: true }).click();
+  await page.getByText("See the soundings").waitFor();
+  check("reading: the overview has an address without a document", page.url() === at("survey"));
+  await page.goto(at("loose"));
+  await page.locator(".needs-block").getByRole("link", { name: "stray" }).click();
+  await page.getByText("A stage nobody listed.").waitFor();
+  check("reading: a request opens an unlisted stage with no plan.md", (await page.locator(".stage-head").innerText()).includes("Keep this?") && (await page.locator(".stage-row").innerText()).includes("not in the plan"));
+
+  // the punchlist: three tasks, of six lines that look like one
+  const rel = itemRel("punchlist");
+  const boxes = page.locator(".item-body input[type=checkbox]:enabled");
+  await page.goto(at("punchlist"));
+  await title("Punchlist");
+  await shot(page, "reading-punchlist");
+  check("reading: only the prompt's own tasks can be pressed, and they are what is counted", (await boxes.count()) === 3 && (await facts.innerText()).includes("3 open of 3"), await facts.innerText());
+  // crossed is the file with the nth marker checked.
+  const crossed = (text, n) => {
+    let seen = -1;
+    return text.replace(/\[ \]/g, (mark) => (++seen === n ? "[x]" : mark));
+  };
+  await boxes.nth(1).click();
+  const second = crossed(punchlist, 2);
+  check("reading: the second of two alike changes one byte of its own line", await until(() => read(juliet, rel) === second), read(juliet, rel));
+  await until(async () => (await facts.innerText()).includes("2 open of 3"));
+  check("reading: and stays on the item", (await facts.innerText()).includes("2 open of 3") && page.url() === at("punchlist"));
+  await boxes.nth(2).click();
+  const third = crossed(second, 2);
+  check("reading: the nested task changes its own", await until(() => read(juliet, rel) === third), read(juliet, rel));
+  await until(async () => (await facts.innerText()).includes("1 open of 3"));
+  const moved = third.replace("Two alike.", "A line above.\r\n\r\nTwo alike.");
+  await page.route("**/v2/items/punchlist", (route) => route.abort());
+  fs.writeFileSync(path.join(juliet, rel), moved);
+  const refusal = page.waitForResponse((res) => res.url().endsWith("/task"));
+  await boxes.first().click();
+  check("reading: a click on a page the file has left behind is refused", (await refusal).status() === 409 && read(juliet, rel) === moved);
+  await page.locator(".notice").waitFor();
+  await shot(page, "reading-conflict");
+  await page.unrouteAll({ behavior: "wait" });
+  await page.locator(".notice").click();
+  await page.getByText("A line above.").waitFor();
+  await page.waitForTimeout(500);
+  check("reading: and is not sent again", read(juliet, rel) === moved);
+  await boxes.first().click();
+  check("reading: the last task", await until(() => read(juliet, rel) === crossed(moved, 1)), read(juliet, rel));
+  await until(async () => (await facts.innerText()).includes("0 open of 3"));
+  check("reading: finishing the list leaves the item in its lane", (await facts.innerText()).includes("building") && read(juliet, rel).includes("state: building\r\n"));
+
+  // a bare CR starts a line for the page and not for the server, so neither
+  // offers a task
+  fs.writeFileSync(path.join(juliet, rel), "---\ntitle: Punchlist\nstate: building\n---\n\n- [ ] first\r- [ ] second\n- [ ] third\n");
+  await page.getByText("second").waitFor();
+  check("reading: a task after a bare CR cannot be pressed in another's place", (await boxes.count()) === 0 && (await page.locator("li.task-list-item").count()) === 3);
+
+  // progress and requests are the same in any lane
+  const progressOf = (text) => card(text).locator(".card-progress").innerText();
+  for (const state of ["building", "evaluating"]) {
+    fs.writeFileSync(path.join(juliet, itemRel("survey")), surveyIndex(state));
+    await page.goto(`${ranger}/p/juliet?filter=`);
+    await lane(page, state).locator(".v2-card", { hasText: "Survey" }).waitFor();
+    const survey = card("Survey");
+    check(`reading: ${state} shows the plan and its requests`, (await progressOf("Survey")) === "stage 2 of 2, built" && (await survey.locator("summary").textContent()) === "2 requests", await survey.innerText());
+    const cli = show("roadmap", "--filter", "survey");
+    check(`reading: and the CLI in ${state}`, cli.includes("stage 2 of 2") && cli.includes("Which harbor first?") && cli.includes("not_clean abc123"), cli);
+  }
+  const survey = card("Survey");
+  await survey.locator("summary").click();
+  await survey.getByText("Which harbor first?").waitFor();
+  check("reading: the requests open on the card, and the item stays shut", page.url() === `${ranger}/p/juliet?filter=`);
+  await card("Harbor").locator("summary", { hasText: "missing-link" }).click();
+  await card("Harbor").getByText("links to gone, which is not there").waitFor();
+  check("reading: a flag opens on its reason", page.url() === `${ranger}/p/juliet?filter=`);
+  await shot(page, "reading-cards");
+  const label = await survey.locator("summary").boundingBox();
+  await page.mouse.move(label.x + 5, label.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(label.x + 60, label.y + 60, { steps: 8 });
+  check("reading: a press on them starts no drag", (await page.locator(".card-overlay").count()) === 0);
+  await page.mouse.up();
+  check("reading: the open requests hold across a poll", await page.waitForTimeout(2500).then(() => survey.getByText("Which harbor first?").isVisible()));
+  await survey.getByRole("link", { name: "charts" }).click();
+  await page.getByText("Draw them.").waitFor();
+  check("reading: a card's request opens the stage that asks", page.url() === at("survey", "#stage-charts"));
+  await page.goBack();
+  await survey.getByRole("link", { name: "stage 2 of 2" }).click();
+  await page.getByText("Draw them.").waitFor();
+  check("reading: and so does its current stage", page.url() === at("survey", "#stage-charts"));
+
+  // acceptance on disk takes its own request with it
+  fs.writeFileSync(path.join(juliet, "docs/future/survey/stages/charts.md"), chartStage("accepted: 2026-12-03\n"));
+  await page.goto(`${ranger}/p/juliet/queue?filter=soundings`);
+  const row = page.locator(".queue-row");
+  await row.waitFor();
+  check("reading: acceptance leaves the explicit request, and no flag in Evaluating", /every stage accepted/.test(await row.innerText()) && (await row.locator(".need-line").allTextContents()).join() === "Which harbor first?" && (await row.locator(".flag").count()) === 0, await row.innerText());
+  await shot(page, "reading-queue");
+  fs.writeFileSync(path.join(juliet, itemRel("survey")), surveyIndex("building"));
+  await row.locator(".flag-still-building").waitFor();
+  check("reading: still building is a flag in Building", true);
+
+  // a plan ready to build is ready to hand off only in Building
+  for (const [state, words, ready] of [["pending", "planned", []], ["building", "ready to hand off", ["kit"]]]) {
+    fs.writeFileSync(path.join(juliet, itemRel("kit")), kitIndex(state));
+    await page.goto(`${ranger}/p/juliet/queue?filter=kit`);
+    await row.locator(".verdict").waitFor();
+    const said = await row.innerText();
+    const cli = show("queue", "--filter", "kit");
+    check(`reading: a ready plan in ${state} is ${words}`, said.includes(words) && said.includes("mercurius: ready_to_build s_2") && cli.includes(words) && cli.includes("ready_to_build s_2"), { said, cli });
+    check(`reading: and is:ready agrees in ${state}`, same(asked(juliet, "queue", "is:ready").slugs, ready));
+  }
 }
 
 // saving: named filters over golf's items, in standalone Ranger. every write
@@ -1868,7 +2068,7 @@ async function savedEmbedded(page) {
   await hashIs(page, "#/r/7?filter=%28tag%3Abeacon+OR+tag%3Aother%29+-gale");
   await filteredTo(pane, three);
   await shot(page, "bravo-saved");
-  await pane.locator("a.v2-card", { hasText: "Lantern beacon two" }).click();
+  await pane.locator(".v2-card", { hasText: "Lantern beacon two" }).locator(".card-link").click();
   await pane.getByRole("button", { name: "edit", exact: true }).click();
   await pane.locator("#editor-body").fill("Blown out in a gale.");
   await page.getByRole("button", { name: "conversation" }).click();

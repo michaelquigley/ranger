@@ -194,7 +194,7 @@ func TestMetadata(t *testing.T) {
 			}
 		})
 	}
-	for _, name := range strings.Fields("title state created since tags needs log includes requires blocked_on tag has no is design plan flags ready progress curation") {
+	for _, name := range strings.Fields("title state created since tags needs log tag has no is design plan flags ready progress curation") {
 		if _, err := ParseMetadata([]byte("slots:\n  \"" + name + "\": {one: []}\n")); err == nil || !strings.Contains(err.Error(), name+" is one of Ranger's own names") {
 			t.Errorf("a slot named %s = %v", name, err)
 		}

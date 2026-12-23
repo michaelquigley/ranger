@@ -1,5 +1,8 @@
 ---
 title: Read and act on an item
+status: built
+terminus: not_clean df337d6507ed
+accepted: 2026-12-23
 ---
 
 ## Stage 2
