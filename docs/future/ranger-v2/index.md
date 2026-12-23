@@ -8,7 +8,11 @@ created: 2026-11-24
 
 Evaluate the [v2 convention](../../current/v2-convention.md) on Ranger's own roadmap before moving other projects over. Roadmap and Queue now share one order and the same collection. Use saved filters to see whether the fields on an item are enough to find and prioritize the work.
 
-Next, review the shape of an item against [v2 in use](../v2-in-use-findings/index.md) and the [field notes from Mega](../field-notes-from-megas-roadmap/index.md). Pay particular attention to how an epic relates to its stories, what a punchlist needs, and how we tell when an item in Evaluating is ready to close.
+Next, [simplify v2 items](../simplify-v2-items/index.md). Try the design against [v2 in use](../v2-in-use-findings/index.md) and the [field notes from Mega](../field-notes-from-megas-roadmap/index.md). An agent should be able to read a neighboring item and write the next one.
+
+## Proposed fields on Roadmap and Queue
+
+Try one expression in both views. Can we switch from prioritizing a release to answering curation requests with just a saved filter? Can the same editor handle a bare capture and a fully classified item?
 
 ## Filters to watch
 
