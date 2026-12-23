@@ -86,9 +86,11 @@ func TestV2ProjectCarriesUnrankedItems(t *testing.T) {
 func TestV2ProjectAnswersAFilter(t *testing.T) {
 	root := t.TempDir()
 	writeFuture(t, root, ".ranger/version.yaml", "version: 2\n")
-	writeFuture(t, root, "alpha/index.md", "---\ntitle: Alpha\nstate: pending\ncreated: 2026-12-10\ntags: ['C++ & #review']\n---\nLantern words.\n")
+	writeFuture(t, root, ".ranger/metadata.yaml", "slots:\n  area:\n    one: []\n")
+	writeFuture(t, root, "alpha/index.md", "---\ntitle: Alpha\nstate: pending\ncreated: 2026-12-10\narea: attic\ntags: ['C++ & #review']\n---\nLantern words.\n")
 	writeFuture(t, root, "bravo/index.md", "---\ntitle: Bravo\nstate: pending\ncreated: 2026-12-11\ntags: [defect]\n---\n")
 	client := v2FixtureClient(t, config.ProjectRef{Root: root, Name: "trial"})
+	standard := []string{"tags", "progress", "curation"}
 	ask := func(filter api.OptString) *api.V2Project {
 		t.Helper()
 		res, err := client.GetV2Project(context.Background(), api.GetV2ProjectParams{Project: "trial", Filter: filter})
@@ -98,6 +100,10 @@ func TestV2ProjectAnswersAFilter(t *testing.T) {
 		}
 		if len(project.Items) != 2 || !slices.Equal(laneItems(project.Queue, api.V2StatePending), []string{"alpha", "bravo"}) {
 			t.Errorf("filter %q left the project short: %+v", filter.Value, project.Queue)
+		}
+		if !slices.Equal(project.FieldNames, []string{"tags", "area", "progress", "curation"}) || !slices.Equal(project.Fields, standard) ||
+			!slices.Equal(project.Items["alpha"].Slots["area"], []string{"attic"}) || project.Items["bravo"].Slots == nil {
+			t.Errorf("filter %q: fields = %q, %q, %+v", filter.Value, project.FieldNames, project.Fields, project.Items)
 		}
 		for _, term := range []string{`tag:"C++ & #review"`, "tag:defect", "no:tag", "is:ready"} {
 			if !slices.Contains(project.Terms, term) {
@@ -110,22 +116,27 @@ func TestV2ProjectAnswersAFilter(t *testing.T) {
 		t.Errorf("a read without a filter = %+v", project.Filter.Value)
 	}
 	for _, tt := range []struct {
-		expression string
-		want       []string
+		expression   string
+		want, fields []string
 	}{
-		{"", []string{"alpha", "bravo"}},
-		{`tag:"C++ & #review"`, []string{"alpha"}},
-		{"lantern OR tag:defect ", []string{"alpha", "bravo"}},
-		{"tag:epic", []string{}},
+		{"", []string{"alpha", "bravo"}, standard},
+		{`tag:"C++ & #review"`, []string{"alpha"}, standard},
+		{"lantern OR tag:defect ", []string{"alpha", "bravo"}, standard},
+		{"tag:epic", []string{}, standard},
+		{"| area tags", []string{"alpha", "bravo"}, []string{"area", "tags"}},
+		{"tag:defect |", []string{"bravo"}, []string{}},
 	} {
 		got := ask(api.NewOptString(tt.expression)).Filter.Value
-		if got.Expression != tt.expression || got.Matches == nil || !slices.Equal(got.Matches, tt.want) || got.Error.Set {
+		if got.Expression != tt.expression || got.Matches == nil || !slices.Equal(got.Matches, tt.want) || got.Error.Set ||
+			got.Fields == nil || !slices.Equal(got.Fields, tt.fields) {
 			t.Errorf("filter %q = %+v, want %q", tt.expression, got, tt.want)
 		}
 	}
-	got := ask(api.NewOptString("alpha kindly:epic")).Filter.Value
-	if got.Matches != nil || got.Error.Value.Column != 7 || got.Error.Value.Message == "" {
-		t.Errorf("an unknown field = %+v", got)
+	for expression, column := range map[string]int{"alpha kindly:epic": 7, "alpha | kindly": 9} {
+		got := ask(api.NewOptString(expression)).Filter.Value
+		if got.Matches != nil || got.Fields != nil || got.Error.Value.Column != column || got.Error.Value.Message == "" {
+			t.Errorf("filter %q = %+v", expression, got)
+		}
 	}
 }
 

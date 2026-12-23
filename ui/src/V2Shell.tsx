@@ -43,8 +43,8 @@ export type V2Actions = {
 // project and the tab: no mark, no selector, no index and no title.
 //
 // the roadmap and the queue each have a filter, which is in the address. the
-// reads carry it and the server answers it, so what a view shows and the
-// project it shows come from one read. the shell remembers each view's filter
+// reads carry it and the server answers it, so what a view shows, the fields
+// it shows and the project come from one read. the shell remembers each view's filter
 // while it is mounted, and the links between surfaces carry it. an address
 // that names no filter gets the one remembered or, the first time, the view's
 // default, and says so from then on.
@@ -232,6 +232,7 @@ export function V2Shell({ project }: { project: string }) {
           apply={applyFilters}
           onRenamed={followRename}
           terms={data?.terms ?? []}
+          fieldNames={data?.fieldNames ?? []}
           count={shown ? tally(shown, shown.selected?.size ?? 0, Object.keys(shown.project.items).length) : ""}
           error={now?.answered ? now.project.filter?.error : undefined}
         />

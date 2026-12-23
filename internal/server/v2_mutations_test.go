@@ -213,7 +213,7 @@ func TestV2FieldSaveOverHTTP(t *testing.T) {
 		t.Fatalf("save = %#v, %v", res, err)
 	}
 	saved := readV2Item(t, client, "screen", fullscreen)
-	if !slices.Equal(saved.Slots["milestone"], []string{"v0.1.x"}) || saved.Hash == item.Hash || project.Items[fullscreen].Hash != saved.Hash {
+	if !slices.Equal(saved.Summary.Slots["milestone"], []string{"v0.1.x"}) || saved.Hash == item.Hash || project.Items[fullscreen].Hash != saved.Hash {
 		t.Errorf("saved item = %+v", saved)
 	}
 	want := strings.Replace(item.Content, "  - dfw:window-fullscreen\n", "  - dfw:window-fullscreen\nmilestone: v0.1.x\n", 1)

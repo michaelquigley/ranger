@@ -48,8 +48,21 @@ func fieldsOf(vocabulary model.Vocabulary) []field {
 	return fields
 }
 
-// Reserved reports whether a filter already gives name a meaning, or is about
-// to, so a project cannot declare a slot with it.
+// Standard is what a filter with no | shows. one with nothing after its |
+// shows no fields at all.
+func Standard() []string { return []string{"tags", "progress", "curation"} }
+
+// Fields lists every name a filter can show after its |: the tags, the
+// project's slots as they are declared, then what Ranger works out.
+func Fields(vocabulary model.Vocabulary) []string {
+	fields := []string{"tags"}
+	for _, slot := range vocabulary.Slots {
+		fields = append(fields, slot.Name)
+	}
+	return append(fields, "progress", "curation")
+}
+
+// Reserved reports whether a filter already gives name a meaning, so a project cannot declare a slot with it.
 func Reserved(name string) bool {
 	return slices.Contains([]string{"has", "no", "is", "progress"}, name) ||
 		slices.ContainsFunc(core, func(f field) bool { return f.name == name }) ||

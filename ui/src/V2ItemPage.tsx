@@ -328,7 +328,7 @@ function Details({ item, slug }: { item: V2Item; slug: string }) {
     <div className="meta-block">
       {summary.created && <Field label="created">{summary.created}</Field>}
       {item.vocabulary.slots.map(({ name, many }) => {
-        const values = (itemOf(item.slots, name) ?? []).filter((value) => value.trim());
+        const values = (itemOf(item.summary.slots, name) ?? []).filter((value) => value.trim());
         if (values.length === 0) return null;
         return (
           <Field key={name} label={name} mono={!many}>

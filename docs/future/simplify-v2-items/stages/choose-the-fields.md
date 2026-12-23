@@ -1,5 +1,8 @@
 ---
 title: Choose the fields in both views
+status: built
+terminus: clean 369a98a25f66
+accepted: 2026-12-23
 ---
 
 ## Stage 3

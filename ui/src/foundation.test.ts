@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { V2SavedFilters } from "./api";
-import { before, choose, describes, detached, opening, whole, type Foundation } from "./foundation";
+import { choose, columnOn, describes, detached, lineOf, opening, retyped, whole, type Foundation, type Working } from "./foundation";
 
 const direction = "tag:epic OR tag:strategic";
 const on = (rest: string, expression = direction): Foundation => ({ name: "Direction", expression, rest });
@@ -34,11 +34,57 @@ describe("whole", () => {
     expect(whole(on("(a OR b"))).toBe(`(${direction}) (a OR b`);
   });
 
-  it("counts the characters ahead of the added terms", () => {
-    for (const rest of ["é kin:x", "a OR kin:x"]) {
-      const text = whole(on(rest, "tag:é OR b"));
-      expect([...text].slice(before(on(rest, "tag:é OR b"))).join("").startsWith(rest)).toBe(true);
+  it("leaves the listed fields last, once", () => {
+    expect(whole(on("", "| tags"))).toBe("| tags");
+    expect(whole(on("a OR b", "| tags"))).toBe("a OR b | tags");
+    expect(whole(on("subsystem:ui", `${direction} | tags`))).toBe(`(${direction}) subsystem:ui | tags`);
+  });
+});
+
+describe("the line", () => {
+  const working = (rest: string, expression: string): Working => ({ text: whole(on(rest, expression)), foundation: on(rest, expression) });
+
+  it("holds the added terms and the fields, with room to type ahead of them", () => {
+    expect(lineOf({ text: "a | b" })).toBe("a | b");
+    expect(lineOf(working("a", direction))).toBe("a");
+    expect(lineOf(working("", "| tags"))).toBe(" | tags");
+    expect(lineOf(working("a", `${direction} | tags`))).toBe("a | tags");
+  });
+
+  it("keeps the foundation while only its terms change", () => {
+    const from = working("", `${direction} | tags`);
+    for (const [next, rest] of [["a | tags", "a"], ["a  | tags", "a "], ["a| tags", "a"], [" | tags", ""], [`tag:"x | tags`, `tag:"x`]]) {
+      expect(retyped(from, next, 1)).toEqual({ to: working(rest, `${direction} | tags`), caret: 1 });
     }
+  });
+
+  it("becomes ordinary text when its fields are edited, the caret where it was", () => {
+    const after = (from: Working, next: string, caret: number) => {
+      const { to, caret: at } = retyped(from, next, caret);
+      expect(to.foundation).toBeUndefined();
+      return `${to.text.slice(0, at)}^${to.text.slice(at)}`;
+    };
+    expect(after(working("", "| tags"), " | tagsx", 8)).toBe("| tagsx^");
+    expect(after(working("a", "| tags"), "a | t", 5)).toBe("a | t^");
+    expect(after(working("a", `${direction} | tags`), "a | xtags", 5)).toBe(`(${direction}) a | x^tags`);
+    expect(after(working("", `${direction} | tags`), " | tags p", 9)).toBe(`${direction} | tags p^`);
+    expect(after(working("a", "tag:epic"), "a | tags", 8)).toBe("tag:epic a | tags^");
+  });
+
+  it("places a diagnostic where the operator sees it", () => {
+    const at = (rest: string, expression: string, mark: string) => {
+      const from = working(rest, expression);
+      const column = [...from.text.slice(0, from.text.indexOf(mark))].length + 1;
+      return [...lineOf(from)].slice(columnOn(from, column) - 1).join("");
+    };
+    for (const rest of ["é kin:x", "a OR kin:x"]) {
+      expect(at(rest, "tag:é OR b", "kin")).toBe("kin:x");
+      expect(at(rest, "tag:é OR b | tags", "kin")).toBe("kin:x | tags");
+      expect(at(rest, "tag:é OR b | tags gone", "gone")).toBe("gone");
+      expect(at(rest, "| tags gone", "kin")).toBe("kin:x | tags gone");
+    }
+    expect(at("", "tag:é | tags gone", "gone")).toBe("gone");
+    expect(columnOn(working("", "tag:a kin:b"), 7)).toBe(7);
   });
 });
 
@@ -53,6 +99,12 @@ describe("detached", () => {
 
   it("leaves the added terms alone when the copy is emptied", () => {
     expect(detached(on("a OR b"), " ")).toEqual({ text: "a OR b", shift: 0 });
+  });
+
+  it("keeps the fields", () => {
+    expect(detached(on("a", `${direction} | tags`), "tag:epic")).toEqual({ text: "(tag:epic) a | tags", shift: 1 });
+    expect(detached(on("", "tag:epic | tags"), "tag:epi")).toEqual({ text: "tag:epi | tags", shift: 0 });
+    expect(detached(on("", "tag:epic | tags"), "")).toEqual({ text: "| tags", shift: 0 });
   });
 });
 

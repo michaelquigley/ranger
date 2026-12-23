@@ -124,6 +124,39 @@ func TestSelection(t *testing.T) {
 	}
 }
 
+// what is after the | says what to show, and never what to select.
+func TestFields(t *testing.T) {
+	const everything = "built capture defect epic ready"
+	for _, tt := range []struct{ expression, want, fields string }{
+		{"", everything, "tags progress curation"},
+		{"tag:epic", "epic", "tags progress curation"},
+		{"|", everything, ""},
+		{" | ", everything, ""},
+		{"| milestone", everything, "milestone"},
+		{"| curation tags  subsystem", everything, "curation tags subsystem"},
+		{"tag:epic|milestone", "epic", "milestone"},
+		{`"OR"|`, "epic", ""},
+		{"(tag:epic OR tag:defect)| source", "defect epic", "source"},
+		{"tag:nonsense | progress", "", "progress"},
+		{`"|" | progress`, "", "progress"},
+		{`tag:"a|b" OR tag:epic`, "epic", "tags progress curation"},
+	} {
+		parsed, err := Parse(tt.expression, declared)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.expression, err)
+		}
+		if parsed.Fields == nil || strings.Join(parsed.Fields, " ") != tt.fields {
+			t.Errorf("%s shows %q, want %s", tt.expression, parsed.Fields, tt.fields)
+		}
+		if got := strings.Join(matching(t, tt.expression), " "); got != tt.want {
+			t.Errorf("%s = %q, want %q", tt.expression, got, tt.want)
+		}
+	}
+	if got := strings.Join(Fields(declared), " "); got != "tags subsystem milestone source area progress curation" {
+		t.Errorf("the fields to show are %s", got)
+	}
+}
+
 // only work in Building is ready to hand off.
 func TestReadyIsBuilding(t *testing.T) {
 	parsed, err := Parse("is:ready", declared)
@@ -166,6 +199,18 @@ func TestDiagnosticsNameThePlace(t *testing.T) {
 		{"no:kind", 1, "no:kind is not a condition"},
 		{"-is:done", 2, "is:done is not a condition. is: takes ready, awaiting-acceptance"},
 		{"no:ready", 1, "design, plan, flags"},
+		{"audio OR | tags", 10, "ends where a term should be"},
+		{"(audio | tags", 1, "never closed"},
+		{"tag:|tags", 1, "tag: needs a value"},
+		{"é | tags kind", 10, "kind is not a field to show. after | write any of tags, subsystem, milestone, source, area, progress, curation"},
+		{"| tag", 3, "tag is not a field to show"},
+		{"| tag:epic", 3, "tag:epic is not a field to show"},
+		{`| "tags"`, 3, `"tags" is not a field to show`},
+		{"| (tags)", 3, "( is not a field to show"},
+		{"| tags OR progress", 8, "OR is not a field to show"},
+		{"| tags progress tags", 17, "tags is already listed"},
+		{"a | tags | progress", 10, "one |"},
+		{"kind:a | nonsense", 1, "kind is not a field"},
 	} {
 		_, problem := Parse(tt.expression, declared)
 		if problem == nil || problem.Column != tt.column || !strings.Contains(problem.Message, tt.message) {
@@ -180,12 +225,12 @@ func TestTermsAreReadyToUse(t *testing.T) {
 	for _, slug := range []string{"capture", "epic", "defect", "ready", "built"} {
 		items = append(items, collection[slug].Item)
 	}
-	odd := model.Item{State: model.Pending, Tags: []string{`a\b "c"`, `a\b`, "-x", `"`}}
+	odd := model.Item{State: model.Pending, Tags: []string{`a\b "c"`, `a\b`, "-x", `"`, "a|b"}}
 	collection["odd"] = subject(odd, "", model.ItemSummary{})
 	defer delete(collection, "odd")
 	terms := Terms(append(items, odd), declared)
 	for _, want := range []string{
-		"state:inbox", "tag:epic", `tag:"C++ & #review"`, `tag:"a\\b \"c\""`, `tag:a\b`, "tag:-x", `tag:"\""`,
+		"state:inbox", "tag:epic", `tag:"C++ & #review"`, `tag:"a\\b \"c\""`, `tag:a\b`, "tag:-x", `tag:"\""`, `tag:"a|b"`,
 		"subsystem:ui", `source:"journal (May)"`, "has:tag", "no:design", "is:awaiting-acceptance",
 		"has:area", "tag:punchlist", "area:north", `milestone:"v1 (late)"`,
 	} {

@@ -593,17 +593,23 @@ export interface components {
             };
             /** @description the filter terms worth offering for this project, each ready to put in an expression: each field's values, suggested or in use, then the conditions. */
             terms: string[];
+            /** @description the names worth offering after a filter's |: tags, the project's slots, progress and curation. */
+            fieldNames: string[];
+            /** @description what a view shows beside each title when its filter has no |, in order. */
+            fields: string[];
             filter?: components["schemas"]["v2Filter"];
             savedFilters: components["schemas"]["v2SavedFilters"];
             needs: components["schemas"]["v2Need"][];
             flags: components["schemas"]["v2Flag"][];
         };
-        /** @description the answer to one filter expression, over the same read as the rest of the project. it carries matches, or an error and no matches. */
+        /** @description the answer to one filter expression, over the same read as the rest of the project. it carries matches and fields, or an error and neither. */
         v2Filter: {
             /** @description the expression as it was asked. */
             expression: string;
             /** @description the slugs it selects, by slug. empty when it selects none. */
             matches?: string[];
+            /** @description what to show beside each title, in order. empty when it asks for titles alone. */
+            fields?: string[];
             error?: components["schemas"]["v2FilterError"];
         };
         /** @enum {string} */
@@ -656,6 +662,10 @@ export interface components {
             created?: string;
             since?: string;
             tags: string[];
+            /** @description the declared slots this item holds a readable value for, by name. a slot declared as one value has one entry. */
+            slots: {
+                [key: string]: string[];
+            };
             checklist: components["schemas"]["v2Checklist"];
             progress?: components["schemas"]["v2Progress"];
             needs: components["schemas"]["v2Need"][];
@@ -711,10 +721,6 @@ export interface components {
             fieldDiagnostics: components["schemas"]["v2FieldDiagnostic"][];
             vocabulary: components["schemas"]["v2Vocabulary"];
             summary: components["schemas"]["v2ItemSummary"];
-            /** @description the declared slots this item holds a readable value for, by name. a slot declared as one value has one entry. */
-            slots: {
-                [key: string]: string[];
-            };
             log?: components["schemas"]["logEntry"][];
             /** @description the prompt's tasks, which the summary's checklist counts. */
             tasks: components["schemas"]["v2Task"][];

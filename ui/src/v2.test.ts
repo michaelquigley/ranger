@@ -23,6 +23,7 @@ function summary(over: Partial<V2ItemSummary> = {}): V2ItemSummary {
     state: "building",
     hash: "h",
     tags: [],
+    slots: {},
     checklist: { open: 0, total: 0 },
     needs: [],
     flags: [],
@@ -42,7 +43,6 @@ function item(over: Partial<V2Item> = {}): V2Item {
     files: [],
     tasks: [],
     fieldDiagnostics: [],
-    slots: {},
     vocabulary: { slots: [], problems: [] },
     ...over,
   };

@@ -61,11 +61,11 @@ func newViewCommand(name model.ViewName, short string) *cobra.Command {
 					return err
 				}
 			}
-			printView(out, project, name, project.Matching(parsed))
+			printView(out, project, name, parsed)
 			return nil
 		})
-	cmd.Flags().StringVar(&expression, "filter", "", "show only the items an expression selects, such as 'tag:defect -state:inbox'")
-	cmd.Flags().StringVar(&saved, "saved", "", "show only the items a filter saved under this name selects")
+	cmd.Flags().StringVar(&expression, "filter", "", "show the items an expression selects and, after a |, the fields it lists, such as 'tag:defect -state:inbox | tags progress'")
+	cmd.Flags().StringVar(&saved, "saved", "", "show the items and the fields of a filter saved under this name")
 	cmd.MarkFlagsMutuallyExclusive("filter", "saved")
 	return cmd
 }
@@ -130,10 +130,10 @@ func printOrder(out io.Writer, project loaded) {
 	}
 }
 
-// printView lists the items in matching, each lane in the order the whole
-// project gives it.
-func printView(out io.Writer, project loaded, name model.ViewName, matching []string) {
-	snapshot, lanes := project.Snapshot, project.Project.Roadmap
+// printView lists the items the expression selects with the fields it lists,
+// each lane in the order the whole project gives it.
+func printView(out io.Writer, project loaded, name model.ViewName, expression filter.Expression) {
+	matching, lanes := project.Matching(expression), project.Project.Roadmap
 	if name == model.Queue {
 		lanes = project.Project.Queue
 	}
@@ -149,41 +149,58 @@ func printView(out io.Writer, project loaded, name model.ViewName, matching []st
 		shown = true
 		fmt.Fprintf(out, "%s:\n", lane.State)
 		for _, slug := range items {
-			item, summary := snapshot.Items[slug], snapshot.Project.Items[slug]
-			fmt.Fprintf(out, "  - %s", v2ItemLabel(slug, item.Title))
-			if len(item.Tags) > 0 {
-				fmt.Fprintf(out, " [%s]", strings.Join(item.Tags, ", "))
-			}
-			if len(summary.Needs) > 0 {
-				fmt.Fprint(out, " [needs you]")
-			}
-			if len(summary.Flags) > 0 {
-				fmt.Fprint(out, " [flagged]")
-			}
-			fmt.Fprintln(out)
-			printProgress(out, item, summary)
+			fmt.Fprintf(out, "  - %s\n", strings.Join(itemLines(project.Snapshot, slug, expression.Fields), "\n    "))
 		}
 	}
 	switch {
 	case shown:
-	case len(snapshot.Items) > 0:
+	case len(project.Items) > 0:
 		fmt.Fprintln(out, "no matching items")
 	default:
 		fmt.Fprintln(out, "no items")
 	}
 }
 
-// printProgress says how far an item has got and what it waits on.
-func printProgress(out io.Writer, item workspace.Item, summary *model.ItemSummary) {
-	if summary.Progress.Position != "" {
-		fmt.Fprintf(out, "    %s\n", progressLabel(summary.Progress))
+// itemLines is an item's title and its fields, in the order they are listed.
+// tags and slots share the title's line until progress or curation, which take
+// lines of their own.
+func itemLines(snapshot *workspace.Snapshot, slug string, fields []string) []string {
+	item, summary := snapshot.Items[slug], snapshot.Project.Items[slug]
+	lines := []string{v2ItemLabel(slug, item.Title)}
+	if len(summary.Flags) > 0 {
+		lines[0] += " [flagged]"
 	}
-	if count := item.Checklist(); count.Total > 0 {
-		fmt.Fprintf(out, "    %d open of %d\n", count.Open, count.Total)
+	short := func(text string) {
+		if len(lines) == 1 {
+			lines[0] += " [" + text + "]"
+		} else {
+			lines = append(lines, "["+text+"]")
+		}
 	}
-	for _, need := range summary.Needs {
-		fmt.Fprintf(out, "    %s\n", needLabel(need))
+	for _, field := range fields {
+		switch field {
+		case "tags":
+			if len(item.Tags) > 0 {
+				short(strings.Join(item.Tags, ", "))
+			}
+		case "progress":
+			if summary.Progress.Position != "" {
+				lines = append(lines, progressLabel(summary.Progress))
+			}
+			if count := item.Checklist(); count.Total > 0 {
+				lines = append(lines, fmt.Sprintf("%d open of %d", count.Open, count.Total))
+			}
+		case "curation":
+			for _, need := range summary.Needs {
+				lines = append(lines, needLabel(need))
+			}
+		default:
+			if values := item.Slots[field]; len(values) > 0 {
+				short(field + ": " + strings.Join(values, ", "))
+			}
+		}
 	}
+	return lines
 }
 
 // printLink names a linked item with the lane it is in now.

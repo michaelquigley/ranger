@@ -8,6 +8,10 @@ CHANGE: **v2 items no longer have built-in `kind`, `subsystems`, `milestone` and
 
 CHANGE: the v2 item editor shows only the fields an item has a value for, with **+ add field** for the rest, so a capture opens as a title and a body. Suggestions open under the field that has the focus.
 
+FEATURE: a v2 filter can list the fields to show. After one `|`, name `tags`, any declared slot, `progress` or `curation` in the order they should appear, as in `has:milestone | milestone tags`. Roadmap cards, Queue columns and the CLI's `--filter` and `--saved` all follow the list. A list alone, such as `| tags milestone`, can be saved and used as a view's default. A filter with no `|` shows `tags progress curation`. Slot values on a card or row can be clicked like tags to narrow the view.
+
+CHANGE: `ranger roadmap` and `ranger queue` print `[flagged]` right after an item's name and no longer print `[needs you]`, since the requests are listed below it.
+
 FEATURE: the tasks in a v2 item's prompt can be checked and cleared on the item page. A click changes the one character between the brackets and nothing else, and leaves the item in its lane. If the file changed since the page read it, the click is refused and the page reloads.
 
 FEATURE: `has:curation` and `no:curation` filter v2 items by whether they ask anything of you, in any lane: a request on the item or a stage, or a built stage waiting for acceptance.
@@ -20,7 +24,9 @@ CHANGE: **v2 items no longer have built-in `includes`, `requires` and `blocked_o
 
 CHANGE: **the v2 API drops typed links and adds tasks.** `linksOut` and `linksIn` on the item read are lists of slugs. `includes`, `requires` and `blockedOn` are gone from summaries, and `relation` from flags. The item read has `tasks`, and `POST /v2/items/{slug}/task` sets one. Progress comes in every lane, with the position `planned` in and `no-design` and `designing` out.
 
-CHANGE: **the v2 API carries declared fields by name.** The item read has `slots` and `vocabulary` in place of `subsystems`, `source`, `milestone` and `suggestions`, and `kind` is gone from summaries. A structured save takes `one` and `many`, maps from slot name to value, beside `title`, `tags` and `body`. It refuses a slot whose declaration was removed or changed shape since the form was opened.
+CHANGE: **the v2 API carries declared fields by name.** Summaries have `slots` and the item read has `vocabulary` in place of `subsystems`, `source`, `milestone` and `suggestions`, and `kind` is gone from summaries. A structured save takes `one` and `many`, maps from slot name to value, beside `title`, `tags` and `body`. It refuses a slot whose declaration was removed or changed shape since the form was opened.
+
+CHANGE: the v2 project read lists the fields to show. `fieldNames` is what can follow a filter's `|`, `fields` is the standard list, and an answered `filter` carries its own `fields` beside `matches`.
 
 CHANGE: v2 Roadmap cards and Queue rows mark uncommitted changes with just the red left edge. Hover over the item or open it to see the Git status.
 

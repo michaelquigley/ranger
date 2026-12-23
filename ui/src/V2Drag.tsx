@@ -93,7 +93,9 @@ export function useViewDrag(name: ViewName, live: Shown, actions: V2Actions) {
 
   const onDragStart = (e: DragStartEvent) => {
     // a drag begun before the last one settled still shows what it showed.
-    const from = live.answered ? live : { ...live, selected: live.selected ?? held?.selected };
+    // the items and the fields stay, and the project is the write's fresh one,
+    // whose order and hashes the next drop is checked against.
+    const from = live.answered || !held ? live : { ...held, project: live.project };
     snapshot.current = from;
     setHeld(from);
     setActive(String(e.active.id));

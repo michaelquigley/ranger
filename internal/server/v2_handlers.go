@@ -6,6 +6,7 @@ import (
 
 	"github.com/michaelquigley/ranger/internal/api"
 	"github.com/michaelquigley/ranger/internal/future"
+	"github.com/michaelquigley/ranger/internal/v2/filter"
 	v2 "github.com/michaelquigley/ranger/internal/v2/workspace"
 )
 
@@ -52,6 +53,8 @@ func loadV2Project(root future.Location, name string) (*v2.Snapshot, *api.V2Proj
 		Order:        wireV2Order(snap.Order, git),
 		Items:        make(api.V2ProjectItems, len(snap.Items)),
 		Terms:        snap.FilterTerms(),
+		FieldNames:   filter.Fields(snap.Vocabulary),
+		Fields:       filter.Standard(),
 		SavedFilters: wireV2SavedFilters(v2.LoadFilters(root), snap.Vocabulary),
 		Needs:        wireV2Needs(snap.Project.Needs),
 		Flags:        wireV2Flags(snap.Project.Flags),
@@ -86,7 +89,6 @@ func (s *Server) GetV2Item(_ context.Context, params api.GetV2ItemParams) (api.G
 	out := &api.V2Item{
 		Content: string(item.Raw), Hash: item.Hash,
 		Summary:    wireV2Summary(item, summary, wireV2Git(git.Known, git.Items[params.Slug])),
-		Slots:      make(api.V2ItemSlots, len(item.Slots)),
 		Vocabulary: wireV2Vocabulary(snap),
 		LinksOut:   append([]string{}, summary.LinksOut...), LinksIn: append([]string{}, summary.LinksIn...),
 		Tasks:     make([]api.V2Task, 0, len(item.Tasks)),
@@ -107,9 +109,6 @@ func (s *Server) GetV2Item(_ context.Context, params api.GetV2ItemParams) (api.G
 	}
 	for _, task := range item.Tasks {
 		out.Tasks = append(out.Tasks, api.V2Task{Line: task.Line, Checked: task.Checked})
-	}
-	for name, values := range item.Slots {
-		out.Slots[name] = append([]string{}, values...)
 	}
 	for _, entry := range item.Log {
 		out.Log = append(out.Log, api.LogEntry{Stamp: entry.Stamp, Note: entry.Note})

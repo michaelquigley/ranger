@@ -115,7 +115,7 @@ func TestV2CLIReadsByTheVocabulary(t *testing.T) {
 	writeCLIFile(t, filepath.Join(future, ".ranger", "filters.yaml"), "filters:\n  UI: 'subsystem:ui'\n")
 	writeCLIFile(t, local, "slots:\n  milestone:\n    one: [v0.3]\n  source:\n    one: []\n")
 	writeCLIFile(t, filepath.Join(future, "probe", "index.md"),
-		"---\ntitle: probe\nstate: inbox\ncreated: 2026-12-23\ntags: [story]\nsource: a hallway\nsubsystem: [ui, cli]\nmilestone: v9\n---\n")
+		"---\ntitle: probe\nstate: inbox\ncreated: 2026-12-23\ntags: [story]\nsource: a hallway\nsubsystem: [ui, cli]\nmilestone: v9\n---\n\n- [x] listen\n")
 	t.Chdir(root)
 	before := cliTreeHash(t, root)
 	expect := func(want, wantErr string, args ...string) {
@@ -125,12 +125,23 @@ func TestV2CLIReadsByTheVocabulary(t *testing.T) {
 			t.Errorf("%v = %q, %q, %v, want %q", args, out, errOut, err, want)
 		}
 	}
-	const found = "order: .ranger/order.yaml: not written, lanes run by date\ninbox:\n  - probe [story]\n"
+	const found = "order: .ranger/order.yaml: not written, lanes run by date\ninbox:\n  - probe [story]\n    0 open of 1\n"
 	expect("tags: [story]\nslots:\n  subsystem:\n    many: [ui, cli]\n  milestone:\n    one: [v0.3]\n  source:\n    one: []\n", "", "metadata")
-	expect("probe\nstate: inbox\ncreated: 2026-12-23\ntags: story\nsubsystem: ui, cli\nmilestone: v9\nsource: a hallway\n", "", "show", "probe")
+	expect("probe\nstate: inbox\ncreated: 2026-12-23\ntags: story\nsubsystem: ui, cli\nmilestone: v9\nsource: a hallway\n0 open of 1\n\n- [x] listen\n\n", "", "show", "probe")
 	for _, view := range []string{"roadmap", "queue"} {
 		expect(found, "", view, "--filter", `milestone:v9 source:"a hallway"`)
 		expect(found, "", view, "--saved", "UI")
+	}
+
+	for _, tt := range []struct{ filter, want string }{
+		{"| milestone tags subsystem", "probe [milestone: v9] [story] [subsystem: ui, cli]"},
+		{"tag:story | progress source curation", "probe\n    0 open of 1\n    [source: a hallway]"},
+		{"|", "probe"},
+	} {
+		expect(strings.Replace(found, "probe [story]\n    0 open of 1", tt.want, 1), "", "queue", "--filter", tt.filter)
+	}
+	if _, err := runCLI("queue", "--filter", "tag:story | area"); err == nil || !strings.Contains(err.Error(), "--filter column 13: area is not a field to show") {
+		t.Errorf("an unknown field = %v", err)
 	}
 
 	writeCLIFile(t, local, "slots: [\n")
@@ -160,11 +171,11 @@ func TestV2CLISavedFilters(t *testing.T) {
 		t.Errorf("a name with no file = %v", err)
 	}
 	writeCLIFile(t, filepath.Join(root, "docs", "future", ".ranger", "filters.yaml"),
-		"filters:\n  Waiting: 'is:awaiting-acceptance'\n  Broken: 'kin:epic'\ndefaults:\n  queue: Waiting\n")
+		"filters:\n  Waiting: 'is:awaiting-acceptance | curation tags'\n  Broken: 'kin:epic'\ndefaults:\n  queue: Waiting\n")
 	if out, err := runCLI("queue"); err != nil || out != whole {
 		t.Errorf("a bare queue followed the default: %q, %v", out, err)
 	}
-	want, err := runCLI("queue", "--filter", "is:awaiting-acceptance")
+	want, err := runCLI("queue", "--filter", "is:awaiting-acceptance | curation tags")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +199,7 @@ func TestV2CLISavedFilters(t *testing.T) {
 	if _, err := runCLI("queue", "--saved", "Waiting"); err == nil || !strings.Contains(err.Error(), "filters.yaml: line 1") {
 		t.Errorf("an unreadable file = %v", err)
 	}
-	if out, err := runCLI("queue", "--filter", "is:awaiting-acceptance"); err != nil || out != want {
+	if out, err := runCLI("queue", "--filter", "is:awaiting-acceptance | curation tags"); err != nil || out != want {
 		t.Errorf("an unreadable file stopped --filter: %q, %v", out, err)
 	}
 }

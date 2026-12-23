@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { V2Api, V2FilterError, V2Outcome, V2SavedFilters, V2View } from "./api";
-import { complete, completions, wordAt } from "./expression";
-import { before, choose, detached, opening, whole, type Working } from "./foundation";
+import { choices, complete, completions, divide, wordAt } from "./expression";
+import { choose, columnOn, detached, lineOf, opening, retyped, type Working } from "./foundation";
 
 type FilterProps = {
   view: V2View;
@@ -16,6 +16,8 @@ type FilterProps = {
   onRenamed: (from: string, to: string) => void;
   // terms are the completion choices the server named for this project.
   terms: string[];
+  // fieldNames are the same for what follows the |.
+  fieldNames: string[];
   count: string;
   error?: V2FilterError;
 };
@@ -23,20 +25,22 @@ type FilterProps = {
 const listId = "view-filter-terms";
 const optionId = (i: number) => `view-filter-term-${i}`;
 
-// ViewFilter is the one line of text that narrows the roadmap or the queue,
-// under the names of the saved filters. the text lives in the address, so
-// Back, a reload and a shared link all carry it. completion offers and never
-// insists: Enter and Tab take a term only once the arrows have picked one.
+// ViewFilter is the one line of text that narrows the roadmap or the queue and
+// lists the fields to show, under the names of the saved filters. the text
+// lives in the address, so Back, a reload and a shared link all carry it.
+// completion offers and never insists: Enter and Tab take a term only once the
+// arrows have picked one.
 //
-// a chosen saved filter stands in brackets ahead of the line. they are only
-// typography: it shows its expression until something is typed after it, then
-// folds down to its name, and a click unfolds it. editing inside the brackets
-// makes the whole line ordinary text again, a copy the name has no part in.
-export function ViewFilter({ view, working, goTo, saved, filterApi, apply, onRenamed, terms, count, error }: FilterProps) {
+// what a chosen saved filter selects stands in brackets ahead of the line, and
+// its fields stay on the line. the brackets are only typography: they show the
+// selection until something is typed after it, then fold down to the name, and
+// a click unfolds them. editing inside them, or editing the fields, makes the
+// whole line ordinary text again, a copy the name has no part in.
+export function ViewFilter({ view, working, goTo, saved, filterApi, apply, onRenamed, terms, fieldNames, count, error }: FilterProps) {
   const { foundation } = working;
-  // text is what the line itself holds: the filter, or what narrows its
-  // foundation.
-  const text = foundation ? foundation.rest : working.text;
+  const text = lineOf(working);
+  // selection is what the brackets hold. a saved list of fields has none.
+  const selection = foundation ? divide(foundation.expression).selection.trim() : "";
   const input = useRef<HTMLInputElement>(null);
   const [caret, setCaret] = useState(0);
   const [picked, setPicked] = useState(-1);
@@ -50,7 +54,8 @@ export function ViewFilter({ view, working, goTo, saved, filterApi, apply, onRen
   const [saving, setSaving] = useState<string | null>(null);
 
   const word = wordAt(text, caret);
-  const offered = list === "closed" ? [] : list === "asked" && !word.text ? terms : completions(terms, word.text);
+  const possible = choices(text, caret, terms, fieldNames);
+  const offered = list === "closed" ? [] : list === "asked" && !word.text ? possible : completions(possible, word.text);
   const open = offered.length > 0;
 
   // one history step for each continuous edit keeps Back useful while typing.
@@ -59,14 +64,16 @@ export function ViewFilter({ view, working, goTo, saved, filterApi, apply, onRen
     textEdit.current = to.text;
     setPicked(-1);
   };
-  const change = (next: string) => {
-    if (!foundation) return edit({ text: next });
-    const narrower = { ...foundation, rest: next };
-    edit({ text: whole(narrower), foundation: narrower });
+  // the line can come back different from what was typed, and then the caret
+  // has to be put back.
+  const change = (next: string, at: number) => {
+    const { to, caret } = retyped(working, next, at);
+    if (lineOf(to) !== next) place.current = caret;
+    edit(to);
   };
 
-  // detach leaves the edited expression and what narrowed it as one line of
-  // text, with the caret where it was.
+  // detach leaves the edited selection and the rest of the filter as one line
+  // of text, with the caret where it was.
   const detach = (edited: string, at: number) => {
     if (!foundation) return;
     const { text: joined, shift } = detached(foundation, edited);
@@ -80,7 +87,7 @@ export function ViewFilter({ view, working, goTo, saved, filterApi, apply, onRen
     const next = complete(text, word, term);
     place.current = next.caret;
     setList("closed");
-    change(next.text);
+    change(next.text, next.caret);
   };
 
   useLayoutEffect(() => {
@@ -112,18 +119,18 @@ export function ViewFilter({ view, working, goTo, saved, filterApi, apply, onRen
       e.stopPropagation();
       setList("closed");
       setPicked(-1);
-    } else if (e.key === "Backspace" && foundation && !e.repeat && !e.currentTarget.selectionEnd) {
+    } else if (e.key === "Backspace" && selection && !e.repeat && !e.currentTarget.selectionEnd) {
       e.preventDefault();
       place.current = 0;
-      edit({ text });
+      edit({ text: text.trimStart() });
     }
   };
 
-  // choosing a name starts fresh, ready to be narrowed.
+  // choosing a name starts fresh, ready to be narrowed ahead of its fields.
   const start = (to: Working) => {
     textEdit.current = null;
+    place.current = 0;
     goTo(to);
-    input.current?.focus();
   };
 
   // under the line it takes a row of its own and moves the view down. the
@@ -131,7 +138,7 @@ export function ViewFilter({ view, working, goTo, saved, filterApi, apply, onRen
   // the view stays where it is as a term is finished.
   const diagnostic = error && (
     <p className="view-filter-error" role="alert">
-      column {error.column - (foundation ? before(foundation) : 0)}: {error.message}
+      column {columnOn(working, error.column)}: {error.message}
     </p>
   );
 
@@ -153,7 +160,7 @@ export function ViewFilter({ view, working, goTo, saved, filterApi, apply, onRen
       )}
       <div className="view-filter-line">
         <div className="view-filter-field">
-          {foundation && (
+          {foundation && selection && (
             <span className="foundation" title={`${foundation.name}. Backspace at the start of the line takes it away`}>
               {"[ "}
               {plain || unfolded ? (
@@ -162,8 +169,8 @@ export function ViewFilter({ view, working, goTo, saved, filterApi, apply, onRen
                   aria-label={`${foundation.name}, its expression`}
                   autoFocus={unfolded}
                   spellCheck={false}
-                  style={{ width: `${foundation.expression.length}ch` }}
-                  value={foundation.expression}
+                  style={{ width: `${selection.length}ch` }}
+                  value={selection}
                   onChange={(e) => detach(e.currentTarget.value, e.currentTarget.selectionStart ?? 0)}
                   onBlur={() => setUnfolded(false)}
                 />
@@ -179,7 +186,7 @@ export function ViewFilter({ view, working, goTo, saved, filterApi, apply, onRen
             ref={input}
             type="text"
             aria-label={`filter the ${view}`}
-            placeholder={foundation ? "narrow it" : "words, tag:defect, -state:inbox"}
+            placeholder={foundation ? "narrow it" : "words, tag:defect, -state:inbox | tags progress"}
             autoComplete="off"
             spellCheck={false}
             role="combobox"
@@ -190,9 +197,11 @@ export function ViewFilter({ view, working, goTo, saved, filterApi, apply, onRen
             aria-invalid={error ? true : undefined}
             value={text}
             onChange={(e) => {
-              setCaret(e.currentTarget.selectionStart ?? e.currentTarget.value.length);
+              const { value } = e.currentTarget;
+              const at = e.currentTarget.selectionStart ?? value.length;
+              setCaret(at);
               setList("typed");
-              change(e.currentTarget.value);
+              change(value, at);
             }}
             onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
             onKeyDown={onKeyDown}

@@ -45,7 +45,7 @@ export function baselineOf(item: V2Item): Baseline {
         name,
         many,
         declared: values,
-        opened: [...(itemOf(item.slots, name) ?? [])],
+        opened: [...(itemOf(item.summary.slots, name) ?? [])],
         malformed: malformed(name),
       })),
     ],

@@ -4,8 +4,8 @@
 //   node checks/embed.mjs       with ui/dist already built
 //
 // it builds a scratch binary from this tree (go build, never go install),
-// makes nine disposable git checkouts, alpha (v1, the server's default),
-// bravo, echo, foxtrot, golf, hotel, india and juliet (v2) and charlie (v1), and runs `ranger serve --config` over them
+// makes ten disposable git checkouts, alpha (v1, the server's default),
+// bravo, echo, foxtrot, golf, hotel, india, juliet and kilo (v2) and charlie (v1), and runs `ranger serve --config` over them
 // with the config in scratch. a small Node server plays mega: it serves
 // checks/host.html and maps /ranger/{id}/ onto Ranger, giving each project
 // its own module URL. it passes only the embedded build, that project's
@@ -20,7 +20,7 @@
 // drags with their answers lost, then charlie's failed convention read,
 // then echo's shared order dragged in standalone Ranger, whole and filtered,
 // then foxtrot's filters against the command line's, then juliet's items read
-// and acted on, then standalone again. lines marked OBSERVED are measurements, not pass/fail steps, and
+// and acted on, then the fields kilo's filters list, then standalone again. lines marked OBSERVED are measurements, not pass/fail steps, and
 // shots/ in the scratch directory holds screenshots of the embedded views
 // for a look by eye.
 //
@@ -199,8 +199,24 @@ const juliet = project("juliet", {
   "docs/future/kit/plan.md": "---\nmercurius: ready_to_build s_2\nstages: [pack]\n---\n\nPack.\n",
   "docs/future/kit/stages/pack.md": "---\ntitle: Pack\n---\n\nPack it all.\n",
 });
-const roots = [alpha, bravo, charlie, echo, foxtrot, golf, hotel, india, juliet];
-const served = "alpha:true bravo:true charlie:true echo:true foxtrot:true golf:true hotel:true india:true juliet:true";
+// kilo is where filters say which fields to show. its order has every item,
+// so a drop says exactly where it went.
+const kiloOrder = ["north", "east", "south", "west", "jot"];
+const kilo = project("kilo", {
+  "docs/future/.ranger/version.yaml": "version: 2\n",
+  [metadataRel]: "slots:\n  milestone:\n    one: [v1, v2]\n  source:\n    one: []\n",
+  "docs/future/.ranger/order.yaml": kiloOrder.map((slug) => `- ${slug}\n`).join(""),
+  [itemRel("north")]: filterItem("North", 'state: building\ntags: [epic]\nmilestone: v1\nneeds: ["Which way up?", "And how far?"]', "Up."),
+  "docs/future/north/plan.md": "---\nstages: [one, two]\n---\n\nThe plan.\n",
+  "docs/future/north/stages/one.md": "---\nstatus: built\nterminus: clean abc\n---\n\nOne.\n",
+  "docs/future/north/stages/two.md": "---\ntitle: Two\n---\n\nTwo.\n",
+  [itemRel("east")]: filterItem("East", "state: pending\ntags: [story]\nsubsystem: [ui, cli]\nmilestone: v2\nsource: review|rehearsal", "Right. See [south](../south/index.md)."),
+  [itemRel("south")]: filterItem("South", "state: pending\ntags: [story]", "Down."),
+  [itemRel("west")]: filterItem("West", "state: pending\ntags: [defect]\nsubsystem: [ui]", "Left."),
+  [itemRel("jot")]: filterItem("Jot", "state: inbox", "- [x] one\n- [ ] two"),
+});
+const roots = [alpha, bravo, charlie, echo, foxtrot, golf, hotel, india, juliet, kilo];
+const served = "alpha:true bravo:true charlie:true echo:true foxtrot:true golf:true hotel:true india:true juliet:true kilo:true";
 // status is git's porcelain lines, sorted.
 const status = (root) => git(root, "status", "--porcelain").split("\n").filter(Boolean).sort().join("\n");
 const read = (root, rel) => fs.readFileSync(path.join(root, rel), "utf8");
@@ -304,6 +320,7 @@ async function main() {
   await savedEmbedded(page);
   await fields(page);
   await reading(page);
+  await layouts(page);
   await standalone(page, "after");
 
   check("the host refused no request", violations.length === 0, violations);
@@ -1653,7 +1670,7 @@ async function reading(page) {
   check("reading: a task after a bare CR cannot be pressed in another's place", (await boxes.count()) === 0 && (await page.locator("li.task-list-item").count()) === 3);
 
   // progress and requests are the same in any lane
-  const progressOf = (text) => card(text).locator(".card-progress").innerText();
+  const progressOf = (text) => card(text).locator(".card-fields > .item-link").innerText();
   for (const state of ["building", "evaluating"]) {
     fs.writeFileSync(path.join(juliet, itemRel("survey")), surveyIndex(state));
     await page.goto(`${ranger}/p/juliet?filter=`);
@@ -2047,6 +2064,321 @@ async function fields(page) {
   }
 }
 
+// layouts: the fields a filter lists after its |, on kilo in standalone
+// Ranger and against the CLI.
+async function layouts(page) {
+  const url = (view, expression) => `${ranger}/p/kilo${view === "queue" ? "/queue" : ""}${expression === undefined ? "" : `?${new URLSearchParams({ filter: expression })}`}`;
+  const box = filterBox(page);
+  const count = page.locator(".view-filter .count");
+  const filterIn = () => new URL(page.url()).searchParams.get("filter");
+  const card = (title) => page.locator(".v2-card", { has: page.getByRole("link", { name: title, exact: true }) });
+  const row = (title) => page.locator("tr.queue-row", { has: page.getByRole("link", { name: title, exact: true }) });
+  const words = (text) => text.replace(/\s+/g, " ").trim();
+  const headers = async () => (await page.locator("thead th").allTextContents()).join(" ");
+  // what an item shows beside its title, in order.
+  const onCard = async (title) => words((await card(title).locator(".card-fields").innerText()) ?? "");
+  const cells = async (title) => (await row(title).locator("td").allInnerTexts()).slice(1).map(words);
+  const printed = (view, ...args) => spawnSync(bin, [view, ...args], { cwd: kilo, env: serveEnv, encoding: "utf8" }).stdout;
+  const linesOf = (text, slug) => {
+    const lines = text.split("\n");
+    const at = lines.findIndex((l) => l.includes(`(${slug})`));
+    return lines.slice(at, at + 1 + lines.slice(at + 1).findIndex((l) => !l.startsWith("    "))).map((l) => l.trim());
+  };
+  const file = path.join(kilo, filtersRel);
+  const saved = {
+    Compact: "| tags milestone",
+    Overview: "| tags milestone progress curation",
+    Development: "state:building OR state:evaluating | tags progress curation",
+    Releases: "has:milestone | milestone subsystem progress",
+    Curation: "has:curation | progress curation",
+  };
+  const filters = `filters:\n${Object.entries(saved).map(([name, text]) => `  ${name}: '${text}'\n`).join("")}`;
+  const names = page.getByRole("navigation", { name: "saved filters" });
+  const choose = (name) => names.getByRole("button", { name, exact: true }).click();
+  const brackets = page.locator(".foundation");
+  const placed = () => box.evaluate((el) => [el.selectionStart, el.getRootNode().activeElement === el]);
+  const pending = ["east", "south", "west"];
+
+  // the design's own filters. north and east say what each lists, in order.
+  fs.writeFileSync(file, `${filters}defaults:\n  roadmap: Compact\n  queue: Overview\n`);
+  const review = "Which way up? And how far? one: built, waiting for acceptance";
+  for (const [name, shows, north, east] of [
+    ["Compact", kiloOrder, ["epic", "v1"], ["story", "v2"]],
+    ["Overview", kiloOrder, ["epic", "v1", "stage 1 of 2, built terminus: clean abc", review], ["story", "v2", "", ""]],
+    ["Development", ["north"], ["epic", "stage 1 of 2, built terminus: clean abc", review]],
+    ["Releases", ["north", "east"], ["v1", "", "stage 1 of 2, built terminus: clean abc"], ["v2", "ui cli", ""]],
+    ["Curation", ["north"], ["stage 1 of 2, built terminus: clean abc", review]],
+  ]) {
+    await page.goto(url("queue", saved[name]));
+    await filteredTo(page, shows);
+    const fields = saved[name].split("| ")[1];
+    check(`layout: ${name} heads the queue with its fields`, (await headers()) === `item ${fields}`, await headers());
+    check(`layout: and north has them in order`, same(await cells("North"), north), await cells("North"));
+    if (east) check(`layout: with a cell for what east has not got`, same(await cells("East"), east), await cells("East"));
+    const cli = printed("queue", "--saved", name);
+    check(`layout: the CLI's --saved ${name} lists the same items`, same(slugsIn(cli), await listed(page)) && cli === printed("queue", "--filter", saved[name]), cli);
+    await page.goto(url("roadmap", saved[name]));
+    await filteredTo(page, shows);
+    const face = north.map((text) => (text === review ? "3 requests" : text.replace(" terminus: clean abc", ""))).filter(Boolean).join(" ");
+    check(`layout: a card skips what is absent under ${name}`, (await onCard("North")) === face, await onCard("North"));
+  }
+  check("layout: the CLI keeps the order", same(linesOf(printed("queue", "--filter", "east | milestone subsystem tags source"), "east"), ["- East (east) [milestone: v2] [subsystem: ui, cli] [story] [source: review|rehearsal]"]));
+  check("layout: on lines of their own after a long one", same(linesOf(printed("roadmap", "--filter", "jot | progress tags"), "jot"), ["- Jot (jot)", "1 open of 2"]) && same(linesOf(printed("roadmap", "--filter", "north | progress milestone"), "north").slice(-2), ["stage 1 of 2 (one): built [terminus: clean abc]", "[milestone: v1]"]), printed("roadmap", "--filter", "north | progress milestone"));
+
+  // no |, a bare one, and lists that are not lists
+  for (const [expression, head, text] of [
+    ["", "item tags progress curation", "5"],
+    ["|", "item", "5"],
+    ["| milestone", "item milestone", "5"],
+    ["| milestone tags", "item milestone tags", "5"],
+    ["tag:nonsense | milestone", "item milestone", "0 of 5"],
+    ["-state:inbox | milestone", "item milestone", "4 of 5"],
+  ]) {
+    await page.goto(url("queue", expression));
+    await until(async () => (await headers()) === head && (await count.textContent()) === text);
+    check(`layout: "${expression}" shows ${head} and counts ${text}`, (await headers()) === head && (await count.textContent()) === text, [await headers(), await count.textContent()]);
+    const spans = await page.locator(".table-lane th").evaluateAll((els) => els.map((el) => el.colSpan));
+    check("layout: and a lane spans every column", spans.length > 0 && spans.every((n) => n === head.split(" ").length), spans);
+  }
+  await shot(page, "layout-queue-single");
+  check("layout: an Inbox filtered out still counts", (await page.locator(".table-lane", { hasText: "inbox" }).innerText()).trim() === "inbox 0 of 1");
+  for (const [expression, column] of [["| tags tags", 8], ["| area", 3], ["tag:epic | tags | milestone", 17], ["kin:a | tags", 1]]) {
+    await page.goto(url("queue", expression));
+    const said = page.locator(".view-filter-error");
+    await said.waitFor();
+    const cli = asked(kilo, "queue", expression);
+    check(`layout: ${expression} is refused at column ${column}, as the CLI does`, (await said.textContent()).startsWith(`column ${column}: `) && !cli.ok && cli.error.includes(await said.textContent()), [await said.textContent(), cli.error]);
+  }
+
+  // a value holding a |, completed, clicked and saved
+  const quoted = 'source:"review|rehearsal"';
+  await page.goto(url("roadmap", "south OR east | source tags"));
+  await filteredTo(page, ["south", "east"]);
+  await card("East").locator(".slot-value", { hasText: "review|rehearsal" }).click();
+  await filteredTo(page, ["east"]);
+  check("layout: a clicked value is quoted, ahead of the list", (await box.inputValue()) === `(south OR east) ${quoted} | source tags`, await box.inputValue());
+  await page.goBack();
+  await filteredTo(page, ["south", "east"]);
+  await card("East").locator(".slot-value").click({ modifiers: ["Alt"] });
+  await filteredTo(page, ["south"]);
+  check("layout: an Alt-click excludes it", (await box.inputValue()) === `(south OR east) -${quoted} | source tags`, await box.inputValue());
+  await page.goto(url("roadmap", " | source tags"));
+  await filteredTo(page, kiloOrder);
+  await box.click();
+  await box.press("Home");
+  await box.pressSequentially("source:rev");
+  await box.press("ArrowDown");
+  await box.press("Enter");
+  await filteredTo(page, ["east"]);
+  check("layout: completion ahead of the list quotes it too", (await box.inputValue()) === `${quoted}  | source tags` && same(await placed(), [quoted.length + 1, true]), [await box.inputValue(), await placed()]);
+  await box.press("End");
+  await box.pressSequentially(" ");
+  await box.press("ArrowDown");
+  const offered = await page.locator(".view-filter [role=option]").allTextContents();
+  check("layout: after the | it offers the fields not listed", same(offered, ["subsystem", "milestone", "progress", "curation"]), offered);
+  await box.press("Escape");
+  await box.pressSequentially("mil");
+  await box.press("ArrowDown");
+  await box.press("Enter");
+  await until(async () => (await onCard("East")) === "review|rehearsal story v2");
+  check("layout: a completed field shows at the end", (await onCard("East")) === "review|rehearsal story v2" && filterIn() === `${quoted}  | source tags milestone `, [await onCard("East"), filterIn()]);
+  await card("East").locator(".slot-value", { hasText: "v2" }).click();
+  await until(() => filterIn() === `${quoted} milestone:v2 | source tags milestone`);
+  await page.getByRole("button", { name: "save", exact: true }).click();
+  await page.getByLabel("save this filter as").fill("Rehearsed");
+  await page.keyboard.press("Enter");
+  const wrote = `  Rehearsed: '${quoted} milestone:v2 | source tags milestone'\n`;
+  check("layout: saved, the value and the order hold", await until(() => read(kilo, filtersRel).includes(wrote)), read(kilo, filtersRel));
+  await page.goto(url("queue"));
+  await filteredTo(page, kiloOrder);
+  await choose("Rehearsed");
+  await filteredTo(page, ["east"]);
+  check("layout: and reopen in the other view", (await headers()) === "item source tags milestone" && (await brackets.locator("input").inputValue()) === `${quoted} milestone:v2` && (await box.inputValue()) === " | source tags milestone", await box.inputValue());
+
+  // each view on its own default. Compact has no selection, so no brackets
+  fs.writeFileSync(file, `${filters}defaults:\n  roadmap: Compact\n  queue: Overview\n`);
+  await page.goto(url("roadmap"));
+  await filteredTo(page, kiloOrder);
+  check("layout: a default of fields alone goes on the line, with no brackets", (await box.inputValue()) === " | tags milestone" && (await brackets.count()) === 0 && filterIn() === "| tags milestone" && (await count.textContent()) === "5", await box.inputValue());
+  await shot(page, "layout-compact");
+  await page.getByRole("link", { name: "queue", exact: true }).click();
+  await until(async () => (await headers()) === "item tags milestone progress curation");
+  check("layout: and the queue opens on its own", (await box.inputValue()) === " | tags milestone progress curation", await box.inputValue());
+  await shot(page, "layout-overview");
+  await box.press("Home");
+  await box.pressSequentially("tag:story");
+  await filteredTo(page, ["east", "south"]);
+  await page.getByRole("link", { name: "roadmap", exact: true }).click();
+  await filteredTo(page, kiloOrder);
+  await names.getByRole("button", { name: "Development menu" }).click();
+  await names.locator("[role=menu]").getByText("open roadmap on this").click();
+  await until(() => read(kilo, filtersRel).includes("  roadmap: Development\n"));
+  await page.getByRole("link", { name: "queue", exact: true }).click();
+  await filteredTo(page, ["east", "south"]);
+  check("layout: changing one default leaves the other view's text", (await box.inputValue()) === "tag:story | tags milestone progress curation", await box.inputValue());
+
+  // narrowed, only the selection is in the brackets
+  await page.goto(url("roadmap"));
+  await filteredTo(page, ["north"]);
+  await box.click();
+  await box.press("Home");
+  await box.pressSequentially("milestone:v1", { delay: 20 });
+  await until(() => filterIn() === "(state:building OR state:evaluating) milestone:v1 | tags progress curation");
+  check(
+    "layout: a narrowed filter reads [ Development ] terms | fields",
+    (await brackets.locator("button").textContent()) === "Development" && (await box.inputValue()) === "milestone:v1 | tags progress curation" && (await box.evaluate((el) => el.selectionStart)) === 12,
+    [filterIn(), await box.inputValue()],
+  );
+  await shot(page, "layout-development");
+  await box.fill("milestone:v1 kin:x | tags progress curation");
+  const said = page.locator(".view-filter-error");
+  await said.waitFor();
+  check("layout: a diagnostic in the terms counts along the line", (await said.textContent()).startsWith("column 14: "), await said.textContent());
+  await box.fill("milestone:v1 | tags progress curation gone");
+  await until(async () => (await said.count()) === 1 && (await said.textContent()).includes("gone"));
+  check(
+    "layout: an edit to the fields makes the line ordinary text",
+    (await brackets.count()) === 0 && (await box.inputValue()) === "(state:building OR state:evaluating) milestone:v1 | tags progress curation gone" && (await said.textContent()).startsWith("column 76: "),
+    [await box.inputValue(), await said.textContent()],
+  );
+  await page.goto(url("roadmap"));
+  await filteredTo(page, ["north"]);
+  await box.press("Home");
+  await box.press("Backspace");
+  await filteredTo(page, kiloOrder);
+  check("layout: Backspace takes the selection away and leaves the fields", (await box.inputValue()) === "| tags progress curation", await box.inputValue());
+
+  // Compact with its fields changed, saved under another name and then not
+  await choose("Compact");
+  await until(() => filterIn() === "| tags milestone");
+  check("layout: choosing a list leaves the caret ahead of it", same(await placed(), [0, true]), await placed());
+  await box.fill(" | progress");
+  await until(async () => (await onCard("Jot")) === "1 of 2 checked" && (await card("East").locator(".card-fields").innerText()) === "");
+  await page.getByRole("button", { name: "save", exact: true }).click();
+  await page.getByLabel("save this filter as").fill("Moving");
+  await page.keyboard.press("Enter");
+  check("layout: fields alone are saved", await until(() => read(kilo, filtersRel).includes("  Moving: '| progress'\n")), read(kilo, filtersRel));
+  await until(async () => (await box.inputValue()) === " | progress" && (await names.locator("[aria-current=true]").textContent()) === "Moving");
+  await choose("Compact");
+  await until(async () => (await onCard("North")) === "epic v1");
+  check("layout: and Compact is as it was", (await box.inputValue()) === " | tags milestone" && read(kilo, filtersRel).includes("  Compact: '| tags milestone'\n"));
+  await box.press("End");
+  for (let i = 0; i < "tags milestone".length; i++) await box.press("Backspace");
+  await box.pressSequentially("progress");
+  await until(() => filterIn() === "| progress");
+  await box.press("Home");
+  await box.pressSequentially("tag:story ");
+  await filteredTo(page, ["east", "south"]);
+  await card("East").locator(".card-link").click();
+  await page.getByRole("link", { name: "south", exact: true }).click();
+  await page.locator(".item-title-row h2", { hasText: "South" }).waitFor();
+  await page.goBack();
+  await page.goBack();
+  await filteredTo(page, ["east", "south"]);
+  check("layout: an item, a link and Back keep the working fields", filterIn() === "tag:story | progress", filterIn());
+  await card("East").locator(".card-link").click();
+  await page.getByRole("link", { name: "south", exact: true }).click();
+  await page.getByRole("button", { name: "edit", exact: true }).click();
+  await page.locator("#editor-body").fill("- [ ] dig");
+  await page.getByRole("button", { name: "save", exact: true }).click();
+  await filteredTo(page, ["east", "south"]);
+  await until(async () => (await onCard("South")) === "0 of 1 checked");
+  check("layout: so does Save on a linked item", filterIn() === "tag:story | progress" && (await onCard("South")) === "0 of 1 checked", filterIn());
+  await box.press("Home");
+  for (let i = 0; i < "tag:story".length; i++) await box.press("Delete");
+  await filteredTo(page, kiloOrder);
+  check("layout: taking the term away leaves them", (await box.inputValue()).trim() === "| progress", await box.inputValue());
+  await choose("Compact");
+  check("layout: until Compact is chosen again", await until(async () => (await onCard("North")) === "epic v1" && filterIn() === "| tags milestone"));
+  await page.getByRole("button", { name: "clear" }).click();
+  check("layout: clear resets the selection and the fields", await until(async () => (await box.inputValue()) === "" && (await onCard("North")) === "epic stage 1 of 2, built 3 requests"), await onCard("North"));
+
+  // an answer still on its way changes neither the items nor the fields
+  await box.fill("tag:story | tags");
+  await filteredTo(page, ["east", "south"]);
+  let letGo;
+  let gate = new Promise((resolve) => (letGo = resolve));
+  await page.route("**/v2/project?*", async (route) => {
+    const answer = await route.fetch();
+    await gate;
+    await route.fulfill({ response: answer });
+  });
+  await box.fill("tag:defect | subsystem");
+  await page.waitForTimeout(400);
+  check("layout: while an answer is awaited the last items keep the last fields", same(await listed(page), ["east", "south"]) && (await onCard("East")) === "story", await onCard("East"));
+  letGo();
+  await filteredTo(page, ["west"]);
+  check("layout: then both change together", (await onCard("West")) === "ui", await onCard("West"));
+  await page.unrouteAll({ behavior: "wait" });
+
+  // a drag beside a hidden neighbor, with a list of its own. the read after
+  // the first drop is held, and a second drag begins before it lands.
+  const order = () => read(kilo, orderRel);
+  const list = (...slugs) => slugs.map((slug) => `- ${slug}\n`).join("");
+  fs.appendFileSync(path.join(kilo, itemRel("east")), "\nUncommitted.\n");
+  for (const view of ["roadmap", "queue"]) {
+    const item = view === "queue" ? row : card;
+    const fields = async () => (view === "queue" ? [await headers(), ...(await cells("East"))].join(" ") : onCard("East"));
+    const shown = view === "queue" ? "item milestone subsystem v2 ui cli" : "v2 ui cli";
+    fs.writeFileSync(path.join(kilo, orderRel), list("north", "east", "south", "west", "jot"));
+    const expression = "state:pending -dig | milestone subsystem";
+    await page.goto(url(view, expression));
+    await filteredTo(page, ["east", "west"]);
+    gate = new Promise((resolve) => (letGo = resolve));
+    let holding = false;
+    let waiting = 0;
+    await page.route("**/v2/project?*", async (route) => {
+      if (!holding) return route.continue();
+      waiting++;
+      await gate;
+      await route.continue();
+    });
+    await pick(page, item("West"));
+    if (view === "roadmap") check("layout: the dragged copy has the listed fields", words(await page.locator(".card-overlay .card-fields").innerText()) === "ui", await page.locator(".card-overlay").innerText());
+    await over(page, item("East"), 0.2);
+    const seen = await edges(page, item("East"), 0.85);
+    check(`layout, ${view}: the mark and the red edge show with fewer fields`, near(seen.top, slate) && near(seen.left, [220, 38, 38]), seen);
+    holding = true;
+    await release(page);
+    check(`layout, ${view}: a drop beside what shows passes what is hidden`, await until(() => order() === list("north", "west", "east", "south", "jot")), order());
+    await until(() => waiting > 0);
+    check(`layout, ${view}: the drop keeps its rows and fields while the read is held`, same(await listed(page), ["west", "east"]) && (await fields()) === shown, [await listed(page), await fields()]);
+    await pick(page, item("West"));
+    await over(page, item("East"), 0.8);
+    check(`layout, ${view}: so does a second drag begun before it lands`, waiting > 0 && same(await listed(page), ["west", "east"]) && (await fields()) === shown, [await listed(page), await fields()]);
+    letGo();
+    await page.waitForTimeout(500);
+    check(`layout, ${view}: and still when it has`, same(await listed(page), ["west", "east"]) && (await fields()) === shown, [await listed(page), await fields()]);
+    await release(page);
+    check(`layout, ${view}: the second drop lands on disk`, await until(() => order() === list("north", "east", "west", "south", "jot")), order());
+    await page.unrouteAll({ behavior: "wait" });
+    await until(async () => same(await listed(page), ["east", "west"]));
+    await page.getByRole("button", { name: "clear" }).click();
+    await filteredTo(page, kiloOrder);
+    check(`layout, ${view}: and clearing shows the whole order`, same((await listed(page)).filter((slug) => pending.includes(slug)), ["east", "west", "south"]), await listed(page));
+  }
+
+  // a queue of titles alone, and a card with its requests open
+  fs.writeFileSync(path.join(kilo, orderRel), list(...kiloOrder));
+  await page.goto(url("queue", "|"));
+  await filteredTo(page, kiloOrder);
+  await drag(page, row("South"), row("East"), 0.2);
+  check("layout: a queue of titles alone is dragged like any other", await until(() => order() === list("north", "south", "east", "west", "jot")), order());
+  await page.goto(url("roadmap", "| curation tags"));
+  await filteredTo(page, kiloOrder);
+  check("layout: fields run in the order listed, requests first", (await onCard("North")) === "3 requests epic", await onCard("North"));
+  await card("North").locator("summary").click();
+  await card("North").getByText("Which way up?").waitFor();
+  await shot(page, "layout-requests-open");
+  const title = await card("North").locator(".card-title").boundingBox();
+  await page.mouse.move(title.x + 80, title.y + title.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(title.x + 96, title.y + title.height / 2 + 10, { steps: 4 });
+  await over(page, page.locator(".lane h2", { hasText: "horizon" }));
+  await release(page);
+  check("layout: a card with its requests open still moves", await until(() => read(kilo, itemRel("north")).includes("state: horizon")), read(kilo, itemRel("north")));
+}
+
 // cliSaved is what a view's --saved lists, or the bare command without a name.
 function cliSaved(view, name) {
   const run = spawnSync(bin, name === undefined ? [view] : [view, "--saved", name], { cwd: golf, env: serveEnv, encoding: "utf8" });
@@ -2083,6 +2415,28 @@ async function savedEmbedded(page) {
     "embedded: one Save returns to the saved filter and what narrows it, with fresh results",
     (await pane.locator(".foundation button").textContent()) === "Lanterns" && (await filterBox(pane).inputValue()) === "-gale" && read(bravo, itemRel("lantern-beacon-two")).includes("gale"),
   );
+  // fields alone, in each embedded view
+  fs.writeFileSync(path.join(bravo, filtersRel), "filters:\n  Lanterns: 'tag:beacon OR tag:other'\n  Compact: '| subsystem tags'\ndefaults:\n  roadmap: Lanterns\n");
+  await pane.getByRole("button", { name: "Compact", exact: true }).click();
+  await hashIs(page, "#/r/7?filter=%7C+subsystem+tags");
+  const lines = () => pane.locator(".v2-card", { hasText: "Staged work" }).locator(".card-fields").innerText();
+  await until(async () => (await lines()).trim() === "epic");
+  check("embedded: a saved list of fields goes on the line", (await filterBox(pane).inputValue()) === " | subsystem tags" && (await pane.locator(".foundation").count()) === 0 && (await lines()).trim() === "epic", await lines());
+  await filterBox(pane).press("Home");
+  await filterBox(pane).pressSequentially("tag:epic");
+  await hashIs(page, "#/r/7?filter=tag%3Aepic+%7C+subsystem+tags");
+  await filteredTo(pane, ["staged-work"]);
+  await shot(page, "bravo-layout");
+  await pane.getByRole("link", { name: "queue", exact: true }).click();
+  await pane.locator("thead").waitFor();
+  const heads = async () => (await pane.locator("thead th").allTextContents()).join(" ");
+  check("embedded: and leaves the other view's fields alone", await until(async () => (await heads()) === "item tags progress curation"), await heads());
+  await pane.getByRole("link", { name: "roadmap", exact: true }).click();
+  await filteredTo(pane, ["staged-work"]);
+  await pane.getByRole("button", { name: "Lanterns", exact: true }).click();
+  await filteredTo(pane, three);
+  await filterBox(pane).pressSequentially("-gale");
+  await filteredTo(pane, ["lantern-beacon-one", "lantern-without-beacon"]);
   // a filter saved from inside the host
   await pane.getByRole("button", { name: "save", exact: true }).click();
   await pane.getByLabel("save this filter as").fill("Calm");

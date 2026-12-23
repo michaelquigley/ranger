@@ -2623,14 +2623,16 @@ func (s *V2FieldDiagnostic) SetMessage(val string) {
 }
 
 // The answer to one filter expression, over the same read as the rest of the project. it carries
-// matches, or an error and no matches.
+// matches and fields, or an error and neither.
 // Ref: #/components/schemas/v2Filter
 type V2Filter struct {
 	// The expression as it was asked.
 	Expression string `json:"expression"`
 	// The slugs it selects, by slug. empty when it selects none.
-	Matches []string         `json:"matches"`
-	Error   OptV2FilterError `json:"error"`
+	Matches []string `json:"matches"`
+	// What to show beside each title, in order. empty when it asks for titles alone.
+	Fields []string         `json:"fields"`
+	Error  OptV2FilterError `json:"error"`
 }
 
 // GetExpression returns the value of Expression.
@@ -2641,6 +2643,11 @@ func (s *V2Filter) GetExpression() string {
 // GetMatches returns the value of Matches.
 func (s *V2Filter) GetMatches() []string {
 	return s.Matches
+}
+
+// GetFields returns the value of Fields.
+func (s *V2Filter) GetFields() []string {
+	return s.Fields
 }
 
 // GetError returns the value of Error.
@@ -2656,6 +2663,11 @@ func (s *V2Filter) SetExpression(val string) {
 // SetMatches sets the value of Matches.
 func (s *V2Filter) SetMatches(val []string) {
 	s.Matches = val
+}
+
+// SetFields sets the value of Fields.
+func (s *V2Filter) SetFields(val []string) {
+	s.Fields = val
 }
 
 // SetError sets the value of Error.
@@ -2888,10 +2900,7 @@ type V2Item struct {
 	FieldDiagnostics []V2FieldDiagnostic `json:"fieldDiagnostics"`
 	Vocabulary       V2Vocabulary        `json:"vocabulary"`
 	Summary          V2ItemSummary       `json:"summary"`
-	// The declared slots this item holds a readable value for, by name. a slot declared as one value has
-	// one entry.
-	Slots V2ItemSlots `json:"slots"`
-	Log   []LogEntry  `json:"log"`
+	Log              []LogEntry          `json:"log"`
 	// The prompt's tasks, which the summary's checklist counts.
 	Tasks []V2Task `json:"tasks"`
 	// The slugs this item's body links to, each once, missing items included.
@@ -2935,11 +2944,6 @@ func (s *V2Item) GetVocabulary() V2Vocabulary {
 // GetSummary returns the value of Summary.
 func (s *V2Item) GetSummary() V2ItemSummary {
 	return s.Summary
-}
-
-// GetSlots returns the value of Slots.
-func (s *V2Item) GetSlots() V2ItemSlots {
-	return s.Slots
 }
 
 // GetLog returns the value of Log.
@@ -3017,11 +3021,6 @@ func (s *V2Item) SetSummary(val V2ItemSummary) {
 	s.Summary = val
 }
 
-// SetSlots sets the value of Slots.
-func (s *V2Item) SetSlots(val V2ItemSlots) {
-	s.Slots = val
-}
-
 // SetLog sets the value of Log.
 func (s *V2Item) SetLog(val []LogEntry) {
 	s.Log = val
@@ -3097,19 +3096,6 @@ func (s *V2ItemLanded) SetProject(val V2Project) {
 
 func (*V2ItemLanded) captureV2ItemRes() {}
 
-// The declared slots this item holds a readable value for, by name. a slot declared as one value has
-// one entry.
-type V2ItemSlots map[string][]string
-
-func (s *V2ItemSlots) init() V2ItemSlots {
-	m := *s
-	if m == nil {
-		m = map[string][]string{}
-		*s = m
-	}
-	return m
-}
-
 // Stage files keyed by basename without .md, including unlisted stages.
 type V2ItemStages map[string]V2Stage
 
@@ -3128,16 +3114,19 @@ type V2ItemSummary struct {
 	Title string `json:"title"`
 	// Index.md's content hash, which a state change or a delete carries back as its expectedHash. empty
 	// when index.md cannot be read.
-	Hash      string        `json:"hash"`
-	State     V2State       `json:"state"`
-	Created   OptString     `json:"created"`
-	Since     OptString     `json:"since"`
-	Tags      []string      `json:"tags"`
-	Checklist V2Checklist   `json:"checklist"`
-	Progress  OptV2Progress `json:"progress"`
-	Needs     []V2Need      `json:"needs"`
-	Flags     []V2Flag      `json:"flags"`
-	Git       OptV2GitMark  `json:"git"`
+	Hash    string    `json:"hash"`
+	State   V2State   `json:"state"`
+	Created OptString `json:"created"`
+	Since   OptString `json:"since"`
+	Tags    []string  `json:"tags"`
+	// The declared slots this item holds a readable value for, by name. a slot declared as one value has
+	// one entry.
+	Slots     V2ItemSummarySlots `json:"slots"`
+	Checklist V2Checklist        `json:"checklist"`
+	Progress  OptV2Progress      `json:"progress"`
+	Needs     []V2Need           `json:"needs"`
+	Flags     []V2Flag           `json:"flags"`
+	Git       OptV2GitMark       `json:"git"`
 }
 
 // GetTitle returns the value of Title.
@@ -3168,6 +3157,11 @@ func (s *V2ItemSummary) GetSince() OptString {
 // GetTags returns the value of Tags.
 func (s *V2ItemSummary) GetTags() []string {
 	return s.Tags
+}
+
+// GetSlots returns the value of Slots.
+func (s *V2ItemSummary) GetSlots() V2ItemSummarySlots {
+	return s.Slots
 }
 
 // GetChecklist returns the value of Checklist.
@@ -3225,6 +3219,11 @@ func (s *V2ItemSummary) SetTags(val []string) {
 	s.Tags = val
 }
 
+// SetSlots sets the value of Slots.
+func (s *V2ItemSummary) SetSlots(val V2ItemSummarySlots) {
+	s.Slots = val
+}
+
 // SetChecklist sets the value of Checklist.
 func (s *V2ItemSummary) SetChecklist(val V2Checklist) {
 	s.Checklist = val
@@ -3248,6 +3247,19 @@ func (s *V2ItemSummary) SetFlags(val []V2Flag) {
 // SetGit sets the value of Git.
 func (s *V2ItemSummary) SetGit(val OptV2GitMark) {
 	s.Git = val
+}
+
+// The declared slots this item holds a readable value for, by name. a slot declared as one value has
+// one entry.
+type V2ItemSummarySlots map[string][]string
+
+func (s *V2ItemSummarySlots) init() V2ItemSummarySlots {
+	m := *s
+	if m == nil {
+		m = map[string][]string{}
+		*s = m
+	}
+	return m
 }
 
 // Ref: #/components/schemas/v2Lane
@@ -3628,7 +3640,11 @@ type V2Project struct {
 	Items V2ProjectItems `json:"items"`
 	// The filter terms worth offering for this project, each ready to put in an expression: each field's
 	// values, suggested or in use, then the conditions.
-	Terms        []string       `json:"terms"`
+	Terms []string `json:"terms"`
+	// The names worth offering after a filter's |: tags, the project's slots, progress and curation.
+	FieldNames []string `json:"fieldNames"`
+	// What a view shows beside each title when its filter has no |, in order.
+	Fields       []string       `json:"fields"`
 	Filter       OptV2Filter    `json:"filter"`
 	SavedFilters V2SavedFilters `json:"savedFilters"`
 	Needs        []V2Need       `json:"needs"`
@@ -3663,6 +3679,16 @@ func (s *V2Project) GetItems() V2ProjectItems {
 // GetTerms returns the value of Terms.
 func (s *V2Project) GetTerms() []string {
 	return s.Terms
+}
+
+// GetFieldNames returns the value of FieldNames.
+func (s *V2Project) GetFieldNames() []string {
+	return s.FieldNames
+}
+
+// GetFields returns the value of Fields.
+func (s *V2Project) GetFields() []string {
+	return s.Fields
 }
 
 // GetFilter returns the value of Filter.
@@ -3713,6 +3739,16 @@ func (s *V2Project) SetItems(val V2ProjectItems) {
 // SetTerms sets the value of Terms.
 func (s *V2Project) SetTerms(val []string) {
 	s.Terms = val
+}
+
+// SetFieldNames sets the value of FieldNames.
+func (s *V2Project) SetFieldNames(val []string) {
+	s.FieldNames = val
+}
+
+// SetFields sets the value of Fields.
+func (s *V2Project) SetFields(val []string) {
+	s.Fields = val
 }
 
 // SetFilter sets the value of Filter.

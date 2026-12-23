@@ -21,6 +21,7 @@ function item(over: Partial<V2Item> = {}, summary: Partial<V2Item["summary"]> = 
       state: "inbox",
       hash: "h0",
       tags: [],
+      slots: {},
       checklist: { open: 0, total: 0 },
       needs: [],
       flags: [],
@@ -33,7 +34,6 @@ function item(over: Partial<V2Item> = {}, summary: Partial<V2Item["summary"]> = 
     tasks: [],
     hasDesign: false,
     fieldDiagnostics: [],
-    slots: {},
     vocabulary,
     ...over,
   } as V2Item;
@@ -46,7 +46,7 @@ const shown = (of: V2Item) => {
 
 describe("the form as it opens", () => {
   it("reads its values and the hash from one response", () => {
-    const base = baselineOf(item({ slots: { subsystem: ["cli"], milestone: ["v1"] } }, { tags: ["spike"] }));
+    const base = baselineOf(item({}, { slots: { subsystem: ["cli"], milestone: ["v1"] }, tags: ["spike"] }));
     expect(base).toMatchObject({ hash: "h0", title: "t", body: "body line\r\n" });
     expect(base.fields.map((f) => [f.name, f.opened])).toEqual([
       ["tags", ["spike"]],
@@ -57,8 +57,8 @@ describe("the form as it opens", () => {
 
   it("shows the fields with a value and leaves the rest to be added", () => {
     expect(shown(item())).toEqual([]);
-    expect(shown(item({ slots: { milestone: ["v1"], subsystem: [] } }))).toEqual(["milestone"]);
-    expect(shown(item({ slots: { milestone: [""] } }, { tags: ["a"] }))).toEqual(["tags"]);
+    expect(shown(item({}, { slots: { milestone: ["v1"], subsystem: [] } }))).toEqual(["milestone"]);
+    expect(shown(item({}, { slots: { milestone: [""] }, tags: ["a"] }))).toEqual(["tags"]);
   });
 
   it("shows a field that could not be read", () => {
@@ -73,7 +73,7 @@ describe("the form as it opens", () => {
 });
 
 describe("editsOf", () => {
-  const base = baselineOf(item({ slots: { subsystem: ["cli"], milestone: ["v1"] } }, { tags: ["spike"] }));
+  const base = baselineOf(item({}, { slots: { subsystem: ["cli"], milestone: ["v1"] }, tags: ["spike"] }));
   const draft = draftOf(base);
 
   it("sends nothing for an untouched draft", () => {
@@ -100,7 +100,7 @@ describe("editsOf", () => {
   });
 
   it("says nothing about a field added and left empty", () => {
-    const bare = baselineOf(item({ slots: { milestone: [""] } }));
+    const bare = baselineOf(item({}, { slots: { milestone: [""] } }));
     const added = [subsystem, milestone].reduce((d, i) => withField(d, i, { shown: true }), draftOf(bare));
     expect(editsOf(bare, added)).toEqual({});
   });
@@ -112,7 +112,7 @@ describe("editsOf", () => {
   });
 
   it("leaves an untouched value with surrounding spaces alone", () => {
-    const spaced = baselineOf(item({ slots: { milestone: [" v1 "] } }));
+    const spaced = baselineOf(item({}, { slots: { milestone: [" v1 "] } }));
     expect(isDirty(spaced, draftOf(spaced))).toBe(false);
   });
 });
@@ -127,7 +127,7 @@ describe("withEntry", () => {
 
 describe("suggestions", () => {
   it("offers what the field does not hold, narrowed by what is typed", () => {
-    const base = baselineOf(item({ slots: { subsystem: ["cli"], milestone: ["v0.2"] } }));
+    const base = baselineOf(item({}, { slots: { subsystem: ["cli"], milestone: ["v0.2"] } }));
     const offered = (i: number, typed: string) => suggestionsFor(base.fields[i], draftOf(base).fields[i], typed);
     expect(offered(tags, "")).toEqual(["spike", "story"]);
     expect(offered(tags, " ST")).toEqual(["story"]);

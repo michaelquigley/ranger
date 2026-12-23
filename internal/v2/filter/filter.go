@@ -1,10 +1,11 @@
-// Package filter reads one-line filter expressions and tests a project's
-// items against them. the caller loads the items; nothing here reads a file
-// or speaks HTTP.
+// Package filter reads one-line filter expressions, tests a project's items
+// against them and says which fields they ask to see. the caller loads the
+// items; nothing here reads a file or speaks HTTP.
 package filter
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -19,9 +20,11 @@ type Subject struct {
 	Summary *model.ItemSummary
 }
 
-// Expression is a parsed filter. the zero value selects everything.
+// Expression is a parsed filter. without a test it selects everything.
 type Expression struct {
 	test test
+	// Fields names what to show beside each title, in order.
+	Fields []string
 }
 
 func (e Expression) Match(subject Subject) bool {
@@ -55,25 +58,56 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("column %d: %s", e.Column, e.Message)
 }
 
-// Parse reads an expression over the fields vocabulary declares. exclusion binds first, then AND, then OR, and
-// terms side by side are joined by AND.
+// Parse reads an expression over the fields vocabulary declares: what to
+// select and, after a |, what to show. exclusion binds first, then AND, then
+// OR, and terms side by side are joined by AND.
 func Parse(text string, vocabulary model.Vocabulary) (Expression, *Error) {
 	tokens, err := scan(text)
 	if err != nil {
 		return Expression{}, err
 	}
-	if len(tokens) == 1 {
-		return Expression{}, nil
+	out := Expression{Fields: Standard()}
+	var after []token
+	at := slices.IndexFunc(tokens, func(t token) bool { return t.kind == pipe })
+	if at >= 0 {
+		after = tokens[at+1:]
+		tokens = append(slices.Clone(tokens[:at]), token{kind: end, column: tokens[at].column})
 	}
-	p := parser{tokens: tokens, fields: fieldsOf(vocabulary)}
-	test, err := p.either()
-	if err != nil {
-		return Expression{}, err
+	if len(tokens) > 1 {
+		p := parser{tokens: tokens, fields: fieldsOf(vocabulary)}
+		if out.test, err = p.either(); err != nil {
+			return Expression{}, err
+		}
+		if next := p.tokens[0]; next.kind != end {
+			return Expression{}, &Error{next.column, "this ) closes nothing"}
+		}
 	}
-	if next := p.tokens[0]; next.kind != end {
-		return Expression{}, &Error{next.column, "this ) closes nothing"}
+	if at >= 0 {
+		if out.Fields, err = display(after, vocabulary); err != nil {
+			return Expression{}, err
+		}
 	}
-	return Expression{test}, nil
+	return out, nil
+}
+
+// display reads the names after the |, in the order they are written.
+func display(tokens []token, vocabulary model.Vocabulary) ([]string, *Error) {
+	names := Fields(vocabulary)
+	fields := []string{}
+	for _, next := range tokens {
+		switch {
+		case next.kind == end:
+			return fields, nil
+		case next.kind == pipe:
+			return nil, &Error{next.column, "a filter has one |. put quotes around text that holds one"}
+		case !slices.Contains(names, next.written):
+			return nil, &Error{next.column, fmt.Sprintf("%s is not a field to show. after | write any of %s", next.written, strings.Join(names, ", "))}
+		case slices.Contains(fields, next.written):
+			return nil, &Error{next.column, next.written + " is already listed"}
+		}
+		fields = append(fields, next.written)
+	}
+	return fields, nil
 }
 
 type kind int
@@ -86,6 +120,7 @@ const (
 	not
 	open
 	shut
+	pipe
 )
 
 type token struct {
@@ -93,11 +128,13 @@ type token struct {
 	column int
 	// name is what comes before the colon in name:value, and empty for text.
 	name, value string
+	// written is the token as typed.
+	written string
 }
 
 // breaks reports whether r ends a word written without quotes.
 func breaks(r rune) bool {
-	return unicode.IsSpace(r) || r == '(' || r == ')' || r == '"'
+	return unicode.IsSpace(r) || r == '(' || r == ')' || r == '"' || r == '|'
 }
 
 // scan splits text into tokens and closes them with an end token.
@@ -122,7 +159,11 @@ func scan(text string) ([]token, *Error) {
 		if text == "" {
 			return append(tokens, next), nil
 		}
+		from := text
 		switch text[0] {
+		case '|':
+			take(1)
+			next.kind = pipe
 		case '(':
 			take(1)
 			next.kind = open
@@ -163,6 +204,7 @@ func scan(text string) ([]token, *Error) {
 				}
 			}
 		}
+		next.written = from[:len(from)-len(text)]
 		tokens = append(tokens, next)
 	}
 }

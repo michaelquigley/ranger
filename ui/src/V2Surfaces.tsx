@@ -23,7 +23,7 @@ import type { V2Actions } from "./V2Shell";
 
 // the four list surfaces of a v2 project. each renders from the one
 // project payload. the roadmap and the queue show the items their filter
-// keeps, in the one shared order, and take the operator's drag; Needs you and
+// keeps and the fields it lists, in the one shared order, and take the operator's drag; Needs you and
 // Flags only read.
 
 // Narrow adds a term to the view's filter, or with exclude its opposite.
@@ -47,7 +47,7 @@ export function RoadmapView({ shown: live, actions, narrow }: ViewProps) {
         <DragOverlay>
           {active && dragged && (
             <div className={gitMarks(dragged.git).length > 0 ? "card card-overlay card-dirty" : "card card-overlay"}>
-              <CardFace slug={active} item={dragged} />
+              <CardFace slug={active} item={dragged} fields={shown.fields} />
             </div>
           )}
         </DragOverlay>
@@ -57,7 +57,7 @@ export function RoadmapView({ shown: live, actions, narrow }: ViewProps) {
 }
 
 type LaneProps = { lane: V2Lane; shown: Shown; at?: Neighbor; narrow: Narrow };
-type ItemProps = { slug: string; data: V2Project; at?: Neighbor; narrow: Narrow };
+type ItemProps = { slug: string; shown: Shown; at?: Neighbor; narrow: Narrow };
 
 // dropClass marks the edge of the item a drop would land against.
 function dropClass(slug: string, at: Neighbor | undefined): string {
@@ -74,7 +74,7 @@ function RoadmapLane({ lane, shown, at, narrow }: LaneProps) {
       </h2>
       <div className="cards">
         {items.map((slug) => (
-          <V2Card key={slug} slug={slug} data={shown.project} at={at} narrow={narrow} />
+          <V2Card key={slug} slug={slug} shown={shown} at={at} narrow={narrow} />
         ))}
       </div>
     </div>
@@ -86,9 +86,9 @@ function gitTitle(item: V2ItemSummary): string | undefined {
   return marks.length ? `Git: ${marks.join(" · ")}` : undefined;
 }
 
-function V2Card({ slug, data, at, narrow }: ItemProps) {
+function V2Card({ slug, shown, at, narrow }: ItemProps) {
   const drag = useDragItem(slug);
-  const item = itemOf(data.items, slug);
+  const item = itemOf(shown.project.items, slug);
   if (!item) return null;
   const git = gitTitle(item);
   return (
@@ -99,18 +99,21 @@ function V2Card({ slug, data, at, narrow }: ItemProps) {
       className={(git ? "card v2-card card-dirty" : "card v2-card") + dropClass(slug, at)}
       title={git}
     >
-      <CardFace slug={slug} item={item} live={{ project: data.project, narrow }} />
+      <CardFace slug={slug} item={item} fields={shown.fields} live={{ project: shown.project.project, narrow }} />
       {git && <span className="sr-only">{git}</span>}
     </div>
   );
 }
 
+// Live is what a card in its lane has and the copy under the pointer does not:
+// somewhere for its links to go and its values to narrow.
+type Live = { project: string; narrow: Narrow };
+type FaceProps = { slug: string; item: V2ItemSummary; fields: string[]; live?: Live };
+
 // CardFace is the card's presentation alone, shared by the card in its
 // lane and the copy that follows the pointer, which has nothing to press. the
 // title's link covers the live card, and its other controls sit above that.
-function CardFace({ slug, item, live }: { slug: string; item: V2ItemSummary; live?: { project: string; narrow: Narrow } }) {
-  const checked = checkedText(item);
-  const requests = item.needs.length === 1 ? "1 request" : `${item.needs.length} requests`;
+function CardFace({ slug, item, fields, live }: FaceProps) {
   return (
     <>
       <div className="card-title">
@@ -122,24 +125,42 @@ function CardFace({ slug, item, live }: { slug: string; item: V2ItemSummary; liv
           item.title || slug
         )}
       </div>
-      <Chips item={item} narrow={live?.narrow} />
-      {(item.progress || checked) && (
-        <div className="card-progress">
-          <Progress item={item} slug={slug} project={live?.project} />
-          {checked && <span>{checked}</span>}
-        </div>
-      )}
-      {item.needs.length > 0 &&
-        (live ? (
-          <Disclosure className="requests" label={requests}>
-            <Requests needs={item.needs} project={live.project} />
-          </Disclosure>
-        ) : (
-          <div className="requests">{requests}</div>
+      <div className="card-fields">
+        {fields.map((field) => (
+          <CardField key={field} field={field} slug={slug} item={item} live={live} />
         ))}
-      <Flags flags={item.flags} />
+        <Flags flags={item.flags} />
+      </div>
     </>
   );
+}
+
+function CardField({ field, slug, item, live }: Omit<FaceProps, "fields"> & { field: string }) {
+  switch (field) {
+    case "tags":
+      return <Chips item={item} narrow={live?.narrow} />;
+    case "progress": {
+      const checked = checkedText(item);
+      return (
+        <>
+          <Progress item={item} slug={slug} project={live?.project} />
+          {checked && <span>{checked}</span>}
+        </>
+      );
+    }
+    case "curation": {
+      if (item.needs.length === 0) return null;
+      const requests = item.needs.length === 1 ? "1 request" : `${item.needs.length} requests`;
+      if (!live) return <div className="requests">{requests}</div>;
+      return (
+        <Disclosure className="requests" label={requests}>
+          <Requests needs={item.needs} project={live.project} />
+        </Disclosure>
+      );
+    }
+    default:
+      return <SlotValues item={item} slot={field} narrow={live?.narrow} />;
+  }
 }
 
 // Disclosure is something short that opens in place. pressing it never drags
@@ -212,21 +233,21 @@ export function Chips({ item, narrow }: { item: V2ItemSummary; narrow?: Narrow }
   );
 }
 
-// Pill is a label that narrows the view it is in: a click keeps the items
-// that carry it, an alt-click the ones that don't.
+// SlotValues is what an item holds in one of the project's slots, each value
+// on its own.
+function SlotValues({ item, slot, narrow }: { item: V2ItemSummary; slot: string; narrow?: Narrow }) {
+  const values = (itemOf(item.slots, slot) ?? []).filter((value) => value.trim());
+  return values.map((value, i) => <Pill key={i} name={slot} value={value} narrow={narrow} />);
+}
+
+// Pill is a tag or a slot's value that narrows the view it is in: a click
+// keeps the items that carry it, an alt-click the ones that don't.
 function Pill({ name, value, narrow }: { name: string; value: string; narrow?: Narrow }) {
-  if (!narrow) {
-    return (
-      <span className="tag-pill" style={labelColor(value)}>
-        {value}
-      </span>
-    );
-  }
-  const onClick = (e: MouseEvent) => {
-    narrow(name, value, e.altKey);
-  };
+  const look = name === "tag" ? { className: "tag-pill", style: labelColor(value) } : { className: "slot-value" };
+  if (!narrow) return <span {...look}>{value}</span>;
+  const onClick = (e: MouseEvent) => narrow(name, value, e.altKey);
   return (
-    <span className="tag-pill tag-click" style={labelColor(value)} title={`filter by ${value} (alt-click excludes)`} onClick={onClick}>
+    <span {...look} className={`${look.className} tag-click`} title={`filter by ${name}: ${value} (alt-click excludes)`} onClick={onClick}>
       {value}
     </span>
   );
@@ -279,9 +300,9 @@ export function QueueView({ shown: live, actions, narrow }: ViewProps) {
             <thead>
               <tr>
                 <th>item</th>
-                <th>tags</th>
-                <th>progress</th>
-                <th>curation</th>
+                {shown.fields.map((field) => (
+                  <th key={field}>{field}</th>
+                ))}
               </tr>
             </thead>
             {lanes.map((lane) => (
@@ -307,23 +328,22 @@ function QueueLane({ lane, shown, at, narrow }: LaneProps) {
   return (
     <tbody ref={ref}>
       <tr className="table-lane">
-        <th colSpan={4}>
+        <th colSpan={1 + shown.fields.length}>
           {lane.state} <span className="count">{tally(shown, items.length, lane.items.length)}</span>
         </th>
       </tr>
       {items.map((slug) => (
-        <QueueRow key={slug} slug={slug} data={shown.project} at={at} narrow={narrow} />
+        <QueueRow key={slug} slug={slug} shown={shown} at={at} narrow={narrow} />
       ))}
     </tbody>
   );
 }
 
-function QueueRow({ slug, data, at, narrow }: ItemProps) {
+function QueueRow({ slug, shown, at, narrow }: ItemProps) {
+  const data = shown.project;
   const drag = useDragItem(slug);
   const item = itemOf(data.items, slug);
   if (!item) return null;
-  const open = checklistText(item);
-  const verdict = verdictText(item.progress);
   const git = gitTitle(item);
   return (
     <tr
@@ -338,20 +358,40 @@ function QueueRow({ slug, data, at, narrow }: ItemProps) {
         {git && <span className="sr-only">{git}</span>}
         <Flags flags={item.flags} />
       </td>
-      <td>
-        <Chips item={item} narrow={narrow} />
-      </td>
-      <td>
-        <Progress item={item} slug={slug} project={data.project} />
-        {item.progress && open && " · "}
-        {open}
-        {verdict && <div className="verdict">{verdict}</div>}
-      </td>
-      <td>
-        <Requests needs={item.needs} project={data.project} />
-      </td>
+      {shown.fields.map((field) => (
+        <td key={field}>
+          <RowField field={field} slug={slug} item={item} live={{ project: data.project, narrow }} />
+        </td>
+      ))}
     </tr>
   );
+}
+
+function RowField({ field, slug, item, live }: { field: string; slug: string; item: V2ItemSummary; live: Live }) {
+  switch (field) {
+    case "tags":
+      return <Chips item={item} narrow={live.narrow} />;
+    case "progress": {
+      const open = checklistText(item);
+      const verdict = verdictText(item.progress);
+      return (
+        <>
+          <Progress item={item} slug={slug} project={live.project} />
+          {item.progress && open && " · "}
+          {open}
+          {verdict && <div className="verdict">{verdict}</div>}
+        </>
+      );
+    }
+    case "curation":
+      return <Requests needs={item.needs} project={live.project} />;
+    default:
+      return (
+        <div className="slot-values">
+          <SlotValues item={item} slot={field} narrow={live.narrow} />
+        </div>
+      );
+  }
 }
 
 export function NeedsView({ data }: { data: V2Project }) {

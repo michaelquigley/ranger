@@ -71,8 +71,8 @@ func TestV2VocabularyIsEachProjectsOwn(t *testing.T) {
 	} {
 		t.Run(tt.project, func(t *testing.T) {
 			item := readV2Item(t, client, tt.project, "probe")
-			if got := vocabularyJSON(t, item); got != tt.vocabulary || !slices.Equal(item.Slots["subsystem"], tt.values) || len(item.FieldDiagnostics) != 0 {
-				t.Errorf("item = %s, %+v", got, item.Slots)
+			if got := vocabularyJSON(t, item); got != tt.vocabulary || !slices.Equal(item.Summary.Slots["subsystem"], tt.values) || len(item.FieldDiagnostics) != 0 {
+				t.Errorf("item = %s, %+v", got, item.Summary.Slots)
 			}
 			res, err := client.GetV2Project(ctx, api.GetV2ProjectParams{Project: tt.project, Filter: api.NewOptString("subsystem:ui")})
 			project, ok := res.(*api.V2Project)
@@ -177,8 +177,8 @@ func TestV2DocumentAndFieldDiagnosticsOverHTTP(t *testing.T) {
 					t.Errorf("field = %+v, want %+v", got, want)
 				}
 			}
-			if strings.Contains(tt.front, "milestone") && !slices.Equal(item.Slots["milestone"], []string{"v0.1.x"}) {
-				t.Errorf("slots = %+v", item.Slots)
+			if strings.Contains(tt.front, "milestone") && !slices.Equal(item.Summary.Slots["milestone"], []string{"v0.1.x"}) {
+				t.Errorf("slots = %+v", item.Summary.Slots)
 			}
 			if len(tt.want) > 0 && !slices.ContainsFunc(item.Summary.Flags, func(f api.V2Flag) bool { return f.Kind == api.V2FlagKindMalformed }) {
 				t.Errorf("the malformed flag is gone: %+v", item.Summary.Flags)
@@ -190,7 +190,7 @@ func TestV2DocumentAndFieldDiagnosticsOverHTTP(t *testing.T) {
 	writeV2File(t, root, "docs/future/probe/index.md", "---\n"+line+"\n---\n")
 	item := readV2Item(t, client, "screen", "probe")
 	if len(item.FieldDiagnostics) != 1 || item.FieldDiagnostics[0].Field != "subsystem" ||
-		item.FieldDiagnostics[0].Source != line || !slices.Equal(item.Slots["milestone"], []string{"v0.1.x"}) {
+		item.FieldDiagnostics[0].Source != line || !slices.Equal(item.Summary.Slots["milestone"], []string{"v0.1.x"}) {
 		t.Errorf("flow mapping = %+v", item)
 	}
 }

@@ -951,17 +951,44 @@ textarea {
   z-index: 1;
 }
 
-.card-progress {
+/* a card's fields run on in the order its filter lists them, and its flags
+   come after. */
+.card-fields {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 0.7rem;
-  margin-top: 0.35rem;
+  align-items: center;
+  gap: 0.3rem 0.6rem;
+  margin-top: 0.4rem;
   font-size: 0.8rem;
   color: var(--dim);
 }
 
-.v2-card .card-progress .item-link {
+.card-fields:empty {
+  display: none;
+}
+
+.card-fields > * {
+  min-width: 0;
+  margin-top: 0;
+}
+
+.card-fields > .item-link {
   color: inherit;
+}
+
+.slot-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.6rem;
+}
+
+.slot-value {
+  font: 0.75rem/1.5 var(--ranger-mono);
+  overflow-wrap: anywhere;
+}
+
+.slot-value.tag-click:hover {
+  color: var(--accent);
 }
 
 .disclosure > summary {
@@ -970,13 +997,16 @@ textarea {
 }
 
 .requests {
-  margin-top: 0.35rem;
-  font-size: 0.8rem;
+  flex-basis: 100%;
 }
 
 .requests > summary,
 div.requests {
   color: var(--accent);
+}
+
+.requests[open] {
+  color: var(--text);
 }
 
 .requests[open] > summary {

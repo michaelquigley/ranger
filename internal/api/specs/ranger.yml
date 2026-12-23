@@ -1106,7 +1106,7 @@ components:
 
     v2Project:
       type: object
-      required: [project, roadmap, queue, order, items, terms, savedFilters, needs, flags]
+      required: [project, roadmap, queue, order, items, terms, fieldNames, fields, savedFilters, needs, flags]
       properties:
         project:
           type: string
@@ -1135,6 +1135,18 @@ components:
             then the conditions.
           items:
             type: string
+        fieldNames:
+          type: array
+          description: >
+            the names worth offering after a filter's |: tags, the project's
+            slots, progress and curation.
+          items:
+            type: string
+        fields:
+          type: array
+          description: what a view shows beside each title when its filter has no |, in order.
+          items:
+            type: string
         filter:
           $ref: "#/components/schemas/v2Filter"
         savedFilters:
@@ -1153,7 +1165,7 @@ components:
       required: [expression]
       description: >
         the answer to one filter expression, over the same read as the rest of
-        the project. it carries matches, or an error and no matches.
+        the project. it carries matches and fields, or an error and neither.
       properties:
         expression:
           type: string
@@ -1161,6 +1173,13 @@ components:
         matches:
           type: array
           description: the slugs it selects, by slug. empty when it selects none.
+          items:
+            type: string
+        fields:
+          type: array
+          description: >
+            what to show beside each title, in order. empty when it asks for
+            titles alone.
           items:
             type: string
         error:
@@ -1249,7 +1268,7 @@ components:
 
     v2ItemSummary:
       type: object
-      required: [title, state, hash, tags, checklist, needs, flags]
+      required: [title, state, hash, tags, slots, checklist, needs, flags]
       properties:
         title:
           type: string
@@ -1270,6 +1289,15 @@ components:
           type: array
           items:
             type: string
+        slots:
+          type: object
+          description: >
+            the declared slots this item holds a readable value for, by name.
+            a slot declared as one value has one entry.
+          additionalProperties:
+            type: array
+            items:
+              type: string
         checklist:
           $ref: "#/components/schemas/v2Checklist"
         progress:
@@ -1370,7 +1398,7 @@ components:
 
     v2Item:
       type: object
-      required: [content, hash, summary, linksOut, linksIn, stages, files, hasDesign, tasks, fieldDiagnostics, slots, vocabulary]
+      required: [content, hash, summary, linksOut, linksIn, stages, files, hasDesign, tasks, fieldDiagnostics, vocabulary]
       properties:
         content:
           type: string
@@ -1388,15 +1416,6 @@ components:
           $ref: "#/components/schemas/v2Vocabulary"
         summary:
           $ref: "#/components/schemas/v2ItemSummary"
-        slots:
-          type: object
-          description: >
-            the declared slots this item holds a readable value for, by name.
-            a slot declared as one value has one entry.
-          additionalProperties:
-            type: array
-            items:
-              type: string
         log:
           type: array
           items:

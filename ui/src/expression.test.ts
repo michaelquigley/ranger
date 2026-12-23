@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { V2Project } from "./api";
-import { complete, completions, shownBy, tableLanes, tally, termFor, visible, withTerm, wordAt, wordsIn } from "./expression";
+import { choices, complete, completions, divide, shownBy, tableLanes, tally, termFor, visible, withTerm, wordAt, wordsIn } from "./expression";
 
 describe("wordsIn", () => {
   it("splits at spaces and parentheses outside quotes", () => {
@@ -13,6 +13,13 @@ describe("wordsIn", () => {
     expect(wordsIn(`"alpha"OR beta`).map((w) => w.text)).toEqual([`"alpha"`, "OR", "beta"]);
     expect(wordsIn(`alpha OR"beta"`).map((w) => w.text)).toEqual(["alpha", "OR", `"beta"`]);
     expect(wordsIn(`-"x y" tag:"C++ & #review"`).map((w) => w.text)).toEqual([`-"x y"`, `tag:"C++ & #review"`]);
+  });
+
+  it("divides at the first | outside quotes", () => {
+    expect(divide("tag:epic|tags progress")).toEqual({ selection: "tag:epic", list: "|tags progress" });
+    expect(divide(`tag:"a|b" "|" | tags`)).toEqual({ selection: `tag:"a|b" "|" `, list: "| tags" });
+    expect(divide("tag:epic")).toEqual({ selection: "tag:epic", list: "" });
+    expect(divide(`tag:"a | tags`)).toEqual({ selection: `tag:"a | tags`, list: "" });
   });
 });
 
@@ -38,12 +45,28 @@ describe("completing a word", () => {
     expect(wordAt("(ki)", 3).text).toBe("ki");
     expect(wordAt("audio  more", 6).text).toBe("");
     expect(wordAt("(", 1).text).toBe("");
+    expect(wordAt("| tags", 1).text).toBe("");
+    expect(wordAt("audio|ta", 8).text).toBe("ta");
   });
 
   it("replaces only that word and leaves the caret after a space", () => {
     expect(complete("audio -ki", wordAt("audio -ki", 9), "kind:epic")).toEqual({ text: "audio -kind:epic ", caret: 17 });
     expect(complete("ki more", wordAt("ki more", 2), "kind:epic")).toEqual({ text: "kind:epic more", caret: 10 });
     expect(complete("(ki)", wordAt("(ki)", 3), "kind:epic")).toEqual({ text: "(kind:epic )", caret: 11 });
+  });
+
+  it("keeps what is typed ahead of a list clear of it", () => {
+    expect(complete("ki | tags", wordAt("ki | tags", 2), "kind:epic")).toEqual({ text: "kind:epic  | tags", caret: 10 });
+    const open = `source:"re | tags`;
+    expect(complete(open, wordAt(open, 10), `source:"review|rehearsal"`)).toEqual({ text: `source:"review|rehearsal"  | tags`, caret: 26 });
+  });
+
+  it("offers terms before the |, and fields not yet listed after it", () => {
+    const fields = ["tags", "source", "progress"];
+    expect(choices("epic | tags so", 4, terms, fields)).toBe(terms);
+    expect(choices("epic | tags so", 14, terms, fields)).toEqual(["source", "progress"]);
+    expect(choices("|", 0, terms, fields)).toBe(terms);
+    expect(choices("|", 1, terms, fields)).toEqual(fields);
   });
 });
 
@@ -53,6 +76,7 @@ describe("withTerm", () => {
     expect(termFor("tag", "C++ & #review")).toBe(`tag:"C++ & #review"`);
     expect(termFor("tag", `a\\b "c"`)).toBe(`tag:"a\\\\b \\"c\\""`);
     expect(termFor("tag", "a\\b")).toBe("tag:a\\b");
+    expect(termFor("source", "review|rehearsal")).toBe(`source:"review|rehearsal"`);
   });
 
   it("appends, once", () => {
@@ -70,6 +94,12 @@ describe("withTerm", () => {
     expect(withTerm(`tag:"OR" alpha`, "tag:x")).toBe(`tag:"OR" alpha tag:x`);
   });
 
+  it("narrows ahead of the listed fields", () => {
+    expect(withTerm("| tags", "tag:spike")).toBe("tag:spike | tags");
+    expect(withTerm("alpha OR beta | tags", "-tag:spike")).toBe("(alpha OR beta) -tag:spike | tags");
+    expect(withTerm("tag:spike |", "tag:spike")).toBe("tag:spike |");
+  });
+
   it("finds an OR that touches a quote on either side", () => {
     expect(withTerm(`"alpha"OR beta`, "tag:spike")).toBe(`("alpha"OR beta) tag:spike`);
     expect(withTerm(`alpha OR"beta"`, "tag:spike")).toBe(`(alpha OR"beta") tag:spike`);
@@ -82,7 +112,7 @@ describe("what a filter shows", () => {
     { state: "pending" as const, items: ["c", "a", "b"] },
     { state: "inbox" as const, items: ["d", "e"] },
   ];
-  const project = (filter?: V2Project["filter"], queue = lanes) => ({ queue, filter }) as unknown as V2Project;
+  const project = (filter?: V2Project["filter"], queue = lanes) => ({ queue, filter, fields: ["tags"] }) as unknown as V2Project;
 
   it("shows everything for a blank expression, whatever the project carries", () => {
     const shown = shownBy(project({ expression: "x", matches: ["a"] }), "  ");
@@ -99,6 +129,14 @@ describe("what a filter shows", () => {
     expect(tally(shown, 0, 2)).toBe("0 of 2");
     expect(tally(shown, 0, 0)).toBe("0");
     expect(tableLanes(shownBy(project({ expression: "x", matches: ["b"] }, lanes.slice(0, 2)), "x")).map((l) => l.state)).toEqual(["pending"]);
+  });
+
+  it("takes its fields from the answer its items come from", () => {
+    const answer = (expression: string) => shownBy(project({ expression, matches: ["c", "a", "b"], fields: ["milestone"] }), expression);
+    expect(answer("x | milestone").fields).toEqual(["milestone"]);
+    expect(tally(answer("x | milestone"), 3, 3)).toBe("3 of 3");
+    expect(tally(answer("| milestone"), 3, 3)).toBe("3");
+    expect(shownBy(project({ expression: "| milestone", matches: [], fields: ["milestone"] }), "").fields).toEqual(["tags"]);
   });
 
   it("shows no items for another expression's answer, or an unreadable one", () => {

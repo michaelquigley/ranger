@@ -29,8 +29,12 @@ func wireV2Summary(item v2.Item, summary *model.ItemSummary, git api.OptV2GitMar
 		Title: item.Title, State: api.V2State(item.Lane()), Hash: item.Hash,
 		Created: optText(item.Created), Since: optText(item.Since),
 		Tags:      append([]string{}, item.Tags...),
+		Slots:     make(api.V2ItemSummarySlots, len(item.Slots)),
 		Checklist: api.V2Checklist{Open: checklist.Open, Total: checklist.Total},
 		Needs:     wireV2Needs(summary.Needs), Flags: wireV2Flags(summary.Flags), Git: git,
+	}
+	for name, values := range item.Slots {
+		out.Slots[name] = append([]string{}, values...)
 	}
 	if summary.Progress.Position != "" {
 		out.Progress = api.NewOptV2Progress(wireV2Progress(summary.Progress))
@@ -111,6 +115,7 @@ func wireV2Filter(snap *v2.Snapshot, expression string) api.V2Filter {
 		return out
 	}
 	out.Matches = append([]string{}, snap.Matching(parsed)...)
+	out.Fields = append([]string{}, parsed.Fields...)
 	return out
 }
 
