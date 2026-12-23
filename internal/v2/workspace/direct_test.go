@@ -103,24 +103,6 @@ func TestAnchorsInConventionFiles(t *testing.T) {
 	}
 }
 
-func TestVocabularyIsOptionalAndLocal(t *testing.T) {
-	root := copyFixture(t, "screeningroom")
-	if vocabulary, err := LoadVocabulary(at(t, root)); err != nil || vocabulary.Tags.Declared {
-		t.Fatalf("absent file = %+v, %v", vocabulary, err)
-	}
-	outside := filepath.Join(t.TempDir(), "metadata.yaml")
-	writeFixtureFile(t, outside, "tags: [spike]\n")
-	if err := os.Symlink(outside, filepath.Join(root, FutureRel, metadataRel)); err != nil {
-		t.Fatal(err)
-	}
-	if vocabulary, err := LoadVocabulary(at(t, root)); !errors.Is(err, errSymlink) || vocabulary.Tags.Declared {
-		t.Errorf("symlinked file = %+v, %v", vocabulary, err)
-	}
-	if _, err := Load(at(t, root)); err != nil {
-		t.Errorf("a broken vocabulary failed the project: %v", err)
-	}
-}
-
 // the reproducer from terminus 35210e521db0: a state change on a multiline
 // flow mapping is refused, and index.md stays byte for byte as it was.
 func TestStateChangeRefusesAMultilineFlowMapping(t *testing.T) {

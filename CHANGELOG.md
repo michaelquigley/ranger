@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+FEATURE: a v2 project declares its own item fields. `slots:` in `.ranger/metadata.yaml` names each one, says whether it takes `one` value or `many`, and suggests values. A shared vocabulary in `~/.config/ranger/metadata.yaml` covers every project on the machine, and a project replaces parts of it by name or opts out with `inherit: false`. The declared names work in the editor, `ranger show`, filters, completion and saved filters. `ranger metadata` prints the result. A file that cannot be read is named, and the other one still counts.
+
+CHANGE: **v2 items no longer have built-in `kind`, `subsystems`, `milestone` and `source` fields, and `kind:` is no longer a filter.** Write the kind as a tag, and declare the others as slots, with `subsystem` as the singular name for the list. Old keys stay in the file as unknown material until they are converted by hand, and so do the old `subsystems:` and `milestones:` suggestion lists. Queue rows show tags where the kind was. V1 is unchanged.
+
+CHANGE: the v2 item editor shows only the fields an item has a value for, with **+ add field** for the rest, so a capture opens as a title and a body. Suggestions open under the field that has the focus.
+
+CHANGE: **the v2 API carries declared fields by name.** The item read has `slots` and `vocabulary` in place of `subsystems`, `source`, `milestone` and `suggestions`, and `kind` is gone from summaries. A structured save takes `one` and `many`, maps from slot name to value, beside `title`, `tags` and `body`. It refuses a slot whose declaration was removed or changed shape since the form was opened.
+
 CHANGE: v2 Roadmap cards and Queue rows mark uncommitted changes with just the red left edge. Hover over the item or open it to see the Git status.
 
 CHANGE: GitHub CI packages Ranger for `push feed`. Pushes to `main` and `v*` tags upload the Linux amd64 archive with a `build.json` record. A version tag uses the same archive for its draft release. Other branches and pull requests still build and test.

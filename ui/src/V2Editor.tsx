@@ -1,19 +1,20 @@
-import { useRef, useState } from "react";
-import type { V2DocumentDiagnostic, V2FieldDiagnostic, V2Item, V2Outcome, V2Suggestions } from "./api";
+import { useRef, useState, type KeyboardEvent } from "react";
+import type { V2DocumentDiagnostic, V2FieldDiagnostic, V2Item, V2Outcome } from "./api";
 import {
   conflictText,
-  declaredList,
   draftOf,
   editsOf,
   isDirty,
   itemOnly,
-  kinds,
+  suggestionsFor,
   withEntry,
+  withField,
+  withoutField,
   type Baseline,
   type Draft,
-  type ListField,
+  type Field,
+  type FieldDraft,
 } from "./editor";
-import { labelColor, subsystemColor } from "./labels";
 import type { V2Actions } from "./V2Shell";
 
 // RawDraft is what raw mode opens with: the text and the hash from one item
@@ -55,10 +56,11 @@ function useInFlight(): [boolean, (run: () => Promise<void>) => Promise<void>] {
   return [busy, guard];
 }
 
-// StructuredEditor is the pencil's form: title, kind, tags, subsystems,
-// milestone and the Markdown body, compared against the baseline it opened
-// with and saved as the fields that changed, under the baseline's hash.
-// the page's poll is held while it is open, and the baseline never moves.
+// StructuredEditor is the pencil's form: the title, the fields the item has a
+// value for, and the Markdown body, with one action to add another field. it
+// is compared against the baseline it opened with and saved as the fields
+// that changed, under the baseline's hash. the page's poll is held while it
+// is open, and the baseline never moves.
 export function StructuredEditor({
   slug,
   item,
@@ -82,10 +84,12 @@ export function StructuredEditor({
   const [draft, setDraft] = useState<Draft>(() => draftOf(base));
   const [message, setMessage] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
+  // the add field menu, and the field it added last, which takes the caret.
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState<number | null>(null);
   const [busy, inFlight] = useInFlight();
-  const suggestions = item.suggestions;
-  const malformed = (field: string) => item.fieldDiagnostics.find((d) => d.field === field);
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  const unused = base.fields.map((_, i) => i).filter((i) => !draft.fields[i].shown);
 
   // save sends the changed fields, then closes the form or, for save and
   // open raw, opens raw mode on the detail read that follows the save.
@@ -137,89 +141,8 @@ export function StructuredEditor({
   return (
     <div className="editor-form">
       {message && <p className="local-notice">{message}</p>}
-      <div className="editor-fields">
-        <label className="meta-label" htmlFor="editor-title">
-          title
-        </label>
-        <input id="editor-title" value={draft.title} readOnly={busy} onChange={(e) => set({ title: e.target.value })} />
-
-        <label className="meta-label" htmlFor="editor-kind">
-          kind
-        </label>
-        {malformed("kind") ? (
-          <Malformed diagnostic={malformed("kind")!} onRaw={requestRaw} busy={busy} />
-        ) : (
-          <select id="editor-kind" value={draft.kind} disabled={busy} onChange={(e) => set({ kind: e.target.value })}>
-            <option value="">unset</option>
-            {kinds.map((k) => (
-              <option key={k} value={k}>
-                {k}
-              </option>
-            ))}
-          </select>
-        )}
-
-        {(["tags", "subsystems"] as const).map((field) => (
-          <ListRow
-            key={field}
-            field={field}
-            draft={draft}
-            set={set}
-            suggestions={suggestions}
-            busy={busy}
-            diagnostic={malformed(field)}
-            onRaw={requestRaw}
-          />
-        ))}
-
-        <label className="meta-label" htmlFor="editor-milestone">
-          milestone
-        </label>
-        {malformed("milestone") ? (
-          <Malformed diagnostic={malformed("milestone")!} onRaw={requestRaw} busy={busy} />
-        ) : (
-          <div className="editor-value">
-            <div className="entry-row">
-              <input
-                id="editor-milestone"
-                className="meta-mono"
-                value={draft.milestone}
-                readOnly={busy}
-                placeholder="unset"
-                onChange={(e) => set({ milestone: e.target.value })}
-              />
-              {itemOnly(draft.milestone.trim(), declaredList(suggestions, "milestone")) && <span className="item-only">item only</span>}
-            </div>
-            <Suggested
-              values={(declaredList(suggestions, "milestone") ?? []).filter((m) => m !== draft.milestone.trim())}
-              busy={busy}
-              onPick={(m) => set({ milestone: m })}
-            />
-          </div>
-        )}
-
-        {suggestions.error && (
-          <>
-            <span className="meta-label">suggestions</span>
-            <span className="flag flag-malformed">{suggestions.error}</span>
-          </>
-        )}
-      </div>
-
-      <label className="meta-label" htmlFor="editor-body">
-        body
-      </label>
-      <textarea
-        id="editor-body"
-        className="raw-editor form-body"
-        value={draft.body}
-        readOnly={busy}
-        onChange={(e) => set({ body: e.target.value })}
-        spellCheck={false}
-      />
-
       {choosing ? (
-        <div className="panel-row">
+        <div className="panel-row editor-head">
           <span className="dim">this form has unsaved changes.</span>
           <button disabled={busy} onClick={() => void save(true)}>
             save and open raw
@@ -238,113 +161,217 @@ export function StructuredEditor({
           </button>
         </div>
       ) : (
-        <div className="panel-row">
-          <button disabled={busy} onClick={() => void save(false)}>
-            {busy ? "saving…" : "save"}
-          </button>
-          <button disabled={busy} onClick={onCancel}>
-            cancel
-          </button>
-          <button disabled={busy} className="raw-switch" onClick={requestRaw}>
+        <div className="editor-head">
+          <span>
+            <b>{item.summary.state}</b>
+            {item.summary.since && ` · since ${item.summary.since}`}
+          </span>
+          <button className="text-button" disabled={busy} onClick={requestRaw}>
             edit raw markdown
           </button>
         </div>
       )}
+      <input
+        id="editor-title"
+        className="editor-title"
+        aria-label="title"
+        placeholder="title"
+        value={draft.title}
+        readOnly={busy}
+        onChange={(e) => set({ title: e.target.value })}
+      />
+
+      <div className="editor-fields">
+        {base.fields.map((field, i) => {
+          if (!draft.fields[i].shown) return null;
+          return (
+            <div key={field.name} className="editor-field">
+              <label className="meta-label" htmlFor={fieldId(field)}>
+                {field.name}
+              </label>
+              {field.malformed ? (
+                <Malformed diagnostic={field.malformed} onRaw={requestRaw} busy={busy} />
+              ) : (
+                <>
+                  <FieldValue
+                    field={field}
+                    draft={draft.fields[i]}
+                    busy={busy}
+                    autoFocus={added === i}
+                    onChange={(change) => setDraft((d) => withField(d, i, change))}
+                  />
+                  <button
+                    className="text-button"
+                    aria-label={`remove ${field.name}`}
+                    disabled={busy}
+                    onClick={() => setDraft((d) => withoutField(d, i))}
+                  >
+                    ×
+                  </button>
+                </>
+              )}
+            </div>
+          );
+        })}
+        {unused.length > 0 && (
+          <div className="add-field">
+            <button className="text-button" aria-expanded={adding} disabled={busy} onClick={() => setAdding(!adding)}>
+              + add field
+            </button>
+            {adding &&
+              unused.map((i) => (
+                <button
+                  key={base.fields[i].name}
+                  className="text-button meta-mono"
+                  disabled={busy}
+                  onClick={() => {
+                    setAdding(false);
+                    setAdded(i);
+                    setDraft((d) => withField(d, i, { shown: true }));
+                  }}
+                >
+                  {base.fields[i].name}
+                </button>
+              ))}
+          </div>
+        )}
+        {item.vocabulary.problems.map((problem) => (
+          <p key={problem} className="flag flag-malformed">
+            {problem}
+          </p>
+        ))}
+      </div>
+
+      <textarea
+        id="editor-body"
+        className="raw-editor form-body"
+        aria-label="body"
+        value={draft.body}
+        readOnly={busy}
+        onChange={(e) => set({ body: e.target.value })}
+        spellCheck={false}
+      />
+
+      <div className="panel-row">
+        <button disabled={busy} onClick={() => void save(false)}>
+          {busy ? "saving…" : "save"}
+        </button>
+        <button disabled={busy} onClick={onCancel}>
+          cancel
+        </button>
+      </div>
     </div>
   );
 }
 
-// ListRow is tags or subsystems: the entries with their remove buttons and
-// "item only" marks, an entry box that Enter adds from, and the project's
-// unchosen suggestions in file order.
-function ListRow({
+// a slot can be called body, so the fields' ids are kept apart from the
+// form's own.
+const fieldId = (field: Field) => `editor-field-${field.name}`;
+
+// FieldValue is one field's value: a single input, or a list's entries with
+// their remove buttons and an entry box that Enter adds from. the project's
+// suggestions open under the input while it has the focus. they float, so
+// opening and closing them moves nothing a press might be landing on. as in
+// the filter line, Enter takes one only once the arrows have picked it.
+function FieldValue({
   field,
   draft,
-  set,
-  suggestions,
   busy,
-  diagnostic,
-  onRaw,
+  autoFocus,
+  onChange,
 }: {
-  field: ListField;
-  draft: Draft;
-  set: (patch: Partial<Draft>) => void;
-  suggestions: V2Suggestions;
+  field: Field;
+  draft: FieldDraft;
   busy: boolean;
-  diagnostic: V2FieldDiagnostic | undefined;
-  onRaw: () => void;
+  autoFocus: boolean;
+  onChange: (change: Partial<FieldDraft>) => void;
 }) {
-  const id = `editor-${field}`;
-  const label = (
-    <label className="meta-label" htmlFor={id}>
-      {field}
-    </label>
-  );
-  if (diagnostic) {
-    return (
-      <>
-        {label}
-        <Malformed diagnostic={diagnostic} onRaw={onRaw} busy={busy} />
-      </>
-    );
-  }
-  const list = draft[field];
-  const textKey = field === "tags" ? "tagText" : "subsystemText";
-  const text = draft[textKey];
-  const declared = declaredList(suggestions, field);
-  const setList = (next: string[]) => set({ [field]: next } as Partial<Draft>);
-  const pill = field === "tags" ? "tag-pill" : "subsystem-pill";
-  const color = field === "tags" ? labelColor : subsystemColor;
-  return (
-    <>
-      {label}
-      <div className="editor-value">
-        <div className="entry-row">
-          {list.map((value) => (
-            <span key={value} className="entry">
-              <span className={pill} style={color(value)}>
-                {value}
-              </span>
-              {itemOnly(value, declared) && <span className="item-only">item only</span>}
-              <button
-                className="entry-remove"
-                aria-label={`remove ${value}`}
-                disabled={busy}
-                onClick={() => setList(list.filter((v) => v !== value))}
-              >
-                ×
-              </button>
-            </span>
-          ))}
-          <input
-            id={id}
-            className="entry-input"
-            value={text}
-            readOnly={busy}
-            placeholder={field === "tags" ? "add a tag" : "add a subsystem"}
-            onChange={(e) => set({ [textKey]: e.target.value } as Partial<Draft>)}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter" || busy) return;
-              e.preventDefault();
-              set({ [field]: withEntry(list, text), [textKey]: "" } as Partial<Draft>);
-            }}
-          />
-        </div>
-        <Suggested values={(declared ?? []).filter((v) => !list.includes(v))} busy={busy} onPick={(v) => setList(withEntry(list, v))} />
-      </div>
-    </>
-  );
-}
+  const [open, setOpen] = useState(false);
+  // typed is what narrows the suggestions: nothing until a key is pressed, so
+  // a single value shows its alternatives on focus.
+  const [typed, setTyped] = useState("");
+  const [picked, setPicked] = useState(-1);
+  const id = fieldId(field);
+  const offered = open && !busy ? suggestionsFor(field, draft, typed) : [];
 
-function Suggested({ values, busy, onPick }: { values: string[]; busy: boolean; onPick: (v: string) => void }) {
-  if (values.length === 0) return null;
+  const offer = (show: boolean) => {
+    setOpen(show);
+    setTyped("");
+    setPicked(-1);
+  };
+  const take = (value: string) => {
+    onChange(field.many ? { list: withEntry(draft.list, value), text: "" } : { text: value });
+    offer(field.many);
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!open) offer(true);
+      else setPicked((at) => Math.max(-1, Math.min(offered.length - 1, at + (e.key === "ArrowDown" ? 1 : -1))));
+    } else if (e.key === "Enter" && !busy) {
+      e.preventDefault();
+      if (picked >= 0 && picked < offered.length) take(offered[picked]);
+      else if (field.many) take(draft.text);
+    } else if (e.key === "Escape" && offered.length > 0) {
+      e.stopPropagation();
+      offer(false);
+    }
+  };
+
   return (
-    <div className="suggestions">
-      {values.map((v) => (
-        <button key={v} className="suggestion" disabled={busy} onClick={() => onPick(v)}>
-          + {v}
-        </button>
-      ))}
+    <div className="entry-row">
+      {field.many &&
+        draft.list.map((value) => (
+          <span key={value} className="entry">
+            <span className="meta-mono">{value}</span>
+            {itemOnly(value, field.declared) && <span className="item-only">item only</span>}
+            <button
+              className="text-button"
+              aria-label={`remove ${value}`}
+              disabled={busy}
+              onClick={() => onChange({ list: draft.list.filter((v) => v !== value) })}
+            >
+              ×
+            </button>
+          </span>
+        ))}
+      <span className="entry-field">
+        <input
+          id={id}
+          className="meta-mono"
+          autoFocus={autoFocus}
+          autoComplete="off"
+          spellCheck={false}
+          role="combobox"
+          aria-expanded={offered.length > 0}
+          aria-controls={`${id}-values`}
+          aria-autocomplete="list"
+          aria-activedescendant={picked >= 0 && picked < offered.length ? `${id}-value-${picked}` : undefined}
+          value={draft.text}
+          readOnly={busy}
+          placeholder={field.name === "tags" ? "add tag" : field.many ? "add value" : "value"}
+          onFocus={() => offer(true)}
+          onBlur={() => offer(false)}
+          onChange={(e) => {
+            onChange({ text: e.target.value });
+            setOpen(true);
+            setTyped(e.target.value);
+            setPicked(-1);
+          }}
+          onKeyDown={onKeyDown}
+        />
+        {offered.length > 0 && (
+          // a press in it leaves the caret in the input.
+          <ul id={`${id}-values`} role="listbox" aria-label={`${field.name} suggestions`} onMouseDown={(e) => e.preventDefault()}>
+            {offered.map((value, i) => (
+              <li key={value} id={`${id}-value-${i}`} role="option" aria-selected={i === picked} onClick={() => take(value)}>
+                {value}
+              </li>
+            ))}
+          </ul>
+        )}
+      </span>
+      {!field.many && itemOnly(draft.text.trim(), field.declared) && <span className="item-only">item only</span>}
     </div>
   );
 }
@@ -353,11 +380,11 @@ function Suggested({ values, busy, onPick }: { values: string[]; busy: boolean; 
 // written, why, and the way to repair it. the form never sends it.
 function Malformed({ diagnostic, onRaw, busy }: { diagnostic: V2FieldDiagnostic; onRaw: () => void; busy: boolean }) {
   return (
-    <div className="editor-value field-malformed">
+    <div className="field-malformed">
       <pre className="field-source">{diagnostic.source}</pre>
       <span className="flag flag-malformed">{diagnostic.message}</span>
-      <button disabled={busy} onClick={onRaw}>
-        edit raw markdown
+      <button className="text-button" disabled={busy} onClick={onRaw}>
+        repair in raw markdown
       </button>
     </div>
   );

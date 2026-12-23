@@ -7,8 +7,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/michaelquigley/ranger/internal/document"
+	shared "github.com/michaelquigley/ranger/internal/document"
 	"github.com/michaelquigley/ranger/internal/future"
+	"github.com/michaelquigley/ranger/internal/v2/document"
 	"github.com/michaelquigley/ranger/internal/v2/filter"
 	"github.com/michaelquigley/ranger/internal/v2/model"
 	"github.com/michaelquigley/ranger/internal/v2/workspace"
@@ -28,6 +29,15 @@ func v2Commands() []*cobra.Command {
 			func(out io.Writer, project loaded, args []string) error {
 				return printItem(out, project.Snapshot, args[0])
 			}),
+		newV2Command("metadata", "show the fields and suggestions this project's items can use", cobra.NoArgs,
+			func(out io.Writer, project loaded, _ []string) error {
+				text := document.FormatMetadata(project.Vocabulary)
+				if text == "" {
+					text = "# nothing is declared. tags are free-form\n"
+				}
+				fmt.Fprint(out, text)
+				return nil
+			}),
 		newV2Command("flags", "show v2 item and order flags", cobra.NoArgs,
 			func(out io.Writer, project loaded, _ []string) error {
 				printFlags(out, project.Project.Flags)
@@ -41,20 +51,20 @@ func newViewCommand(name model.ViewName, short string) *cobra.Command {
 	var cmd *cobra.Command
 	cmd = newV2Command(string(name), short, cobra.NoArgs,
 		func(out io.Writer, project loaded, _ []string) error {
-			parsed, problem := filter.Parse(expression)
+			parsed, problem := filter.Parse(expression, project.Vocabulary)
 			if problem != nil {
 				return fmt.Errorf("--filter %w", problem)
 			}
 			if cmd.Flags().Changed("saved") {
 				var err error
-				if parsed, err = workspace.LoadFilters(project.loc).Expression(saved); err != nil {
+				if parsed, err = workspace.LoadFilters(project.loc).Expression(saved, project.Vocabulary); err != nil {
 					return err
 				}
 			}
 			printView(out, project, name, project.Matching(parsed))
 			return nil
 		})
-	cmd.Flags().StringVar(&expression, "filter", "", "show only the items an expression selects, such as 'kind:defect -tag:spike'")
+	cmd.Flags().StringVar(&expression, "filter", "", "show only the items an expression selects, such as 'tag:defect -state:inbox'")
 	cmd.Flags().StringVar(&saved, "saved", "", "show only the items a filter saved under this name selects")
 	cmd.MarkFlagsMutuallyExclusive("filter", "saved")
 	return cmd
@@ -87,6 +97,9 @@ func newV2Command(use, short string, args cobra.PositionalArgs,
 			if err != nil {
 				return err
 			}
+			for _, problem := range snapshot.VocabularyProblems {
+				fmt.Fprintf(cmd.ErrOrStderr(), "vocabulary: %s\n", problem)
+			}
 			return render(cmd.OutOrStdout(), loaded{snapshot, w.Location()}, args)
 		},
 	}
@@ -109,7 +122,7 @@ func printOrder(out io.Writer, project loaded) {
 			marks = append(marks, mark.name)
 		}
 	}
-	if project.Order.Version == document.VersionAbsent {
+	if project.Order.Version == shared.VersionAbsent {
 		marks = append([]string{"not written, lanes run by date"}, marks...)
 	}
 	if len(marks) > 0 {
@@ -138,10 +151,7 @@ func printView(out io.Writer, project loaded, name model.ViewName, matching []st
 		for _, slug := range items {
 			item, summary := snapshot.Items[slug], snapshot.Project.Items[slug]
 			fmt.Fprintf(out, "  - %s", v2ItemLabel(slug, item.Title))
-			if item.Kind != "" {
-				fmt.Fprintf(out, " [%s]", item.Kind)
-			}
-			if name == model.Roadmap && len(item.Tags) > 0 {
+			if len(item.Tags) > 0 {
 				fmt.Fprintf(out, " [%s]", strings.Join(item.Tags, ", "))
 			}
 			if len(summary.Needs) > 0 {
@@ -286,11 +296,13 @@ func printItem(out io.Writer, snapshot *workspace.Snapshot, slug string) error {
 	summary := snapshot.Project.Items[slug]
 	fmt.Fprintln(out, v2ItemLabel(slug, item.Title))
 	fmt.Fprintf(out, "state: %s\n", item.Lane())
-	for _, field := range []struct{ name, value string }{
-		{"kind", string(item.Kind)}, {"created", item.Created}, {"since", item.Since},
-		{"tags", strings.Join(item.Tags, ", ")}, {"subsystems", strings.Join(item.Subsystems, ", ")},
-		{"source", item.Source}, {"milestone", item.Milestone},
-	} {
+	fields := []struct{ name, value string }{
+		{"created", item.Created}, {"since", item.Since}, {"tags", strings.Join(item.Tags, ", ")},
+	}
+	for _, slot := range snapshot.Vocabulary.Slots {
+		fields = append(fields, struct{ name, value string }{slot.Name, strings.Join(item.Slots[slot.Name], ", ")})
+	}
+	for _, field := range fields {
 		if field.value != "" {
 			fmt.Fprintf(out, "%s: %s\n", field.name, field.value)
 		}

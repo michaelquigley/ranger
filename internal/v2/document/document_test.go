@@ -14,9 +14,9 @@ title: A story
 state: pending
 created: 2026-11-24
 since: 2026-11-31
-kind: unknown
+kind: unclaimed
 tags: [spike]
-subsystems: [viewer]
+subsystem: [viewer]
 source: ../readme.md
 milestone: beta
 log:
@@ -30,25 +30,25 @@ unknown: still ignored
 
 A body.
 `)
-	item, body := ParseItem(raw, "a-story")
+	item, body := ParseItem(raw, "a-story", slots)
 	if item.Lane() != model.Pending || !item.TitleOK || item.Title != "A story" ||
-		item.Created != "2026-11-24" || item.Since != "" || item.Kind != "" {
+		item.Created != "2026-11-24" || item.Since != "" {
 		t.Errorf("item = %+v", item)
 	}
-	if !slices.Equal(item.Diagnostics, []string{`invalid kind: "unknown"`, `invalid since date: "2026-11-31"`, `invalid blocked_on target: ""`}) {
+	if !slices.Equal(item.Diagnostics, []string{`invalid since date: "2026-11-31"`, `invalid blocked_on target: ""`}) {
 		t.Errorf("diagnostics = %v", item.Diagnostics)
 	}
 	if len(item.Log) != 1 || item.Log[0].Note != "journal entry" || len(item.BlockedOn) != 1 ||
 		item.BlockedOn[0].Slug != "dependency" || !slices.Equal(item.Needs, []string{"review"}) ||
-		!slices.Equal(item.Tags, []string{"spike"}) || !slices.Equal(item.Subsystems, []string{"viewer"}) ||
-		item.Source != "../readme.md" || item.Milestone != "beta" {
+		!slices.Equal(item.Tags, []string{"spike"}) || !slices.Equal(item.Slots["subsystem"], []string{"viewer"}) ||
+		item.Slots["source"][0] != "../readme.md" || item.Slots["milestone"][0] != "beta" || len(item.Slots) != 3 {
 		t.Errorf("optional fields = %+v", item)
 	}
 	if body != "\nA body.\n" {
 		t.Errorf("body = %q", body)
 	}
 	for _, state := range []string{"state: researching\n", "state: building\nstate: pending\n", "state: [building]\n"} {
-		item, _ := ParseItem([]byte("---\ntitle: Valid\n"+state+"created: 2026-11-24\n---\n"), "valid")
+		item, _ := ParseItem([]byte("---\ntitle: Valid\n"+state+"created: 2026-11-24\n---\n"), "valid", slots)
 		if item.Lane() != model.Inbox || !item.TitleOK || len(item.Diagnostics) != 1 {
 			t.Errorf("bad state %q: item = %+v", state, item)
 		}

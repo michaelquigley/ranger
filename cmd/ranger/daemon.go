@@ -6,7 +6,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strconv"
 
 	"github.com/michaelquigley/df/dl"
@@ -95,11 +94,7 @@ func resolvePort(cfg *config.Config, flagPort int, flagChanged bool) int {
 // daemonConfigPath is ~/.config/ranger/config.yaml — the hand-edited
 // project set; the operator's editor is the config surface.
 func daemonConfigPath() (string, error) {
-	base, err := os.UserConfigDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(base, "ranger", "config.yaml"), nil
+	return config.UserPath("config.yaml")
 }
 
 // configBootstrap validates the config once — fail-fast, naming the path

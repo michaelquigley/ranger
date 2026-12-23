@@ -98,13 +98,13 @@ func (UnimplementedHandler) GetV2Project(ctx context.Context, params GetV2Projec
 
 // PatchV2Fields implements patchV2Fields operation.
 //
-// A sparse save. an omitted field is untouched. an empty kind or milestone, or an empty tags or
-// subsystems list, removes that key. a supplied body, the empty string included, replaces the text
+// A sparse save. an omitted field is untouched. an empty string in one, or an empty tags list or
+// list in many, removes that key. a supplied body, the empty string included, replaces the text
 // after the closing fence. only the changed keys and the body are patched, and every other byte is
-// kept. a save the line patch cannot express is a 400 naming why, with the file untouched:
-// frontmatter that cannot be read as a mapping, a field the item read reports as unreadable, a
-// changed key in a flow mapping ({ ... }), or a patch that would read back differently. each points
-// to raw editing.
+// kept. a save that cannot be made is a 400 naming why, with the file untouched: a slot the project
+// no longer declares, or declares in the other shape, frontmatter that cannot be read as a mapping,
+// a field the item read reports as unreadable, a changed key in a flow mapping ({ ... }), or a patch
+// that would read back differently.
 //
 // PATCH /projects/{project}/v2/items/{slug}/fields
 func (UnimplementedHandler) PatchV2Fields(ctx context.Context, req *PatchV2FieldsReq, params PatchV2FieldsParams) (r PatchV2FieldsRes, _ error) {

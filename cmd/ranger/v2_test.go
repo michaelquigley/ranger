@@ -36,6 +36,7 @@ func TestV2CLIReadsLeaveRehearsalsUnchanged(t *testing.T) {
 				{[]string{"needs"}, project.needs},
 				{[]string{"show", project.item}, project.detail},
 				{[]string{"flags"}, "no flags"},
+				{[]string{"metadata"}, "# nothing is declared"},
 			} {
 				out, err := runCLI(command.args...)
 				if err != nil || !strings.Contains(out, command.want) {
@@ -90,7 +91,7 @@ func TestV2CLIFiltersBothViews(t *testing.T) {
 				t.Errorf("%s narrowed says %q, which the whole view does not: %q", view, line, whole)
 			}
 		}
-		if out, err := runCLI(view, "--filter", "kind:nonsense"); err != nil || !strings.HasSuffix(out, "no matching items\n") {
+		if out, err := runCLI(view, "--filter", "tag:nonsense"); err != nil || !strings.HasSuffix(out, "no matching items\n") {
 			t.Errorf("%s with no match = %q, %v", view, out, err)
 		}
 		if out, err := runCLI(view, "--filter", "state:building kin:epic"); err == nil || !strings.Contains(err.Error(), "--filter column 16: kin is not a field") || strings.Contains(out, score) {
@@ -99,6 +100,48 @@ func TestV2CLIFiltersBothViews(t *testing.T) {
 	}
 	if after := cliTreeHash(t, root); after != before {
 		t.Error("filtering modified the project tree")
+	}
+}
+
+// metadata prints what the files come to, and show, a filter and a saved
+// filter read by the same. a file that cannot be read is named on stderr.
+func TestV2CLIReadsByTheVocabulary(t *testing.T) {
+	root, common := t.TempDir(), t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", common)
+	future := filepath.Join(root, "docs", "future")
+	local := filepath.Join(future, ".ranger", "metadata.yaml")
+	writeCLIFile(t, filepath.Join(common, "ranger", "metadata.yaml"), "tags: [story]\nslots:\n  subsystem:\n    many: [ui, cli]\n  milestone:\n    one: [v0.1.x]\n")
+	writeCLIFile(t, filepath.Join(future, ".ranger", "version.yaml"), "version: 2\n")
+	writeCLIFile(t, filepath.Join(future, ".ranger", "filters.yaml"), "filters:\n  UI: 'subsystem:ui'\n")
+	writeCLIFile(t, local, "slots:\n  milestone:\n    one: [v0.3]\n  source:\n    one: []\n")
+	writeCLIFile(t, filepath.Join(future, "probe", "index.md"),
+		"---\ntitle: probe\nstate: inbox\ncreated: 2026-12-23\ntags: [story]\nsource: a hallway\nsubsystem: [ui, cli]\nmilestone: v9\n---\n")
+	t.Chdir(root)
+	before := cliTreeHash(t, root)
+	expect := func(want, wantErr string, args ...string) {
+		t.Helper()
+		out, errOut, err := runCLIApart(args...)
+		if err != nil || out != want || !strings.Contains(errOut, wantErr) || wantErr == "" && errOut != "" {
+			t.Errorf("%v = %q, %q, %v, want %q", args, out, errOut, err, want)
+		}
+	}
+	const found = "order: .ranger/order.yaml: not written, lanes run by date\ninbox:\n  - probe [story]\n"
+	expect("tags: [story]\nslots:\n  subsystem:\n    many: [ui, cli]\n  milestone:\n    one: [v0.3]\n  source:\n    one: []\n", "", "metadata")
+	expect("probe\nstate: inbox\ncreated: 2026-12-23\ntags: story\nsubsystem: ui, cli\nmilestone: v9\nsource: a hallway\n", "", "show", "probe")
+	for _, view := range []string{"roadmap", "queue"} {
+		expect(found, "", view, "--filter", `milestone:v9 source:"a hallway"`)
+		expect(found, "", view, "--saved", "UI")
+	}
+
+	writeCLIFile(t, local, "slots: [\n")
+	expect("tags: [story]\nslots:\n  subsystem:\n    many: [ui, cli]\n  milestone:\n    one: [v0.1.x]\n", local, "metadata")
+	expect(found, local, "queue", "--saved", "UI")
+	if _, err := runCLI("queue", "--filter", "has:source"); err == nil || !strings.Contains(err.Error(), "has:source is not a condition") {
+		t.Errorf("a slot of the unreadable file = %v", err)
+	}
+	writeCLIFile(t, local, "slots:\n  milestone:\n    one: [v0.3]\n  source:\n    one: []\n")
+	if cliTreeHash(t, root) != before {
+		t.Error("reading modified the project tree")
 	}
 }
 
@@ -135,7 +178,7 @@ func TestV2CLISavedFilters(t *testing.T) {
 		{[]string{"--saved", "Broken"}, "column 1: kin is not a field"},
 		{[]string{"--saved", "waiting"}, "the saved filters are Waiting, Broken"},
 		{[]string{"--saved", ""}, "no filter named"},
-		{[]string{"--saved", "Waiting", "--filter", "kind:epic"}, "none of the others can be"},
+		{[]string{"--saved", "Waiting", "--filter", "tag:epic"}, "none of the others can be"},
 	} {
 		if out, err := runCLI(append([]string{"roadmap"}, test.args...)...); err == nil || !strings.Contains(err.Error(), test.want) || strings.Contains(out, "  - ") {
 			t.Errorf("roadmap %q = %q, %v", test.args, out, err)
@@ -161,7 +204,7 @@ func TestV1CaptureStillWorksWithQuotedCommandWord(t *testing.T) {
 	if _, err := runCLI("queue", "follow-up"); err == nil {
 		t.Fatal("an unquoted command word should reach the command")
 	}
-	for _, args := range [][]string{{"roadmap"}, {"queue"}, {"needs"}, {"show", "anything"}, {"flags"}} {
+	for _, args := range [][]string{{"roadmap"}, {"queue"}, {"needs"}, {"show", "anything"}, {"flags"}, {"metadata"}} {
 		if _, err := runCLI(args...); err == nil || !strings.Contains(err.Error(), "uses v1") {
 			t.Errorf("%v error = %v", args, err)
 		}
@@ -234,12 +277,19 @@ func TestV2CLIReportsTheOrderFile(t *testing.T) {
 }
 
 func runCLI(args ...string) (string, error) {
-	var out bytes.Buffer
+	out, _, err := runCLIApart(args...)
+	return out, err
+}
+
+// runCLIApart keeps what goes to stderr separate.
+func runCLIApart(args ...string) (string, string, error) {
+	var out, errOut bytes.Buffer
 	cmd := newRootCmd()
 	cmd.SetArgs(args)
 	cmd.SetOut(&out)
+	cmd.SetErr(&errOut)
 	err := cmd.Execute()
-	return out.String(), err
+	return out.String(), errOut.String(), err
 }
 
 func cliTreeHash(t *testing.T, root string) [sha256.Size]byte {

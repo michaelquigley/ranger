@@ -151,6 +151,7 @@ func TestV2FieldSaveOverHTTP(t *testing.T) {
 	v1Root, root := healthyRoot(t), copyRehearsal(t, "screeningroom")
 	client := v2FixtureClient(t, config.ProjectRef{Root: root, Name: "screen"}, config.ProjectRef{Root: v1Root, Name: "one"})
 	const fullscreen = "fullscreen-in-the-client"
+	writeV2File(t, root, metadataRel, "slots: {subsystem: {many: []}, milestone: {one: []}}\n")
 	flow := filepath.Join(root, "docs", "future", "flow", "index.md")
 	if err := os.MkdirAll(filepath.Dir(flow), 0o755); err != nil {
 		t.Fatal(err)
@@ -161,17 +162,17 @@ func TestV2FieldSaveOverHTTP(t *testing.T) {
 	item, flowItem := readV2Item(t, client, "screen", fullscreen), readV2Item(t, client, "screen", "flow")
 	before := treeOf(t, root)
 
-	res, err := client.PatchV2Fields(ctx, &api.PatchV2FieldsReq{ExpectedHash: "stale", Milestone: api.NewOptString("v2")},
+	res, err := client.PatchV2Fields(ctx, &api.PatchV2FieldsReq{ExpectedHash: "stale", One: api.NewOptPatchV2FieldsReqOne(api.PatchV2FieldsReqOne{"milestone": "v2"})},
 		api.PatchV2FieldsParams{Project: "screen", Slug: fullscreen})
 	if c, ok := res.(*api.Conflict); err != nil || !ok || c.Reason != api.ConflictReasonItemConflict {
 		t.Errorf("stale hash = %#v, %v", res, err)
 	}
-	res, err = client.PatchV2Fields(ctx, &api.PatchV2FieldsReq{ExpectedHash: flowItem.Hash, Milestone: api.NewOptString("v2"), Body: api.NewOptString("new\n")},
+	res, err = client.PatchV2Fields(ctx, &api.PatchV2FieldsReq{ExpectedHash: flowItem.Hash, One: api.NewOptPatchV2FieldsReqOne(api.PatchV2FieldsReqOne{"milestone": "v2"}), Body: api.NewOptString("new\n")},
 		api.PatchV2FieldsParams{Project: "screen", Slug: "flow"})
 	if r, ok := res.(*api.PatchV2FieldsBadRequest); err != nil || !ok || !strings.Contains(r.Message, "flow mapping") || !strings.Contains(r.Message, "edit the raw Markdown") {
 		t.Errorf("unsafe patch = %#v, %v", res, err)
 	}
-	res, err = client.PatchV2Fields(ctx, &api.PatchV2FieldsReq{ExpectedHash: item.Hash, Milestone: api.NewOptString("v2")},
+	res, err = client.PatchV2Fields(ctx, &api.PatchV2FieldsReq{ExpectedHash: item.Hash, One: api.NewOptPatchV2FieldsReqOne(api.PatchV2FieldsReqOne{"milestone": "v2"})},
 		api.PatchV2FieldsParams{Project: "one", Slug: fullscreen})
 	if r, ok := res.(*api.PatchV2FieldsBadRequest); err != nil || !ok || !strings.Contains(r.Message, "uses convention v1") {
 		t.Errorf("v1 project = %#v, %v", res, err)
@@ -182,17 +183,19 @@ func TestV2FieldSaveOverHTTP(t *testing.T) {
 
 	// an empty list clears; an omitted one is untouched.
 	res, err = client.PatchV2Fields(ctx, &api.PatchV2FieldsReq{
-		ExpectedHash: item.Hash, Milestone: api.NewOptString("v0.1.x"), Tags: []string{"spike"}, Subsystems: []string{},
+		ExpectedHash: item.Hash, One: api.NewOptPatchV2FieldsReqOne(api.PatchV2FieldsReqOne{"milestone": "v0.1.x"}), Tags: []string{"spike"},
+		Many: api.NewOptPatchV2FieldsReqMany(api.PatchV2FieldsReqMany{"subsystem": {}}),
 	}, api.PatchV2FieldsParams{Project: "screen", Slug: fullscreen})
 	project, ok := res.(*api.V2Project)
 	if err != nil || !ok || !slices.Equal(project.Items[fullscreen].Tags, []string{"spike"}) {
 		t.Fatalf("save = %#v, %v", res, err)
 	}
 	saved := readV2Item(t, client, "screen", fullscreen)
-	if saved.Milestone.Value != "v0.1.x" || saved.Hash == item.Hash || project.Items[fullscreen].Hash != saved.Hash {
+	if !slices.Equal(saved.Slots["milestone"], []string{"v0.1.x"}) || saved.Hash == item.Hash || project.Items[fullscreen].Hash != saved.Hash {
 		t.Errorf("saved item = %+v", saved)
 	}
-	want := strings.Replace(item.Content, "  - dfw:window-fullscreen\n", "  - dfw:window-fullscreen\ntags:\n  - spike\nmilestone: v0.1.x\n", 1)
+	want := strings.Replace(item.Content, "  - dfw:window-fullscreen\n", "  - dfw:window-fullscreen\nmilestone: v0.1.x\n", 1)
+	want = strings.Replace(want, "tags: [story]\n", "tags:\n  - spike\n", 1)
 	if saved.Content != want {
 		t.Errorf("content =\n%s\nwant\n%s", saved.Content, want)
 	}

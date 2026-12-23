@@ -353,7 +353,7 @@ export interface paths {
         head?: never;
         /**
          * patch the fields and body a structured save changed into index.md, under its hash
-         * @description a sparse save. an omitted field is untouched. an empty kind or milestone, or an empty tags or subsystems list, removes that key. a supplied body, the empty string included, replaces the text after the closing fence. only the changed keys and the body are patched, and every other byte is kept. a save the line patch cannot express is a 400 naming why, with the file untouched: frontmatter that cannot be read as a mapping, a field the item read reports as unreadable, a changed key in a flow mapping ({ ... }), or a patch that would read back differently. each points to raw editing.
+         * @description a sparse save. an omitted field is untouched. an empty string in one, or an empty tags list or list in many, removes that key. a supplied body, the empty string included, replaces the text after the closing fence. only the changed keys and the body are patched, and every other byte is kept. a save that cannot be made is a 400 naming why, with the file untouched: a slot the project no longer declares, or declares in the other shape, frontmatter that cannot be read as a mapping, a field the item read reports as unreadable, a changed key in a flow mapping ({ ... }), or a patch that would read back differently.
          */
         patch: operations["patchV2Fields"];
         trace?: never;
@@ -568,7 +568,7 @@ export interface components {
             items: {
                 [key: string]: components["schemas"]["v2ItemSummary"];
             };
-            /** @description the filter terms worth offering for this project, each ready to put in an expression: the field values in use, then the conditions. */
+            /** @description the filter terms worth offering for this project, each ready to put in an expression: each field's values, suggested or in use, then the conditions. */
             terms: string[];
             filter?: components["schemas"]["v2Filter"];
             savedFilters: components["schemas"]["v2SavedFilters"];
@@ -630,8 +630,6 @@ export interface components {
             /** @description index.md's content hash, which a state change or a delete carries back as its expectedHash. empty when index.md cannot be read. */
             hash: string;
             state: components["schemas"]["v2State"];
-            /** @enum {string} */
-            kind?: "epic" | "story" | "defect" | "punchlist";
             created?: string;
             since?: string;
             tags: string[];
@@ -689,13 +687,14 @@ export interface components {
             content: string;
             hash: string;
             document?: components["schemas"]["v2DocumentDiagnostic"];
-            /** @description each present but unreadable kind, tags, subsystems or milestone field. */
+            /** @description the tags or a declared slot, when present but unreadable. */
             fieldDiagnostics: components["schemas"]["v2FieldDiagnostic"][];
-            suggestions: components["schemas"]["v2Suggestions"];
+            vocabulary: components["schemas"]["v2Vocabulary"];
             summary: components["schemas"]["v2ItemSummary"];
-            subsystems?: string[];
-            source?: string;
-            milestone?: string;
+            /** @description the declared slots this item holds a readable value for, by name. a slot declared as one value has one entry. */
+            slots: {
+                [key: string]: string[];
+            };
             log?: components["schemas"]["logEntry"][];
             linksOut: components["schemas"]["v2Link"][];
             linksIn: components["schemas"]["v2Link"][];
@@ -719,18 +718,27 @@ export interface components {
             message: string;
         };
         v2FieldDiagnostic: {
-            /** @enum {string} */
-            field: "kind" | "tags" | "subsystems" | "milestone";
+            field: string;
             /** @description diagnostic context for display, not an exact span: usually the field's lines as written, falling back to the key's one line when that line does not begin with the plain key, as in a flow mapping or a quoted key. */
             source: string;
             message: string;
         };
-        /** @description the project's suggestion lists from docs/future/.ranger/metadata.yaml, in file order. an absent list is undeclared; an empty one is declared empty. when the file cannot be read, error names it and no list is present. */
-        v2Suggestions: {
+        /** @description the fields the project declares, from docs/future/.ranger/metadata.yaml over the shared ~/.config/ranger/metadata.yaml, read with the item. */
+        v2Vocabulary: {
+            /** @description suggested tags. absent when no list is declared, and empty when an empty one is. */
             tags?: string[];
-            subsystems?: string[];
-            milestones?: string[];
-            error?: string;
+            /** @description in the order they are declared. */
+            slots: components["schemas"]["v2Slot"][];
+            /** @description one for each file that could not be read, naming it. it declares nothing. */
+            problems: string[];
+        };
+        v2Slot: {
+            /** @description the frontmatter key and the filter's name for it. */
+            name: string;
+            /** @description a list of strings, where false is one string. */
+            many: boolean;
+            /** @description suggested values. an item can hold any other. */
+            values: string[];
         };
         /** @description ranks the item on one side of a neighbor in its lane. a drop that leaves the lane as it reads writes nothing to the order file. */
         v2Placement: {
@@ -1373,11 +1381,15 @@ export interface operations {
                     expectedHash: string;
                     /** @description must not be blank when supplied. */
                     title?: string;
-                    /** @description epic, story, defect or punchlist; empty removes the key. */
-                    kind?: string;
                     tags?: string[];
-                    subsystems?: string[];
-                    milestone?: string;
+                    /** @description slots declared as one value, by name. */
+                    one?: {
+                        [key: string]: string;
+                    };
+                    /** @description slots declared as a list, by name. */
+                    many?: {
+                        [key: string]: string[];
+                    };
                     body?: string;
                 };
             };

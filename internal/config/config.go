@@ -31,6 +31,16 @@ type Config struct {
 	Port     int
 }
 
+// UserPath is where name sits in the operator's own ranger directory,
+// ~/.config/ranger, beside the daemon's default config.
+func UserPath(name string) (string, error) {
+	base, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(base, "ranger", name), nil
+}
+
 // Load reads and normalizes the config at path. every violation is a load
 // error — bootstrap tier, fail-loud — because a daemon quietly serving the
 // wrong tree is worse than one that refuses.

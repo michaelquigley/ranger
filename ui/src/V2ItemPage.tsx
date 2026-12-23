@@ -148,7 +148,7 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
       <div className="item-page">
         <div className="item-head">
           <div className="item-title-row">
-            <h2>{summary.title || slug}</h2>
+            {mode.kind !== "form" && <h2>{summary.title || slug}</h2>}
             {!editing && (
               <div className="head-actions">
                 <DeleteIcon onClick={() => setConfirmingDelete(true)} />
@@ -215,13 +215,6 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
               <Field label="state">{summary.state}</Field>
               {summary.since && <Field label="since">{summary.since}</Field>}
               {summary.created && <Field label="created">{summary.created}</Field>}
-              {summary.kind && (
-                <Field label="kind">
-                  <span className="tag-pill" style={labelColor(summary.kind)}>
-                    {summary.kind}
-                  </span>
-                </Field>
-              )}
               {summary.tags.length > 0 && (
                 <Field label="tags">
                   {sortedTags(summary.tags).map((tag) => (
@@ -234,25 +227,21 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
               {summary.includes.length > 0 && <TargetsField label="includes" targets={summary.includes} data={data} />}
               {summary.requires.length > 0 && <TargetsField label="requires" targets={summary.requires} data={data} />}
               {summary.blockedOn.length > 0 && <TargetsField label="blocked on" targets={summary.blockedOn} data={data} />}
-              {(item.subsystems ?? []).length > 0 && (
-                <Field label="subsystems">
-                  {sortedTags(item.subsystems).map((s) => (
-                    <span key={s} className="subsystem-pill" style={subsystemColor(s)}>
-                      {s}
-                    </span>
-                  ))}
-                </Field>
-              )}
-              {item.milestone && (
-                <Field label="milestone" mono>
-                  {item.milestone}
-                </Field>
-              )}
-              {item.source && (
-                <Field label="source" mono>
-                  {item.source}
-                </Field>
-              )}
+              {item.vocabulary.slots.map(({ name, many }) => {
+                const values = (itemOf(item.slots, name) ?? []).filter((value) => value.trim());
+                if (values.length === 0) return null;
+                return (
+                  <Field key={name} label={name} mono={!many}>
+                    {many
+                      ? sortedTags(values).map((value) => (
+                          <span key={value} className="subsystem-pill" style={subsystemColor(value)}>
+                            {value}
+                          </span>
+                        ))
+                      : values}
+                  </Field>
+                );
+              })}
               <Field label="directory" mono>
                 {slug}
               </Field>

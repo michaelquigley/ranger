@@ -179,7 +179,7 @@ export function ViewFilter({ view, working, goTo, saved, filterApi, apply, onRen
             ref={input}
             type="text"
             aria-label={`filter the ${view}`}
-            placeholder={foundation ? "narrow it" : "words, kind:defect, -tag:spike"}
+            placeholder={foundation ? "narrow it" : "words, tag:defect, -state:inbox"}
             autoComplete="off"
             spellCheck={false}
             role="combobox"

@@ -64,7 +64,7 @@ func TestV2ProjectCarriesUnrankedItems(t *testing.T) {
 	root := t.TempDir()
 	writeFuture(t, root, ".ranger/version.yaml", "version: 2\n")
 	writeFuture(t, root, "unranked/index.md", "---\ntitle: Unranked\nstate: pending\ncreated: 2026-12-10\n"+
-		"kind: defect\ntags: [hand-entered]\nsubsystems: [reader]\nmilestone: beta\n---\nBody words here.\n")
+		"tags: [hand-entered]\nsubsystem: [reader]\nmilestone: beta\n---\nBody words here.\n")
 	client := v2FixtureClient(t, config.ProjectRef{Root: root, Name: "trial"})
 	project := readV2Project(t, client, "trial")
 	for _, lanes := range [][]api.V2Lane{project.Roadmap, project.Queue} {
@@ -76,7 +76,7 @@ func TestV2ProjectCarriesUnrankedItems(t *testing.T) {
 		t.Errorf("absent order = %+v", project.Order)
 	}
 	item := project.Items["unranked"]
-	if item.Title != "Unranked" || item.Kind.Value != api.V2ItemSummaryKindDefect || !slices.Equal(item.Tags, []string{"hand-entered"}) {
+	if item.Title != "Unranked" || !slices.Equal(item.Tags, []string{"hand-entered"}) {
 		t.Fatalf("unranked item = %+v", item)
 	}
 }
@@ -87,7 +87,7 @@ func TestV2ProjectAnswersAFilter(t *testing.T) {
 	root := t.TempDir()
 	writeFuture(t, root, ".ranger/version.yaml", "version: 2\n")
 	writeFuture(t, root, "alpha/index.md", "---\ntitle: Alpha\nstate: pending\ncreated: 2026-12-10\ntags: ['C++ & #review']\n---\nLantern words.\n")
-	writeFuture(t, root, "bravo/index.md", "---\ntitle: Bravo\nstate: pending\ncreated: 2026-12-11\nkind: defect\n---\n")
+	writeFuture(t, root, "bravo/index.md", "---\ntitle: Bravo\nstate: pending\ncreated: 2026-12-11\ntags: [defect]\n---\n")
 	client := v2FixtureClient(t, config.ProjectRef{Root: root, Name: "trial"})
 	ask := func(filter api.OptString) *api.V2Project {
 		t.Helper()
@@ -99,7 +99,7 @@ func TestV2ProjectAnswersAFilter(t *testing.T) {
 		if len(project.Items) != 2 || !slices.Equal(laneItems(project.Queue, api.V2StatePending), []string{"alpha", "bravo"}) {
 			t.Errorf("filter %q left the project short: %+v", filter.Value, project.Queue)
 		}
-		for _, term := range []string{`tag:"C++ & #review"`, "kind:defect", "no:kind", "is:ready"} {
+		for _, term := range []string{`tag:"C++ & #review"`, "tag:defect", "no:tag", "is:ready"} {
 			if !slices.Contains(project.Terms, term) {
 				t.Errorf("terms are missing %s: %q", term, project.Terms)
 			}
@@ -115,8 +115,8 @@ func TestV2ProjectAnswersAFilter(t *testing.T) {
 	}{
 		{"", []string{"alpha", "bravo"}},
 		{`tag:"C++ & #review"`, []string{"alpha"}},
-		{"lantern OR kind:defect ", []string{"alpha", "bravo"}},
-		{"kind:epic", []string{}},
+		{"lantern OR tag:defect ", []string{"alpha", "bravo"}},
+		{"tag:epic", []string{}},
 	} {
 		got := ask(api.NewOptString(tt.expression)).Filter.Value
 		if got.Expression != tt.expression || got.Matches == nil || !slices.Equal(got.Matches, tt.want) || got.Error.Set {

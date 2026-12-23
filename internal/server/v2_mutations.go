@@ -166,16 +166,11 @@ func fieldEdits(req *api.PatchV2FieldsReq) document.FieldEdits {
 		}
 		return nil
 	}
-	list := func(values []string) *[]string {
-		if values == nil {
-			return nil
-		}
-		return &values
+	edits := document.FieldEdits{Title: optional(req.Title), One: req.One.Value, Many: req.Many.Value, Body: optional(req.Body)}
+	if req.Tags != nil {
+		edits.Tags = &req.Tags
 	}
-	return document.FieldEdits{
-		Title: optional(req.Title), Kind: optional(req.Kind), Milestone: optional(req.Milestone),
-		Tags: list(req.Tags), Subsystems: list(req.Subsystems), Body: optional(req.Body),
-	}
+	return edits
 }
 
 func (s *Server) DeleteV2Item(_ context.Context, req *api.DeleteV2ItemReq, params api.DeleteV2ItemParams) (api.DeleteV2ItemRes, error) {

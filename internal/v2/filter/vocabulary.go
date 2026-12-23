@@ -8,8 +8,9 @@ import (
 	"github.com/michaelquigley/ranger/internal/v2/model"
 )
 
-// the vocabulary is these two tables. parsing, the messages for a name that
-// is not here, and completion all read them, so a new name is one line and
+// what a filter can name is these two tables and the slots the project
+// declares. parsing, the messages for a name that is not here, completion and
+// the names a slot cannot take all read them, so a new name is one line and
 // its test.
 
 // field is metadata a filter can match exactly, as name:value, or ask after
@@ -20,19 +21,39 @@ type field struct {
 	// own is what has and no ask after, where values answers for an item
 	// that says nothing itself.
 	own func(model.Item) []string
+	// suggested is what the project offers, whether or not an item has it.
+	suggested []string
 }
 
-var fields = []field{
+var core = []field{
 	{
 		name:   "state",
 		values: func(i model.Item) []string { return []string{string(i.Lane())} },
 		own:    func(i model.Item) []string { return []string{string(i.State)} },
 	},
-	{name: "kind", values: func(i model.Item) []string { return []string{string(i.Kind)} }},
 	{name: "tag", values: func(i model.Item) []string { return i.Tags }},
-	{name: "subsystem", values: func(i model.Item) []string { return i.Subsystems }},
-	{name: "milestone", values: func(i model.Item) []string { return []string{i.Milestone} }},
-	{name: "source", values: func(i model.Item) []string { return []string{i.Source} }},
+}
+
+// fieldsOf is every field a project's filters can name: the core ones, then
+// its slots as they are declared.
+func fieldsOf(vocabulary model.Vocabulary) []field {
+	fields := slices.Clone(core)
+	fields[slices.IndexFunc(fields, func(f field) bool { return f.name == "tag" })].suggested = vocabulary.Tags.Values
+	for _, slot := range vocabulary.Slots {
+		fields = append(fields, field{
+			name: slot.Name, suggested: slot.Values,
+			values: func(i model.Item) []string { return i.Slots[slot.Name] },
+		})
+	}
+	return fields
+}
+
+// Reserved reports whether a filter already gives name a meaning, or is about
+// to, so a project cannot declare a slot with it.
+func Reserved(name string) bool {
+	return slices.Contains([]string{"has", "no", "is", "progress", "curation"}, name) ||
+		slices.ContainsFunc(core, func(f field) bool { return f.name == name }) ||
+		slices.ContainsFunc(conditions, func(c condition) bool { return c.name == name })
 }
 
 // condition is a question Ranger answers from an item's files and progress.
@@ -53,7 +74,7 @@ var conditions = []condition{
 }
 
 // lookup is the test for name:value, or what is wrong with it.
-func lookup(name, value string) (test, string) {
+func lookup(fields []field, name, value string) (test, string) {
 	for _, field := range fields {
 		if field.name != name {
 			continue
@@ -67,10 +88,10 @@ func lookup(name, value string) (test, string) {
 	if name == "no" {
 		question, wanted = "has", false
 	}
-	answers := answersTo(question)
+	answers := answersTo(fields, question)
 	if len(answers) == 0 {
 		return nil, fmt.Sprintf("%s is not a field. the fields are %s, with has, no and is. put quotes around the term to search for its text",
-			name, strings.Join(names(), ", "))
+			name, strings.Join(names(fields), ", "))
 	}
 	for _, answer := range answers {
 		if answer.name == value {
@@ -84,7 +105,7 @@ func lookup(name, value string) (test, string) {
 	return nil, fmt.Sprintf("%s:%s is not a condition. %s: takes %s", name, value, name, strings.Join(known, ", "))
 }
 
-func names() []string {
+func names(fields []field) []string {
 	out := make([]string, 0, len(fields))
 	for _, field := range fields {
 		out = append(out, field.name)
@@ -94,7 +115,7 @@ func names() []string {
 
 // answersTo lists what a question can ask. has asks after every field too: a
 // field is there when it holds a value that is not blank.
-func answersTo(question string) []condition {
+func answersTo(fields []field, question string) []condition {
 	var out []condition
 	if question == "has" {
 		for _, field := range fields {
@@ -119,20 +140,20 @@ func filled(value string) bool {
 	return strings.TrimSpace(value) != ""
 }
 
-// Terms lists what completion offers for a collection: each field's values
-// in use, then every condition. a value with a line break is left out, since
-// the browser's one line cannot hold it.
-func Terms(items []model.Item) []string {
+// Terms lists what completion offers for a collection: each field's values,
+// suggested or in use, then every condition. a value with a line break is left
+// out, since the browser's one line cannot hold it.
+func Terms(items []model.Item, vocabulary model.Vocabulary) []string {
 	terms := []string{}
+	fields := fieldsOf(vocabulary)
 	for _, field := range fields {
-		var values []string
+		values := slices.Clone(field.suggested)
 		for _, item := range items {
-			for _, value := range field.values(item) {
-				if filled(value) && !strings.ContainsAny(value, "\r\n") {
-					values = append(values, value)
-				}
-			}
+			values = append(values, field.values(item)...)
 		}
+		values = slices.DeleteFunc(values, func(value string) bool {
+			return !filled(value) || strings.ContainsAny(value, "\r\n")
+		})
 		slices.Sort(values)
 		for _, value := range slices.Compact(values) {
 			terms = append(terms, Term(field.name, value))
@@ -143,7 +164,7 @@ func Terms(items []model.Item) []string {
 		if question == "no" {
 			asked = "has"
 		}
-		for _, answer := range answersTo(asked) {
+		for _, answer := range answersTo(fields, asked) {
 			terms = append(terms, Term(question, answer.name))
 		}
 	}

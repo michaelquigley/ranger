@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { V2SavedFilters } from "./api";
 import { before, choose, describes, detached, opening, whole, type Foundation } from "./foundation";
 
-const direction = "kind:epic OR tag:strategic";
+const direction = "tag:epic OR tag:strategic";
 const on = (rest: string, expression = direction): Foundation => ({ name: "Direction", expression, rest });
 const saved = (defaults: V2SavedFilters["defaults"] = {}): V2SavedFilters => ({
   entries: [
@@ -22,7 +22,7 @@ describe("whole", () => {
   it("groups only a side that holds an OR", () => {
     expect(whole(on("subsystem:ui"))).toBe(`(${direction}) subsystem:ui`);
     expect(whole(on("a OR b"))).toBe(`(${direction}) (a OR b)`);
-    expect(whole(on("a", "kind:epic -tag:spike"))).toBe("kind:epic -tag:spike a");
+    expect(whole(on("a", "tag:epic -tag:spike"))).toBe("tag:epic -tag:spike a");
   });
 
   it("never lets an unfinished term widen the foundation", () => {
@@ -44,11 +44,11 @@ describe("whole", () => {
 
 describe("detached", () => {
   it("is the edited copy with what narrowed it, neither widening the other", () => {
-    expect(detached(on("", "kind:epic"), "kind:story")).toEqual({ text: "kind:story", shift: 0 });
-    expect(detached(on("a", "kind:epic"), "kind:story")).toEqual({ text: "kind:story a", shift: 0 });
-    expect(detached(on("a OR b", "kind:epic"), "kind:story")).toEqual({ text: "kind:story (a OR b)", shift: 0 });
-    expect(detached(on("a"), "kind:epic OR tag:s")).toEqual({ text: "(kind:epic OR tag:s) a", shift: 1 });
-    expect(detached(on("a"), "kind:epic OR ")).toEqual({ text: "(kind:epic OR ) a", shift: 1 });
+    expect(detached(on("", "tag:epic"), "tag:story")).toEqual({ text: "tag:story", shift: 0 });
+    expect(detached(on("a", "tag:epic"), "tag:story")).toEqual({ text: "tag:story a", shift: 0 });
+    expect(detached(on("a OR b", "tag:epic"), "tag:story")).toEqual({ text: "tag:story (a OR b)", shift: 0 });
+    expect(detached(on("a"), "tag:epic OR tag:s")).toEqual({ text: "(tag:epic OR tag:s) a", shift: 1 });
+    expect(detached(on("a"), "tag:epic OR ")).toEqual({ text: "(tag:epic OR ) a", shift: 1 });
   });
 
   it("leaves the added terms alone when the copy is emptied", () => {
@@ -65,7 +65,7 @@ describe("describes", () => {
   });
 
   it("lapses when the definition changes or goes", () => {
-    expect(describes(on("", "kind:epic"), "kind:epic", saved())).toBe(false);
+    expect(describes(on("", "tag:epic"), "tag:epic", saved())).toBe(false);
     expect(describes({ ...on(""), name: "Gone" }, direction, saved())).toBe(false);
   });
 });

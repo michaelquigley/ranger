@@ -45,6 +45,32 @@ func AllFields(raw []byte, rule Rule) ([]Field, error) {
 	return parseFields(raw, func(string) bool { return true }, rule)
 }
 
+// MappingKeys lists the keys of the mapping found by following path from the
+// root, in file order. a duplicate is listed each time it is written, and a
+// key that is not a scalar as an empty name. Field.Value holds a nested
+// mapping as a Go map, which keeps neither the order nor the duplicates.
+func MappingKeys(raw []byte, rule Rule, path ...string) ([]string, error) {
+	entries, err := parseMapping(string(raw), rule)
+	for _, name := range path {
+		if err != nil {
+			return nil, err
+		}
+		i := slices.IndexFunc(entries, func(e keyEntry) bool { return e.name == name })
+		if i < 0 {
+			return nil, nil
+		}
+		entries, err = mappingEntries(entries[i].val)
+	}
+	if err != nil {
+		return nil, err
+	}
+	keys := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		keys = append(keys, entry.name)
+	}
+	return keys, nil
+}
+
 func parseFields(raw []byte, keep func(string) bool, rule Rule) ([]Field, error) {
 	entries, err := parseMapping(string(raw), rule)
 	if err != nil {

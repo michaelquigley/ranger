@@ -101,7 +101,7 @@ func TestStateChangeWritesOneFile(t *testing.T) {
 	}
 	assertTree(t, root, before, map[string]string{index(unwatched): `---
 title: mark unwatched leaves a resume card
-kind: defect
+tags: [defect]
 state: horizon
 since: 2026-11-30
 created: 2026-10-15
@@ -125,7 +125,7 @@ func TestMoveBackToInboxKeepsTheRank(t *testing.T) {
 	}
 	assertTree(t, root, before, map[string]string{index(fullscreen): `---
 title: fullscreen in the client
-kind: story
+tags: [story]
 state: inbox
 since: 2026-11-30
 created: 2026-10-15

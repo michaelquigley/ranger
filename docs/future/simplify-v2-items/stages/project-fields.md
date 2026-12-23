@@ -1,5 +1,8 @@
 ---
 title: Project fields and the editor
+status: built
+terminus: not_clean 4c9bb76a95f9
+accepted: 2026-12-23
 ---
 
 ## Stage 1

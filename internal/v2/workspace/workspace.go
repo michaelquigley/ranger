@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/michaelquigley/df/dd"
+	"github.com/michaelquigley/ranger/internal/config"
 	shared "github.com/michaelquigley/ranger/internal/document"
 	"github.com/michaelquigley/ranger/internal/future"
 	"github.com/michaelquigley/ranger/internal/v2/document"
@@ -87,10 +88,15 @@ type OrderFile struct {
 	Err     error
 }
 
+// Snapshot is one read of a project. Vocabulary is what its items and filters
+// were read with, and VocabularyProblems names each vocabulary file that could
+// not be.
 type Snapshot struct {
-	Items   map[string]Item
-	Order   OrderFile
-	Project model.Project
+	Items              map[string]Item
+	Order              OrderFile
+	Project            model.Project
+	Vocabulary         model.Vocabulary
+	VocabularyProblems []string
 }
 
 // Matching lists the items expression selects, by slug.
@@ -111,7 +117,7 @@ func (s *Snapshot) FilterTerms() []string {
 	for _, item := range s.Items {
 		items = append(items, item.Item)
 	}
-	return filter.Terms(items)
+	return filter.Terms(items, s.Vocabulary)
 }
 
 // Load reads the project at loc after Detect has returned V2. an
@@ -128,6 +134,7 @@ func Load(loc future.Location) (*Snapshot, error) {
 	}
 
 	snapshot := &Snapshot{Items: map[string]Item{}}
+	snapshot.Vocabulary, snapshot.VocabularyProblems = loadVocabulary(dir)
 	items := map[string]model.Item{}
 	directories := map[string]bool{}
 	for _, entry := range entries {
@@ -136,7 +143,7 @@ func Load(loc future.Location) (*Snapshot, error) {
 			continue
 		}
 		directories[slug] = true
-		item, exists := loadItem(dir, slug)
+		item, exists := loadItem(dir, slug, snapshot.Vocabulary)
 		if exists {
 			snapshot.Items[slug] = item
 			items[slug] = item.Item
@@ -147,7 +154,7 @@ func Load(loc future.Location) (*Snapshot, error) {
 	return snapshot, nil
 }
 
-func loadItem(base, slug string) (Item, bool) {
+func loadItem(base, slug string, vocabulary model.Vocabulary) (Item, bool) {
 	dir := slug
 	raw, err := readFile(base, filepath.Join(dir, "index.md"))
 	if os.IsNotExist(err) || errors.Is(err, errSymlink) {
@@ -158,7 +165,7 @@ func loadItem(base, slug string) (Item, bool) {
 		item.Diagnostics = []string{fmt.Sprintf("index.md: %v", err)}
 	} else {
 		item.Raw, item.Hash = raw, shared.Hash(raw)
-		item.Item, item.Body = document.ParseItem(raw, slug)
+		item.Item, item.Body = document.ParseItem(raw, slug, vocabulary)
 		if item.Document != nil {
 			item.Document.Message = "index.md: " + item.Document.Message
 		}
@@ -247,22 +254,45 @@ func loadOrder(base string) OrderFile {
 	return OrderFile{Order: order, Raw: raw, Version: shared.Hash(raw)}
 }
 
-// LoadVocabulary reads the project's suggestion lists, fresh on every call.
-// an absent file declares no lists. any other failure names the file and
-// offers no suggestions; it belongs to the caller that asked, and never
-// fails the project or an item.
-func LoadVocabulary(loc future.Location) (model.Vocabulary, error) {
-	dir := loc.Dir
-	raw, err := readFile(dir, metadataRel)
+// loadVocabulary reads the project's metadata.yaml over the shared one beside
+// the daemon's config, unless a readable project file opts out of it. each is
+// optional. one that cannot be read is a problem that names it, and the other
+// is used alone. it never fails the project or an item.
+func loadVocabulary(dir string) (model.Vocabulary, []string) {
+	var problems []string
+	local, err := parseVocabulary(filepath.Join(dir, metadataRel), func() ([]byte, error) { return readFile(dir, metadataRel) })
+	if err != nil {
+		problems = append(problems, err.Error())
+	}
+	if !local.Inherit {
+		return local.Vocabulary, problems
+	}
+	// the shared file is the operator's own, so a link there is followed, as
+	// it is for the config.
+	path, err := config.UserPath("metadata.yaml")
+	if err != nil {
+		return local.Vocabulary, append(problems, fmt.Sprintf("shared metadata.yaml: %v", err))
+	}
+	common, err := parseVocabulary(path, func() ([]byte, error) { return os.ReadFile(path) })
+	if err != nil {
+		problems = append(problems, err.Error())
+	}
+	return local.Over(common.Vocabulary), problems
+}
+
+// parseVocabulary reads one file. an absent or unreadable one declares
+// nothing and opts out of nothing.
+func parseVocabulary(path string, read func() ([]byte, error)) (document.Metadata, error) {
+	raw, err := read()
 	if os.IsNotExist(err) {
-		return model.Vocabulary{}, nil
+		return document.Metadata{Inherit: true}, nil
 	}
 	if err != nil {
-		return model.Vocabulary{}, err
+		return document.Metadata{Inherit: true}, err
 	}
-	vocabulary, err := document.ParseMetadata(raw)
+	metadata, err := document.ParseMetadata(raw)
 	if err != nil {
-		return model.Vocabulary{}, fmt.Errorf("%s: %w", filepath.Join(dir, metadataRel), err)
+		return document.Metadata{Inherit: true}, fmt.Errorf("%s: %w", path, err)
 	}
-	return vocabulary, nil
+	return metadata, nil
 }

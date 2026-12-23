@@ -32,9 +32,6 @@ func wireV2Summary(item v2.Item, summary *model.ItemSummary, git api.OptV2GitMar
 		Checklist: api.V2Checklist{Open: item.Checklist.Open, Total: item.Checklist.Total},
 		Needs:     wireV2Needs(summary.Needs), Flags: wireV2Flags(summary.Flags), Git: git,
 	}
-	if item.Kind != "" {
-		out.Kind = api.NewOptV2ItemSummaryKind(api.V2ItemSummaryKind(item.Kind))
-	}
 	if summary.Progress.Position != "" {
 		out.Progress = api.NewOptV2Progress(wireV2Progress(summary.Progress))
 	}
@@ -130,7 +127,7 @@ func optText(text string) api.OptString {
 // answer too, and leaves the project it came with whole.
 func wireV2Filter(snap *v2.Snapshot, expression string) api.V2Filter {
 	out := api.V2Filter{Expression: expression}
-	parsed, err := filter.Parse(expression)
+	parsed, err := filter.Parse(expression, snap.Vocabulary)
 	if err != nil {
 		out.Error = api.NewOptV2FilterError(wireV2FilterError(err))
 		return out
@@ -139,7 +136,7 @@ func wireV2Filter(snap *v2.Snapshot, expression string) api.V2Filter {
 	return out
 }
 
-func wireV2SavedFilters(file v2.FilterFile) api.V2SavedFilters {
+func wireV2SavedFilters(file v2.FilterFile, vocabulary model.Vocabulary) api.V2SavedFilters {
 	out := api.V2SavedFilters{Entries: make([]api.V2SavedFilter, 0, len(file.Entries))}
 	if file.Err != nil {
 		out.Error = api.NewOptString(file.Err.Error())
@@ -150,7 +147,7 @@ func wireV2SavedFilters(file v2.FilterFile) api.V2SavedFilters {
 	out.Defaults.Queue = optText(file.Defaults[model.Queue])
 	for _, entry := range file.Entries {
 		saved := api.V2SavedFilter{Name: entry.Name, Expression: entry.Expression}
-		if _, err := v2.ParseSaved(entry.Expression); err != nil {
+		if _, err := v2.ParseSaved(entry.Expression, vocabulary); err != nil {
 			saved.Error = api.NewOptV2FilterError(wireV2FilterError(err))
 		}
 		out.Entries = append(out.Entries, saved)
@@ -162,19 +159,18 @@ func wireV2FilterError(err *filter.Error) api.V2FilterError {
 	return api.V2FilterError{Column: err.Column, Message: err.Message}
 }
 
-// wireV2Suggestions keeps an undeclared list absent and a declared empty
-// one present, which the encoder tells apart by nil.
-func wireV2Suggestions(vocabulary model.Vocabulary, err error) api.V2Suggestions {
-	if err != nil {
-		return api.V2Suggestions{Error: api.NewOptString(err.Error())}
+// wireV2Vocabulary leaves an undeclared tags list absent and sends a declared
+// empty one, which the encoder tells apart by nil.
+func wireV2Vocabulary(snap *v2.Snapshot) api.V2Vocabulary {
+	out := api.V2Vocabulary{
+		Slots:    make([]api.V2Slot, 0, len(snap.Vocabulary.Slots)),
+		Problems: append([]string{}, snap.VocabularyProblems...),
 	}
-	list := func(suggestion model.Suggestion) []string {
-		if !suggestion.Declared {
-			return nil
-		}
-		return append([]string{}, suggestion.Values...)
+	if tags := snap.Vocabulary.Tags; tags.Declared {
+		out.Tags = append([]string{}, tags.Values...)
 	}
-	return api.V2Suggestions{
-		Tags: list(vocabulary.Tags), Subsystems: list(vocabulary.Subsystems), Milestones: list(vocabulary.Milestones),
+	for _, slot := range snap.Vocabulary.Slots {
+		out.Slots = append(out.Slots, api.V2Slot{Name: slot.Name, Many: slot.Many, Values: append([]string{}, slot.Values...)})
 	}
+	return out
 }

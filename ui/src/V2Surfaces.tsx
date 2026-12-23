@@ -120,13 +120,11 @@ function CardFace({ slug, item, narrow }: { slug: string; item: V2ItemSummary; n
   );
 }
 
-// Chips shows the kind, then the tags, as the board's label chips. a kind
-// is a label: it changes what a card says and nothing else.
+// Chips shows the tags as the board's label chips.
 function Chips({ item, narrow }: { item: V2ItemSummary; narrow?: Narrow }) {
-  if (!item.kind && item.tags.length === 0) return null;
+  if (item.tags.length === 0) return null;
   return (
     <div className="card-tags">
-      {item.kind && <Pill name="kind" value={item.kind} narrow={narrow} />}
       {sortedTags(item.tags).map((tag) => (
         <Pill key={tag} name="tag" value={tag} narrow={narrow} />
       ))}
@@ -238,7 +236,7 @@ export function QueueView({ shown: live, actions, narrow }: ViewProps) {
             <thead>
               <tr>
                 <th>item</th>
-                <th>kind</th>
+                <th>tags</th>
                 <th>where</th>
                 <th>verdict</th>
                 <th>requires / blocked on</th>
@@ -301,7 +299,7 @@ function QueueRow({ slug, data, at, narrow }: ItemProps) {
         <Marks item={marks} />
       </td>
       <td>
-        {item.kind && <Pill name="kind" value={item.kind} narrow={narrow} />}
+        <Chips item={item} narrow={narrow} />
       </td>
       <td>{where}</td>
       <td className="meta-mono">{verdict}</td>

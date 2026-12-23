@@ -26,7 +26,6 @@ export type V2GitMark = components["schemas"]["v2GitMark"];
 export type V2Item = components["schemas"]["v2Item"];
 export type V2Link = components["schemas"]["v2Link"];
 export type V2Stage = components["schemas"]["v2Stage"];
-export type V2Suggestions = components["schemas"]["v2Suggestions"];
 export type V2DocumentDiagnostic = components["schemas"]["v2DocumentDiagnostic"];
 export type V2FieldDiagnostic = components["schemas"]["v2FieldDiagnostic"];
 

@@ -116,7 +116,7 @@ func readFilterBlock(lines []string, field shared.Field) (filterBlock, error) {
 		}
 		row, ok := readFilterRow(line)
 		if !ok {
-			return block, fmt.Errorf("line %d: write a name and its value on one line, as in Defects: 'kind:defect'", i+1)
+			return block, fmt.Errorf("line %d: write a name and its value on one line, as in Defects: 'tag:defect'", i+1)
 		}
 		if seen[row.name] {
 			return block, fmt.Errorf("line %d: %q is written twice", i+1, row.name)

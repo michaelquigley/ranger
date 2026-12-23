@@ -17,7 +17,7 @@ Write every YAML value directly. Ranger refuses YAML anchors (`&name`) and alias
 
 `docs/future` can be a symlink to the directory that holds the roadmap, such as `future/` in a separate metadata checkout. Ranger follows that one link, relative or absolute, and reads and writes the convention in its destination. The project keeps its own name, and Git marks come from the checkout that holds the destination. The destination can have any name and depth, and it must be a directory outside Git metadata. A link that cannot be followed is a project error that names it. Ranger leaves the link in place and does not create a roadmap to replace it. The rules below apply inside the destination.
 
-Ranger follows no other symlink in a v2 project. A symlink at `docs/`, `.ranger/` or `version.yaml` is a project error that names the link. A symlinked `order.yaml` or `filters.yaml` counts as unreadable. Ranger skips symlinked item directories and treats symlinked files and directories inside an item as missing.
+Ranger follows no other symlink in a v2 project. A symlink at `docs/`, `.ranger/` or `version.yaml` is a project error that names the link. A symlinked `order.yaml`, `filters.yaml` or `metadata.yaml` counts as unreadable. Ranger skips symlinked item directories and treats symlinked files and directories inside an item as missing.
 
 ## Items
 
@@ -29,7 +29,7 @@ title: Fullscreen in the client
 state: pending
 created: 2026-10-15
 since: 2026-10-15
-kind: story
+tags: [story]
 requires:
   - dfw:window-fullscreen
 ---
@@ -37,7 +37,7 @@ requires:
 Make the fullscreen action work from the client.
 ```
 
-`title`, `state` and `created` are required. States are `inbox`, `horizon`, `pending`, `building` and `evaluating`. Set `since` to today's date when you change the state. Write dates as `YYYY-MM-DD`. The optional `kind` labels are `epic`, `story`, `defect` and `punchlist`. The v1 fields `tags`, `subsystems`, `source`, `milestone` and `log` carry over. Tags and subsystems are string lists, source and milestone are strings, and log is a list of `stamp` dates and `note` strings. Item fields validate independently. An unreadable state puts the item in Inbox.
+`title`, `state` and `created` are required. States are `inbox`, `horizon`, `pending`, `building` and `evaluating`. Set `since` to today's date when you change the state. Write dates as `YYYY-MM-DD`. `tags` is an optional list of strings. Use a tag such as `epic`, `story`, `defect` or `punchlist` where the distinction helps. Other classification goes in the [fields the project declares](#project-fields). `log` is an optional list of `stamp` dates and `note` strings. Item fields validate independently. An unreadable state puts the item in Inbox.
 
 Use `includes` for items gathered here, `requires` for dependencies and `blocked_on` for current blockers. Each is a list of directory names. Use `project:slug` for a reference into another project. Ranger shows that reference as written. Write requests for the operator as a `needs` list with one request per entry.
 
@@ -69,19 +69,44 @@ An item keeps its rank when its state changes, so moving it back restores its ol
 
 An absent, empty or comment-only file ranks nothing. Ranger also reads a bracketed list. If the file cannot be read, ranger says so, shows every lane by date and refuses to reorder or delete until it is repaired. State changes still work.
 
-## Project suggestions
+## Project fields
 
-A project can suggest tags, subsystems and milestones for the browser's item editor in an optional, hand-edited `.ranger/metadata.yaml`. Write the keys together as one mapping. Each key is optional, and suggestions appear in file order.
+Every item can carry `tags`, a free-form list. A project can declare further named fields, called slots, and suggest values for them and for tags. Ranger reads two optional, hand-edited files. The operator's shared vocabulary is `~/.config/ranger/metadata.yaml`, beside the daemon's config.
 
 ```yaml
-tags: [spike, documentation]
-subsystems: [cli, ui]
-milestones: [v0.1.x]
+tags: [epic, story, defect, spike, punchlist]
+slots:
+  subsystem:
+    many: [ui, cli, server]
+  milestone:
+    one: [v0.1.x, v0.2]
 ```
 
-A key left out declares no list for that field. An empty list such as `tags: []` declares a list with nothing in it. Without the file, no list is declared. The file only suggests values. Items keep their own `tags`, `subsystems` and singular `milestone` fields, and an item can carry a value the project does not list.
+The project's own is `docs/future/.ranger/metadata.yaml`.
 
-A YAML document-start marker (`---`) anywhere in the file, including the first line, makes the vocabulary unreadable. Ranger names the file and the marker, which you remove to repair it. A final document-end marker (`...`) may be followed only by blank lines and comments. A key after it lies outside the mapping, and ranger says so. Any problem with the file withholds all three lists and leaves items readable and editable.
+```yaml
+slots:
+  milestone:
+    one: [v0.1.x, v0.2, v0.3]
+  source:
+    one: []
+```
+
+The project adds to the shared vocabulary. Its `tags` list replaces the shared one, and its slot replaces the whole shared declaration of that name. `inherit: false` in the project file leaves the shared file out. Without either file, items still have tags and everything else in this document. Declare a slot in the project when its items or saved filters depend on it, so that it is there on every host.
+
+The slot's name is the key in the item's frontmatter and the name in a filter. Start it with a lowercase letter and continue with lowercase letters, digits or underscores. Names Ranger uses itself are refused, and so are words YAML reads as a value, such as `true` or `yes`. A slot declared `one` holds a string. A slot declared `many` holds a list of strings, even for a single value. The declared values are suggestions in file order, and an item can use others. An empty list suggests nothing.
+
+```yaml
+tags: [story, links]
+subsystem: [ui, cli]
+milestone: v0.2
+```
+
+A value in the wrong shape is flagged on its item and counts as absent, so `no:subsystem` finds it. A key no file declares stays in the item, and Ranger neither shows nor filters by it.
+
+Run `ranger metadata` in the project to see the fields its items can use. It prints both files' result in the form above.
+
+Each file reads whole or not at all. Ranger names a file it cannot read and goes on with the other one. An unreadable project file contributes nothing, `inherit: false` included. A YAML document-start marker (`---`) anywhere in either file, including the first line, makes it unreadable. A final document-end marker (`...`) may be followed only by blank lines and comments.
 
 ## Filters
 
@@ -91,13 +116,13 @@ A filter is one line of text. The browser takes it above the roadmap and the que
 | --- | --- |
 | `audio device` | Both words, anywhere in the title or body |
 | `"audio device"` | The phrase |
-| `kind:defect subsystem:ui -tag:spike` | UI defects without the spike tag |
-| `no:kind -state:inbox` | Work that left the Inbox without a kind |
-| `state:inbox OR (kind:epic -tag:spike)` | Every capture, plus epics without the spike tag |
+| `tag:defect subsystem:ui -tag:spike` | UI defects without the spike tag |
+| `no:tag -state:inbox` | Work that left the Inbox without a tag |
+| `state:inbox OR (tag:epic -tag:spike)` | Every capture, plus epics without the spike tag |
 
 Words and phrases ignore case and count any run of whitespace as one space. They match inside longer words. Double quotes hold a phrase together. Inside them write `\"` for a quote and `\\` for a backslash.
 
-- `state:`, `kind:`, `tag:`, `subsystem:`, `milestone:` and `source:` match a value exactly, case included. For a list, any one entry is enough. Quote a value that holds spaces, parentheses or quotes, as in `tag:"C++ & #review"`. A value no item has is not an error and selects nothing.
+- `state:`, `tag:` and each slot the project declares, such as `subsystem:`, match a value exactly, case included. For a list, any one entry is enough. Quote a value that holds spaces, parentheses or quotes, as in `tag:"C++ & #review"`. A value no item has is not an error and selects nothing.
 - `has:` and `no:` ask whether an item has one of those fields with a value ranger can read.
 - `state:` matches the lane an item shows in, and an item with a missing or invalid state shows in the Inbox. So `state:inbox` is everything in the Inbox, `state:inbox has:state` is what was put there explicitly, and `no:state` is the items whose state needs repair.
 - `has:design`, `has:plan` and `has:flags` read the item's files and flags, and `no:` turns each around. A plan that cannot be read is not a plan. `is:ready` is an item in Building that is ready to hand off. `is:awaiting-acceptance` has a built stage waiting for acceptance.
@@ -111,16 +136,16 @@ The optional `.ranger/filters.yaml` gives filters names, and says which one each
 
 ```yaml
 filters:
-  Direction: 'kind:epic OR tag:strategic'
-  Development: 'kind:story OR kind:defect OR kind:punchlist'
-  Triage: 'no:kind -state:inbox'
+  Direction: 'tag:epic OR tag:strategic'
+  Development: 'tag:story OR tag:defect OR tag:punchlist'
+  Triage: 'no:tag -state:inbox'
 defaults:
   roadmap: Direction
 ```
 
 Write one name and its expression per line under `filters:`, in the order they should show. Quote the expression. Single quotes leave the filter's own double quotes alone. Names are case sensitive, and `Everything` is taken: it is the view with no filter. Under `defaults:`, `roadmap:` and `queue:` each name a filter, or are left out to open on everything. Both views share the names.
 
-An expression ranger cannot read stays in the file and in the browser, to be repaired there. A default that names one, or that names no filter at all, opens on everything with the reason. Anything else ranger cannot read, such as an unknown key, a name written twice, a name over two lines, a bracketed mapping or line endings other than LF and CRLF, makes the saved filters unavailable until it is repaired. Typed filters go on working.
+An expression ranger cannot read, such as one naming a slot no longer declared, stays in the file and in the browser, to be repaired there. A default that names one, or that names no filter at all, opens on everything with the reason. Anything else ranger cannot read, such as an unknown key, a name written twice, a name over two lines, a bracketed mapping or line endings other than LF and CRLF, makes the saved filters unavailable until it is repaired. Typed filters go on working.
 
 From the terminal, `ranger roadmap --saved Direction` applies a saved filter by name. The defaults are the browser's. A bare `ranger roadmap` or `ranger queue` always shows the whole project.
 
@@ -156,15 +181,15 @@ Needs you collects item and stage requests and built stages awaiting acceptance.
 
 ## Use the CLI and the browser
 
-From inside the project, run `ranger roadmap`, `ranger queue`, `ranger needs`, `ranger show <slug>` or `ranger flags`. Each command reads the files fresh. Narrow the first two with a [filter](#filters), as in `ranger queue --filter 'no:kind -state:inbox'`, or by the name of a [saved one](#saved-filters) with `--saved`. Capture with `ranger` and a title, as in v1, and change a state with `ranger state <slug> <state>`. In the browser, `ranger serve` or the daemon also offers capture, drag, the item editor, and delete. An editor works for all of it too.
+From inside the project, run `ranger roadmap`, `ranger queue`, `ranger needs`, `ranger show <slug>`, `ranger flags` or [`ranger metadata`](#project-fields). Each command reads the files fresh. Narrow the first two with a [filter](#filters), as in `ranger queue --filter 'no:tag -state:inbox'`, or by the name of a [saved one](#saved-filters) with `--saved`. Capture with `ranger` and a title, as in v1, and change a state with `ranger state <slug> <state>`. In the browser, `ranger serve` or the daemon also offers capture, drag, the item editor, and delete. An editor works for all of it too.
 
 Drag a card or row onto the upper half of another to drop it before that item, or the lower half to drop it after. A slate mark shows the edge. Drop on a lane's header or background to change the state and keep the item's rank. Beside an item that has no line yet, ranger ranks the items above the drop too, because the new line alone would put the dropped item first. A drop that leaves the lane as it was writes nothing.
 
-Type a [filter](#filters) above the roadmap or the queue to narrow it. Each view keeps its own while the project is open. Clicking a kind or tag chip on a roadmap card, or the kind chip on a queue row, adds it to the filter, and an alt-click excludes it. Both views take a typed `tag:`. Filtering does not change where a drop lands: beside a visible item means beside that item, and hidden items keep their places.
+Type a [filter](#filters) above the roadmap or the queue to narrow it. Each view keeps its own while the project is open. Clicking a tag on a card or row adds it to the filter, and an alt-click excludes it. Filtering does not change where a drop lands: beside a visible item means beside that item, and hidden items keep their places.
 
-**save** beside the filter keeps it under a name, and a name already taken is replaced. The names then stand above the filter. Choosing one starts the view fresh on it, with its expression in brackets. Type after the brackets to narrow it, and they fold to the name, as in `[ Direction ] subsystem:ui`. Click the name to see the expression again. Editing inside the brackets makes the whole filter ordinary text, and Backspace at the start of the line takes the brackets away and keeps the rest. The brackets are only how the browser shows it. The filter is `(kind:epic OR tag:strategic) subsystem:ui`, and saving it writes that, so a later change to Direction leaves the new filter as it was. The menu beside each name renames it, removes it, or makes it what the roadmap or the queue opens on. **clear** and **Everything** show the whole project, default or not.
+**save** beside the filter keeps it under a name, and a name already taken is replaced. The names then stand above the filter. Choosing one starts the view fresh on it, with its expression in brackets. Type after the brackets to narrow it, and they fold to the name, as in `[ Direction ] subsystem:ui`. Click the name to see the expression again. Editing inside the brackets makes the whole filter ordinary text, and Backspace at the start of the line takes the brackets away and keeps the rest. The brackets are only how the browser shows it. The filter is `(tag:epic OR tag:strategic) subsystem:ui`, and saving it writes that, so a later change to Direction leaves the new filter as it was. The menu beside each name renames it, removes it, or makes it what the roadmap or the queue opens on. **clear** and **Everything** show the whole project, default or not.
 
-Browser capture takes a title and an optional body and puts the item in the Inbox. Set its other fields from the pencil on the item page. The form shows title, kind, tags, subsystems, milestone and the Markdown body, even when a field is empty. Pick a kind or leave it unset. Pick tags, subsystems and a milestone from the project's suggestions or type your own. A value typed but not yet added with Enter is still saved. A value the project's declared list lacks carries a quiet “item only” label, and the label clears once the list gains it. Saving writes only the fields you changed, and only to the item. A field ranger cannot read, such as `kind: task`, shows as written with the reason, and the form leaves it alone. Fix it with **edit raw markdown**, which opens the whole `index.md`. When the frontmatter cannot be read at all, the pencil opens the raw file directly with the reason. If the file changes on disk while you edit, the save is refused and your draft stays open. In a v1 project, quote a multiword capture title that begins with a command word, for example `ranger "queue follow-up"`. A quoted reserved word on its own still invokes the command.
+Browser capture takes a title and an optional body and puts the item in the Inbox. Set its other fields from the pencil on the item page. The form shows the title, the fields the item has a value for, and the Markdown body. **+ add field** offers tags and the project's other slots. Suggestions open under a field as you enter it, and you can type any other value. In a list, Enter adds a value and × removes one. A value typed but not yet added is still saved. The × at the end of a row removes the field. A value missing from the project's suggestions carries a quiet “item only” label. Saving writes only the fields you changed, and only to the item. If a changed field's declaration was removed or switched between `one` and `many` meanwhile, the save is refused and your draft stays open. A field ranger cannot read, such as `subsystem: ui` where a list is declared, shows as written with the reason, and the form leaves it alone. Fix it with **edit raw markdown**, which opens the whole `index.md`. When the frontmatter cannot be read at all, the pencil opens the raw file directly with the reason. If the file changes on disk while you edit, the save is refused and your draft stays open. In a v1 project, quote a multiword capture title that begins with a command word, for example `ranger "queue follow-up"`. A quoted reserved word on its own still invokes the command.
 
 ## Trial project AGENTS.md paragraph
 

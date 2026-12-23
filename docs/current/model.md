@@ -36,7 +36,7 @@ Each lane reports `RankedCount`, so consumers know where the ranked prefix ends 
 
 `internal/v2/model` is the same kind of package for the v2 convention: pure functions over what the workspace loaded, with no files, rendering or wire types. It imports nothing from `internal/model`.
 
-The states are `inbox`, `horizon`, `pending`, `building` and `evaluating`, and an item whose state cannot be read is in the Inbox. A `Kind` is `epic`, `story`, `defect` or `punchlist`, and is a label only. A `Target` is a link's far end: a slug with an optional project, split from `project:slug` at the first colon. A link carries a `Relation`: `includes`, `requires`, `blocked_on`, or `body` for a link found in the prose.
+The states are `inbox`, `horizon`, `pending`, `building` and `evaluating`, and an item whose state cannot be read is in the Inbox. A `Vocabulary` is the suggested tags and the declared `Slot`s, and `Over` lays a project's on the shared one. An item's `Slots` hold its readable values by name, a list whichever shape is declared. A `Target` is a link's far end: a slug with an optional project, split from `project:slug` at the first colon. A link carries a `Relation`: `includes`, `requires`, `blocked_on`, or `body` for a link found in the prose.
 
 `ComputeProject` takes the items, the set of directories under `docs/future/`, and the order file's entries. It returns everything both renderers show: the lanes, an `ItemSummary` per item, the Needs you list and the flags.
 
@@ -47,6 +47,6 @@ The states are `inbox`, `horizon`, `pending`, `building` and `evaluating`, and a
 
 ### filters
 
-`internal/v2/filter` reads a filter expression and tests items against it, with the same rule as the model: no files, no wire types. `Parse` runs once and returns an `Expression` or an `*Error` with a one-based character column. `Match` takes an item's model facts, its Markdown body and its computed summary.
+`internal/v2/filter` reads a filter expression and tests items against it, with the same rule as the model: no files, no wire types. `Parse` runs once against the project's vocabulary and returns an `Expression` or an `*Error` with a one-based character column. `Match` takes an item's model facts, its Markdown body and its computed summary.
 
-`vocabulary.go` holds every name a filter knows, in two tables. A `field` gives an item's values, and brings `name:value`, `has:name` and `no:name` with it. `state` answers `name:value` from the lane and the other two from the item's own `State`. A `condition` is a `has:` or `is:` question with its test. The parser, the messages for an unknown name and the completion list from `Terms` all read those tables, so adding or renaming a property is one line there and its test. The browser takes the list as strings and knows no names, apart from the `kind` and `tag` its chips pass.
+`vocabulary.go` holds every name Ranger gives a filter, in two tables, and adds the project's slots as fields after the core `state` and `tag`. A `field` gives an item's values, and brings `name:value`, `has:name` and `no:name` with it. `state` answers `name:value` from the lane and the other two from the item's own `State`. A `condition` is a `has:` or `is:` question with its test. The parser, the messages for an unknown name and the completion list from `Terms` all read from there, and so does `Reserved`, which names what a slot cannot be called. Adding or renaming a property is one line and its test. The browser takes the list as strings and knows no names, apart from the `tag` its chips pass.

@@ -43,7 +43,8 @@ function item(over: Partial<V2Item> = {}): V2Item {
     stages: {},
     files: [],
     fieldDiagnostics: [],
-    suggestions: {},
+    slots: {},
+    vocabulary: { slots: [], problems: [] },
     ...over,
   };
 }
@@ -120,7 +121,7 @@ describe("flagText", () => {
     expect(flagText({ kind: "missing-order-item", line: 3, target: "gone" })).toBe(
       ".ranger/order.yaml line 3 names gone, which is not there",
     );
-    expect(flagText({ kind: "malformed", item: "a", diagnostic: "kind: not a kind" })).toBe("kind: not a kind");
+    expect(flagText({ kind: "malformed", item: "a", diagnostic: "tags: expected a list" })).toBe("tags: expected a list");
     expect(flagText({ kind: "unlisted-stage", item: "a", target: "extra" })).toBe("stages/extra.md is not in the plan");
   });
 });

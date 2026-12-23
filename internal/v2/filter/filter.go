@@ -55,9 +55,9 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("column %d: %s", e.Column, e.Message)
 }
 
-// Parse reads an expression. exclusion binds first, then AND, then OR, and
+// Parse reads an expression over the fields vocabulary declares. exclusion binds first, then AND, then OR, and
 // terms side by side are joined by AND.
-func Parse(text string) (Expression, *Error) {
+func Parse(text string, vocabulary model.Vocabulary) (Expression, *Error) {
 	tokens, err := scan(text)
 	if err != nil {
 		return Expression{}, err
@@ -65,7 +65,7 @@ func Parse(text string) (Expression, *Error) {
 	if len(tokens) == 1 {
 		return Expression{}, nil
 	}
-	p := parser{tokens: tokens}
+	p := parser{tokens: tokens, fields: fieldsOf(vocabulary)}
 	test, err := p.either()
 	if err != nil {
 		return Expression{}, err
@@ -194,6 +194,7 @@ func Term(name, value string) string {
 
 type parser struct {
 	tokens []token
+	fields []field
 }
 
 func (p *parser) next() token {
@@ -271,7 +272,7 @@ func (p *parser) one() (test, *Error) {
 		}
 		return group, nil
 	case term:
-		return next.test()
+		return next.test(p.fields)
 	case and, or:
 		return nil, &Error{next.column, `AND and OR go between two terms. put quotes around either to search for the word`}
 	case shut:
@@ -281,7 +282,7 @@ func (p *parser) one() (test, *Error) {
 	}
 }
 
-func (t token) test() (test, *Error) {
+func (t token) test(fields []field) (test, *Error) {
 	if t.name == "" {
 		words := plain(t.value)
 		if words == "" {
@@ -291,7 +292,7 @@ func (t token) test() (test, *Error) {
 			return strings.Contains(t.text[0], words) || strings.Contains(t.text[1], words)
 		}, nil
 	}
-	test, problem := lookup(t.name, t.value)
+	test, problem := lookup(fields, t.name, t.value)
 	if problem != "" {
 		return nil, &Error{t.column, problem}
 	}

@@ -5,7 +5,7 @@
 //
 // it builds a scratch binary from this tree (go build, never go install),
 // makes five disposable git checkouts, alpha (v1, the server's default),
-// bravo (v2), charlie (v1), echo (v2) and foxtrot (v2), and runs `ranger serve --config` over them
+// bravo, echo, foxtrot, golf, hotel and india (v2) and charlie (v1), and runs `ranger serve --config` over them
 // with the config in scratch. a small Node server plays mega: it serves
 // checks/host.html and maps /ranger/{id}/ onto Ranger, giving each project
 // its own module URL. it passes only the embedded build, that project's
@@ -88,8 +88,8 @@ function project(name, files) {
 
 const tagsLine = (tags) => (tags.length ? `tags: [${tags.join(", ")}]\n` : "");
 const v1 = (title, state, tags, body) => `---\ntitle: ${title}\nstate: ${state}\ncreated: ${created}\n${tagsLine(tags)}---\n\n${body}\n`;
-const v2 = (title, state, kind, tags, body) =>
-  `---\ntitle: ${title}\nstate: ${state}\ncreated: ${created}\nsince: ${created}\nkind: ${kind}\n${tagsLine(tags)}---\n\n${body}\n`;
+const v2 = (title, state, tags, body) =>
+  `---\ntitle: ${title}\nstate: ${state}\ncreated: ${created}\nsince: ${created}\n${tagsLine(tags)}---\n\n${body}\n`;
 
 const roadmap = "docs/future/roadmap/";
 const alpha = project("alpha", {
@@ -99,12 +99,12 @@ const bravoSlugs = ["lantern-beacon-one", "lantern-beacon-two", "lantern-without
 const bravo = project("bravo", {
   "docs/future/.ranger/version.yaml": "version: 2\n",
   "docs/future/.ranger/order.yaml": bravoSlugs.map((s) => `- ${s}\n`).join(""),
-  "docs/future/lantern-beacon-one/index.md": v2("Lantern beacon one", "pending", "story", ["beacon"], "The first lantern."),
-  "docs/future/lantern-beacon-two/index.md": v2("Lantern beacon two", "pending", "story", ["beacon"], "A second lantern, also a beacon."),
-  "docs/future/lantern-without-beacon/index.md": v2("Lantern without beacon", "pending", "story", ["other"], "A lantern that is no beacon."),
-  "docs/future/compass-rose/index.md": v2("Compass rose", "horizon", "story", ["needle"], "No light here."),
-  "docs/future/signal-review/index.md": v2("Signal review", "evaluating", "defect", ["'C++ & #review'"], "A review of the signals."),
-  "docs/future/staged-work/index.md": v2("Staged work", "building", "epic", [], "Work with a plan."),
+  "docs/future/lantern-beacon-one/index.md": v2("Lantern beacon one", "pending", ["story", "beacon"], "The first lantern."),
+  "docs/future/lantern-beacon-two/index.md": v2("Lantern beacon two", "pending", ["story", "beacon"], "A second lantern, also a beacon."),
+  "docs/future/lantern-without-beacon/index.md": v2("Lantern without beacon", "pending", ["story", "other"], "A lantern that is no beacon."),
+  "docs/future/compass-rose/index.md": v2("Compass rose", "horizon", ["story", "needle"], "No light here."),
+  "docs/future/signal-review/index.md": v2("Signal review", "evaluating", ["defect", "'C++ & #review'"], "A review of the signals."),
+  "docs/future/staged-work/index.md": v2("Staged work", "building", ["epic"], "Work with a plan."),
   "docs/future/staged-work/plan.md": "---\nstages:\n  - one\n---\n\nThe plan's own words.\n",
   "docs/future/staged-work/stages/one.md": "---\nstatus: built\n---\n\nStage one text from the stage file.\n",
 });
@@ -123,6 +123,10 @@ const echo = project("echo", {
   "docs/future/.ranger/version.yaml": "version: 2\n",
   ...Object.fromEntries(names4.map((slug) => [itemRel(slug), ordered(slug, slug === "delta" ? "inbox" : "pending")])),
 });
+// the shared vocabulary, beside the config the operator would have. foxtrot
+// adds to it, golf and india use it as it is, and hotel opts out.
+const metadataRel = "docs/future/.ranger/metadata.yaml";
+const sharedMetadata = "tags: [spike]\nslots:\n  subsystem:\n    many: [ui, cli]\n";
 // foxtrot has something for every field and condition a filter knows, and
 // five captures waiting in Inbox.
 const filterItem = (title, fields, body) => `---\ntitle: ${title}\ncreated: ${created}\n${fields}\n---\n\n${body}\n`;
@@ -131,16 +135,17 @@ const searchesRel = "docs/future/.ranger/searches.yaml";
 const oldSearches = '"beacons": {q: "lantern", tag: "beacon"}\n';
 const foxtrot = project("foxtrot", {
   "docs/future/.ranger/version.yaml": "version: 2\n",
+  [metadataRel]: "slots:\n  milestone:\n    one: []\n  source:\n    one: []\n",
   "docs/future/.ranger/order.yaml": "- playback\n- capture-3\n- device-audio\n",
   [searchesRel]: oldSearches,
   ...Object.fromEntries(captures.map((slug, i) => [itemRel(slug), filterItem(`Capture ${i + 1}`, "state: inbox", i ? "Later." : "The device goes\n  quiet. alpha")])),
-  [itemRel("playback")]: filterItem("Playback", "state: horizon\nkind: epic\ntags: [strategic, spike]\nmilestone: beta", "Either this OR that, in beta. See [the cursor](../cursor-drift/index.md)."),
-  [itemRel("cursor-drift")]: filterItem("Cursor drift", "state: pending\nkind: defect\ntags: ['C++ & #review']\nsubsystems: [ui, viewer]\nsource: journal (May)\nrequires: [gone-missing]", 'Say "hi" to C:\\audio.'),
-  [itemRel("device-audio")]: filterItem("Device audio", "state: building\nkind: story", "A tale of lanterns."),
+  [itemRel("playback")]: filterItem("Playback", "state: horizon\ntags: [epic, strategic, spike]\nmilestone: beta", "Either this OR that, in beta. See [the cursor](../cursor-drift/index.md)."),
+  [itemRel("cursor-drift")]: filterItem("Cursor drift", "state: pending\ntags: [defect, 'C++ & #review']\nsubsystem: [ui, viewer]\nsource: journal (May)\nrequires: [gone-missing]", 'Say "hi" to C:\\audio.'),
+  [itemRel("device-audio")]: filterItem("Device audio", "state: building\ntags: [story]", "A tale of lanterns."),
   "docs/future/device-audio/design.md": "The design.\n",
   "docs/future/device-audio/plan.md": "---\nmercurius: ready_to_build\nstages: [one]\n---\n\nThe plan.\n",
   "docs/future/device-audio/stages/one.md": "---\ntitle: One\n---\n\nStage one.\n",
-  [itemRel("beacon")]: filterItem("Beacon", "state: building\nkind: story\ntags: [spike]", "The second lantern tale."),
+  [itemRel("beacon")]: filterItem("Beacon", "state: building\ntags: [story, spike]", "The second lantern tale."),
   "docs/future/beacon/plan.md": "---\nstages: [one]\n---\n\nThe plan.\n",
   "docs/future/beacon/stages/one.md": "---\nstatus: built\n---\n\nStage one.\n",
 });
@@ -149,12 +154,27 @@ const filtersRel = "docs/future/.ranger/filters.yaml";
 const golf = project("golf", {
   "docs/future/.ranger/version.yaml": "version: 2\n",
   [itemRel("spray")]: filterItem("Spray", "state: inbox", "A capture."),
-  [itemRel("rudder")]: filterItem("Rudder", "state: horizon\nkind: epic\nsubsystems: [ui]", "Steers. See [the keel](../keel/index.md)."),
-  [itemRel("keel")]: filterItem("Keel", "state: pending\nkind: story\ntags: [strategic]", "Holds."),
-  [itemRel("mast")]: filterItem("Mast", "state: pending\nkind: defect\nsubsystems: [ui]", "Leans."),
+  [itemRel("rudder")]: filterItem("Rudder", "state: horizon\ntags: [epic]\nsubsystem: [ui]", "Steers. See [the keel](../keel/index.md)."),
+  [itemRel("keel")]: filterItem("Keel", "state: pending\ntags: [story, strategic]", "Holds."),
+  [itemRel("mast")]: filterItem("Mast", "state: pending\ntags: [defect]\nsubsystem: [ui]", "Leans."),
 });
-const roots = [alpha, bravo, charlie, echo, foxtrot, golf];
-const served = "alpha:true bravo:true charlie:true echo:true foxtrot:true golf:true";
+// hotel and india are where fields are edited. subsystem is one value in
+// hotel and a list in india.
+const jot = (body) => `---\ntitle: jot\nstate: inbox\ncreated: ${created}\n---\n\n${body}\n`;
+const lamp = `---\ntitle: lamp\nstate: pending # soon\ncreated: ${created}\nx-owner: michael # not Ranger's\ntags: [story]\nsubsystem: [ui, viewer]\nmilestone: ""\n---\n\nLit.\n`;
+const hotelMetadata = "inherit: false\ntags: [story]\nslots:\n  subsystem:\n    one: [daemon, ui]\n  milestone:\n    one: [v0.1.x, v0.2]\n";
+const hotel = project("hotel", {
+  "docs/future/.ranger/version.yaml": "version: 2\n",
+  [metadataRel]: hotelMetadata,
+  [itemRel("jot")]: jot("Just a thought."),
+  [itemRel("lamp")]: lamp,
+});
+const india = project("india", {
+  "docs/future/.ranger/version.yaml": "version: 2\n",
+  [itemRel("lamp")]: lamp,
+});
+const roots = [alpha, bravo, charlie, echo, foxtrot, golf, hotel, india];
+const served = "alpha:true bravo:true charlie:true echo:true foxtrot:true golf:true hotel:true india:true";
 // status is git's porcelain lines, sorted.
 const status = (root) => git(root, "status", "--porcelain").split("\n").filter(Boolean).sort().join("\n");
 const read = (root, rel) => fs.readFileSync(path.join(root, rel), "utf8");
@@ -177,7 +197,9 @@ const configPort = rangerPort + 3;
 const config = path.join(scratch, "config.yaml");
 const configText = `projects:\n${roots.map((root) => `  - root: ${root}\n`).join("")}default: alpha\nport: ${configPort}\n`;
 fs.writeFileSync(config, configText);
-fs.mkdirSync(path.join(scratch, "home"), { recursive: true });
+const sharedPath = path.join(scratch, "home", ".config", "ranger", "metadata.yaml");
+fs.mkdirSync(path.dirname(sharedPath), { recursive: true });
+fs.writeFileSync(sharedPath, sharedMetadata);
 const serveEnv = { PATH: process.env.PATH, HOME: path.join(scratch, "home"), XDG_CONFIG_HOME: path.join(scratch, "home", ".config") };
 const serveLog = fs.openSync(path.join(scratch, "serve.log"), "w");
 const server = spawn(bin, ["serve", "--config", "config.yaml", "--port", String(rangerPort)], {
@@ -254,6 +276,7 @@ async function main() {
   await filtering(page);
   await saving(context, page);
   await savedEmbedded(page);
+  await fields(page);
   await standalone(page, "after");
 
   check("the host refused no request", violations.length === 0, violations);
@@ -472,9 +495,9 @@ function asked(root, view, expression) {
 function slugsIn(printed) {
   return printed.split("\n").filter((l) => l.startsWith("  - ")).map((l) => l.match(/^  - (?:.*\(([^()]+)\)|(\S+))/).slice(1).find(Boolean));
 }
-// midTerm types kind: in a view that shows the items in before, and checks where
+// midTerm types tag: in a view that shows the items in before, and checks where
 // the diagnostic is while the completion menu is open and after it closes.
-async function midTerm(page, pane, name, before) {
+async function midTerm(page, pane, name, before, last) {
   const box = filterBox(pane);
   const said = pane.locator(".view-filter-error");
   const top = async () => (await pane.locator(".board, .v2-table").boundingBox()).y;
@@ -489,7 +512,7 @@ async function midTerm(page, pane, name, before) {
   await filteredTo(pane, before);
   const still = await top();
   const tops = [];
-  for (const key of "kind:") {
+  for (const key of "tag:") {
     await box.press(key);
     await page.waitForTimeout(120);
     tops.push(await top());
@@ -499,7 +522,7 @@ async function midTerm(page, pane, name, before) {
   check(`menu, ${name}: the diagnostic shows whole in the open menu, apart from its terms`, (await said.count()) === 1 && open.seen && open.menu && !open.option, open);
   await shot(page, `menu-${name}`);
   await said.click();
-  check(`menu, ${name}: a click on it picks nothing and closes nothing`, (await box.inputValue()) === "kind:" && (await place()).menu);
+  check(`menu, ${name}: a click on it picks nothing and closes nothing`, (await box.inputValue()) === "tag:" && (await place()).menu);
   await box.press("Escape");
   const closed = await place();
   check(`menu, ${name}: closed, the diagnostic is under the line`, (await said.count()) === 1 && closed.seen && !closed.menu && (await pane.locator(".view-filter [role=option]").count()) === 0, closed);
@@ -508,12 +531,12 @@ async function midTerm(page, pane, name, before) {
   await pane.locator(".view-filter [role=option]").first().waitFor();
   tops.push(await top());
   for (let i = 0; i < 8; i++) await box.press("ArrowDown");
-  check(`menu, ${name}: the arrows stop at the last term`, (await pane.locator("[role=option][aria-selected=true]").textContent()) === "kind:story" && (await place()).menu);
+  check(`menu, ${name}: the arrows stop at the last term`, (await pane.locator("[role=option][aria-selected=true]").textContent()) === last && (await place()).menu);
   await box.press("Enter");
   tops.push(await top());
   await page.waitForTimeout(200);
   tops.push(await top());
-  check(`menu, ${name}: a term is finished without moving the view`, (await box.inputValue()) === "kind:story " && (await said.count()) === 0 && tops.every((y) => y === still), { still, tops });
+  check(`menu, ${name}: a term is finished without moving the view`, (await box.inputValue()) === `${last} ` && (await said.count()) === 0 && tops.every((y) => y === still), { still, tops });
   await box.fill("");
   await filteredTo(pane, before);
 }
@@ -599,11 +622,15 @@ async function embeddedV2(context, page) {
   await pane.locator("a.v2-card", { hasText: "Compass rose" }).click();
   await hashIs(page, "#/r/7/i/compass-rose");
   await pane.getByRole("button", { name: "edit", exact: true }).click();
+  await pane.getByRole("button", { name: "+ add field" }).click();
+  await pane.getByRole("button", { name: "subsystem", exact: true }).click();
+  await pane.getByRole("option", { name: "cli" }).click();
+  await shot(page, "bravo-editor-light");
   await pane.locator("#editor-body").fill("No light here. Edited in the embed.");
   await pane.getByRole("button", { name: "save", exact: true }).click();
   await hashIs(page, "#/r/7?filter=");
   const saved = read(bravo, "docs/future/compass-rose/index.md");
-  check("bravo: the save landed", saved.includes("Edited in the embed.") && saved.includes("title: Compass rose"));
+  check("bravo: the save landed", saved.includes("Edited in the embed.") && saved.includes("tags: [story, needle]\nsubsystem:\n  - cli\n---\n"));
   check("bravo: the save went through the supplied fetch", (await page.evaluate(() => window.host.log)).some((e) => e.method === "PATCH" && e.path.endsWith("/v2/items/compass-rose/fields")));
   check(
     "bravo: only bravo's intended files changed",
@@ -616,7 +643,7 @@ async function embeddedV2(context, page) {
   await pane.locator("a.v2-card", { hasText: "Lantern without beacon" }).click();
   await hashIs(page, "#/r/7/i/lantern-without-beacon");
   await pane.getByRole("button", { name: "edit", exact: true }).click();
-  const elsewhere = v2("Lantern without beacon", "pending", "story", ["other"], "Changed by another hand.");
+  const elsewhere = v2("Lantern without beacon", "pending", ["story", "other"], "Changed by another hand.");
   fs.writeFileSync(path.join(bravo, "docs/future/lantern-without-beacon/index.md"), elsewhere);
   await pane.locator("#editor-body").fill("Changed in the embed.");
   await pane.getByRole("button", { name: "save", exact: true }).click();
@@ -710,13 +737,13 @@ async function embeddedV2(context, page) {
   await page.evaluate(() => (location.hash = "#/r/7/queue?filter=beacon"));
   await filteredTo(pane, [...lanterns, "lantern-without-beacon"]);
   await filterBox(pane).press("End");
-  await filterBox(pane).pressSequentially(" ki");
-  await pane.getByRole("option", { name: "kind:story" }).waitFor();
+  await filterBox(pane).pressSequentially(" tag:st");
+  await pane.getByRole("option", { name: "tag:story" }).waitFor();
   await shot(page, "bravo-filter-dark");
   const all = [...bravoSlugs, "signal-review"];
-  await midTerm(page, pane, "embedded-queue-dark", all);
+  await midTerm(page, pane, "embedded-queue-dark", all, "tag:story");
   await pane.getByRole("link", { name: "roadmap", exact: true }).click();
-  await midTerm(page, pane, "embedded-roadmap-dark", all);
+  await midTerm(page, pane, "embedded-roadmap-dark", all, "tag:story");
   await page.evaluate(() => (location.hash = "#/r/7?filter="));
   await pane.locator("a.v2-card", { hasText: "Lantern beacon one" }).waitFor();
   check("palette: and follows the host to its dark palette", dark.bg === "rgb(23, 24, 27)" && dark.text === "rgb(230, 227, 218)" && dark.lane === "rgb(32, 34, 39)", dark);
@@ -1318,12 +1345,12 @@ async function filtering(page) {
       ["device audio", "device-audio"],
       ['"goes quiet"', "capture-1"],
       ['"audio device"'],
-      ["kind:story -tag:spike", "device-audio"],
+      ["tag:story -tag:spike", "device-audio"],
       ['"OR"', "playback", "cursor-drift"],
       ["alpha OR beta", "capture-1", "playback"],
-      ["state:inbox OR (kind:epic AND -tag:spike)", ...captures],
-      ["kind:epic OR kind:story has:design", "playback", "device-audio"],
-      ["no:kind -state:inbox"],
+      ["state:inbox OR (tag:epic AND -tag:spike)", ...captures],
+      ["tag:epic OR tag:story has:design", "playback", "device-audio"],
+      ["no:tag -state:inbox"],
       ["has:milestone", "playback"],
       ['source:"journal (May)" subsystem:viewer', "cursor-drift"],
       ["has:design", "device-audio"],
@@ -1331,7 +1358,7 @@ async function filtering(page) {
       ["has:flags", "cursor-drift"],
       ["is:ready", "device-audio"],
       ["is:awaiting-acceptance", "beacon"],
-      ["kind:nonsense"],
+      ["tag:nonsense"],
     ]) {
       await box.fill(expression);
       const seen = await until(async () => same((await listed(page)).sort(), [...want].sort()));
@@ -1340,7 +1367,7 @@ async function filtering(page) {
     }
     check(`filter, ${view}: no match is not an error`, (await diagnostic.count()) === 0 && (await page.locator(".view-filter .count").textContent()) === `0 of ${everything.length}`);
 
-    for (const expression of ["audio (device", "kind:", 'say "hi', "kindly:epic", "is:done"]) {
+    for (const expression of ["audio (device", "tag:", 'say "hi', "kindly:epic", "is:done"]) {
       await box.fill(expression);
       await diagnostic.waitFor();
       const cli = asked(foxtrot, view, expression);
@@ -1363,22 +1390,22 @@ async function filtering(page) {
 
   for (const view of ["roadmap", "queue"]) {
     await page.goto(url(view));
-    await midTerm(page, page, view, everything);
+    await midTerm(page, page, view, everything, "tag:strategic");
   }
 
   // typing: completion takes a term only when one is picked, one Back undoes
   // the whole edit, and metadata adds to what is there
   await page.goto(url("roadmap"));
   await box.click();
-  await box.pressSequentially("lantern kind:st", { delay: 15 });
-  await page.getByRole("option", { name: "kind:story" }).waitFor();
+  await box.pressSequentially("lantern tag:st", { delay: 15 });
+  await page.getByRole("option", { name: "tag:story" }).waitFor();
   await shot(page, "filter-completion");
   await box.press("ArrowDown");
   await box.press("Enter");
-  check("filter: completion finishes the word", (await box.inputValue()) === "lantern kind:story ", await box.inputValue());
+  check("filter: completion finishes the word", (await box.inputValue()) === "lantern tag:story ", await box.inputValue());
   await box.pressSequentially("-tag:sp");
   await box.press("Enter");
-  check("filter: Enter with nothing picked changes nothing", (await box.inputValue()) === "lantern kind:story -tag:sp", await box.inputValue());
+  check("filter: Enter with nothing picked changes nothing", (await box.inputValue()) === "lantern tag:story -tag:sp", await box.inputValue());
   await page.goBack();
   await filteredTo(page, everything);
   check("filter: one Back undoes one continuous edit", filterIn() === "" && (await box.inputValue()) === "");
@@ -1389,14 +1416,14 @@ async function filtering(page) {
   check("filter: a clicked tag narrows all of an OR", (await box.inputValue()) === "(playback OR lantern) tag:spike", await box.inputValue());
   await page.locator("a.v2-card", { hasText: "Playback" }).locator(".tag-click", { hasText: "epic" }).click({ modifiers: ["Alt"] });
   await filteredTo(page, ["beacon"]);
-  check("filter: an alt-click excludes, and neither opens the item", (await box.inputValue()) === "(playback OR lantern) tag:spike -kind:epic" && !page.url().includes("/i/"));
+  check("filter: an alt-click excludes, and neither opens the item", (await box.inputValue()) === "(playback OR lantern) tag:spike -tag:epic" && !page.url().includes("/i/"));
   await page.goBack();
   await filteredTo(page, ["playback", "beacon"]);
 
   // each view keeps its filter while the project is open; an address wins
   await page.getByRole("link", { name: "queue", exact: true }).click();
   await filteredTo(page, everything);
-  await box.fill("spike OR kind:epic OR kind:defect");
+  await box.fill("spike OR tag:epic OR tag:defect");
   await filteredTo(page, ["playback", "cursor-drift"]);
   await page.getByRole("link", { name: "roadmap", exact: true }).click();
   await filteredTo(page, ["playback", "beacon"]);
@@ -1404,7 +1431,7 @@ async function filtering(page) {
   await page.waitForURL(`${ranger}/p/foxtrot/flags`);
   await page.getByRole("link", { name: "queue", exact: true }).click();
   await filteredTo(page, ["playback", "cursor-drift"]);
-  check("filter: switching views keeps both", (await box.inputValue()) === "spike OR kind:epic OR kind:defect");
+  check("filter: switching views keeps both", (await box.inputValue()) === "spike OR tag:epic OR tag:defect");
 
   // an item, a link from it, and Back twice
   await page.getByRole("link", { name: "Playback" }).click();
@@ -1414,10 +1441,10 @@ async function filtering(page) {
   await page.goBack();
   await page.goBack();
   await filteredTo(page, ["playback", "cursor-drift"]);
-  check("filter: an item, a link and Back return to the filter", filterIn() === "spike OR kind:epic OR kind:defect");
-  await page.goto(url("queue", "kind:story"));
+  check("filter: an item, a link and Back return to the filter", filterIn() === "spike OR tag:epic OR tag:defect");
+  await page.goto(url("queue", "tag:story"));
   await filteredTo(page, ["device-audio", "beacon"]);
-  check("filter: a direct address opens on its own filter", (await box.inputValue()) === "kind:story");
+  check("filter: a direct address opens on its own filter", (await box.inputValue()) === "tag:story");
 
   // Save goes back by the address the item's history entry carries, not by
   // history itself. it takes an item out of the filter whether the view
@@ -1474,9 +1501,9 @@ async function filtering(page) {
   check("filter: a late answer to earlier text is ignored", same(await listed(page), ["playback"]) && (await box.inputValue()) === "playback", await listed(page));
   await page.unrouteAll({ behavior: "wait" });
   await box.fill("");
-  await box.pressSequentially("kind:defect OR tag:strategic", { delay: 5 });
+  await box.pressSequentially("tag:defect OR tag:strategic", { delay: 5 });
   await filteredTo(page, ["playback", "cursor-drift"]);
-  check("filter: rapid typing loses no letters", (await box.inputValue()) === "kind:defect OR tag:strategic" && filterIn() === "kind:defect OR tag:strategic");
+  check("filter: rapid typing loses no letters", (await box.inputValue()) === "tag:defect OR tag:strategic" && filterIn() === "tag:defect OR tag:strategic");
 
   check("filter: the old searches file is left as it was", read(foxtrot, searchesRel) === oldSearches);
   check("filter: filtering wrote nothing else", same(status(foxtrot).split("\n").filter((l) => !l.includes("/beacon/")), [" M docs/future/cursor-drift/index.md", " M docs/future/device-audio/index.md"]), status(foxtrot));
@@ -1487,7 +1514,7 @@ async function filtering(page) {
 async function saving(context, page) {
   const url = (view, expression) => `${ranger}/p/golf${view === "queue" ? "/queue" : ""}${expression === undefined ? "" : `?${new URLSearchParams({ filter: expression })}`}`;
   const all = ["spray", "rudder", "keel", "mast"];
-  const long = "kind:epic OR tag:strategic";
+  const long = "tag:epic OR tag:strategic";
   const file = path.join(golf, filtersRel);
   const holds = (want) => until(() => fs.existsSync(file) && read(golf, filtersRel) === want);
   const bytes = () => (fs.existsSync(file) ? read(golf, filtersRel) : "absent");
@@ -1579,16 +1606,16 @@ async function saving(context, page) {
   const inner = foundation.locator("input");
   await inner.click();
   await inner.press("End");
-  await page.keyboard.type(" OR kind:defect", { delay: 10 });
+  await page.keyboard.type(" OR tag:defect", { delay: 10 });
   await filteredTo(page, ["rudder", "keel", "mast"]);
-  check("saved: editing in the brackets makes it ordinary text and loses no letters", (await standsOn()) === null && (await box.inputValue()) === `${long} OR kind:defect` && bytes() === second, await box.inputValue());
+  check("saved: editing in the brackets makes it ordinary text and loses no letters", (await standsOn()) === null && (await box.inputValue()) === `${long} OR tag:defect` && bytes() === second, await box.inputValue());
   await page.goBack();
   await filteredTo(page, ["rudder", "keel"]);
   check("saved: one Back returns to the saved filter", (await standsOn()) === `[ ${long} ]`);
   await page.goForward();
   await filteredTo(page, ["rudder", "keel", "mast"]);
   await save("Direction", "replace");
-  const third = second.replace(`Direction: '${long}'`, `Direction: '${long} OR kind:defect'`);
+  const third = second.replace(`Direction: '${long}'`, `Direction: '${long} OR tag:defect'`);
   check("saved: the same name replaces in place", await holds(third), bytes());
   await choose("Direction in the UI");
   await filteredTo(page, ["rudder"]);
@@ -1630,7 +1657,7 @@ async function saving(context, page) {
   await page.keyboard.press("Escape");
   const onRoadmap = await fresh(url("roadmap"), ["rudder"]);
   const onQueue = await fresh(url("queue"), ["rudder", "keel", "mast"]);
-  check("saved: a bare address opens each view on its default", onRoadmap.filter === `(${long}) subsystem:ui` && onRoadmap.folded === 1 && onQueue.filter === `${long} OR kind:defect`, [onRoadmap, onQueue]);
+  check("saved: a bare address opens each view on its default", onRoadmap.filter === `(${long}) subsystem:ui` && onRoadmap.folded === 1 && onQueue.filter === `${long} OR tag:defect`, [onRoadmap, onQueue]);
   await page.goto(url("roadmap"));
   await filteredTo(page, ["rudder"]);
   await page.getByRole("button", { name: "clear" }).click();
@@ -1658,7 +1685,7 @@ async function saving(context, page) {
   check("saved: a rename onto another name is refused", (await page.locator(".notice").textContent()).includes("already a filter"), await page.locator(".notice").textContent());
   await page.getByLabel("rename Direction").fill("Long view");
   await page.keyboard.press("Enter");
-  const renamed = `filters:\n  Long view: '${long} OR kind:defect'\n  Direction in the UI: '(${long}) subsystem:ui'\ndefaults:\n  roadmap: Long view\n  queue: Long view\n`;
+  const renamed = `filters:\n  Long view: '${long} OR tag:defect'\n  Direction in the UI: '(${long}) subsystem:ui'\ndefaults:\n  roadmap: Long view\n  queue: Long view\n`;
   check("saved: a rename moves both defaults in the one write", await holds(renamed), bytes());
   await until(async () => (await standsOn()) === "[ Long view ]");
   check("saved: and the view goes on standing on it", (await standsOn()) === "[ Long view ]" && (await box.inputValue()) === "subsystem:ui");
@@ -1667,39 +1694,39 @@ async function saving(context, page) {
   check("saved: a removal clears both defaults", await holds(removed), bytes());
   await until(async () => (await standsOn()) === null);
   await filteredTo(page, ["rudder", "mast"]);
-  check("saved: and leaves the view's filter as text", (await box.inputValue()) === `(${long} OR kind:defect) subsystem:ui`, await box.inputValue());
+  check("saved: and leaves the view's filter as text", (await box.inputValue()) === `(${long} OR tag:defect) subsystem:ui`, await box.inputValue());
 
   // a form is held to the file it was opened on
-  await box.fill("no:kind");
+  await box.fill("no:tag");
   await filteredTo(page, ["spray"]);
   await page.getByRole("button", { name: "save", exact: true }).click();
   await page.getByLabel("save this filter as").fill("Triage");
-  const byHand = `# by hand\nfilters:\n  Triage: 'no:kind -state:inbox'\ndefaults:\n  roadmap: Triage\n`;
+  const byHand = `# by hand\nfilters:\n  Triage: 'no:tag -state:inbox'\ndefaults:\n  roadmap: Triage\n`;
   fs.writeFileSync(file, byHand);
   await names.getByRole("button", { name: "Triage", exact: true }).waitFor();
   await page.keyboard.press("Enter");
   await page.locator(".notice", { hasText: "changed on disk" }).waitFor();
-  check("saved: a name added by hand meanwhile is not overwritten", bytes() === byHand && (await page.locator(".name-form").count()) === 0 && (await box.inputValue()) === "no:kind" && same(await listed(page), ["spray"]), bytes());
+  check("saved: a name added by hand meanwhile is not overwritten", bytes() === byHand && (await page.locator(".name-form").count()) === 0 && (await box.inputValue()) === "no:tag" && same(await listed(page), ["spray"]), bytes());
   await save("Triage", "replace");
   check("saved: the form opened again on the file there is goes through", await holds(byHand.replace(" -state:inbox", "")), bytes());
 
   // defaults that cannot be used, and a file that cannot be read
-  const broken = `filters:\n  Direction: 'kind:epic OR kin:x'\ndefaults:\n  roadmap: Direction\n  queue: Gone\n`;
+  const broken = `filters:\n  Direction: 'tag:epic OR kin:x'\ndefaults:\n  roadmap: Direction\n  queue: Gone\n`;
   fs.writeFileSync(file, broken);
   const bad = await fresh(url("roadmap"), all);
   const gone = await fresh(url("queue"), all);
-  check("saved: an unreadable default opens everything and says why", bad.filter === "" && bad.said.includes("Direction") && bad.said.includes("column 14") && bad.said.includes("kin is not a field"), bad);
+  check("saved: an unreadable default opens everything and says why", bad.filter === "" && bad.said.includes("Direction") && bad.said.includes("column 13") && bad.said.includes("kin is not a field"), bad);
   check("saved: so does one that names no filter", gone.filter === "" && gone.said.includes("Gone"), gone);
   await page.goto(url("roadmap"));
   await filteredTo(page, all);
   await shot(page, "saved-broken-default");
   await choose("Direction");
-  check("saved: an unreadable expression opens as text, to be repaired", (await box.inputValue()) === "kind:epic OR kin:x" && (await standsOn()) === null && bytes() === broken);
-  const unreadable = "filters:\n  Direction:\n    'kind:epic'\n";
+  check("saved: an unreadable expression opens as text, to be repaired", (await box.inputValue()) === "tag:epic OR kin:x" && (await standsOn()) === null && bytes() === broken);
+  const unreadable = "filters:\n  Direction:\n    'tag:epic'\n";
   fs.writeFileSync(file, unreadable);
   await page.goto(url("roadmap"));
   await filteredTo(page, all);
-  await box.fill("kind:epic");
+  await box.fill("tag:epic");
   await filteredTo(page, ["rudder"]);
   const complaint = (await page.locator(".view-filter-error").allTextContents()).join(" ");
   check("saved: an unreadable file is explained, filters nothing and offers no save", complaint.includes("filters.yaml: line 2") && (await page.getByRole("button", { name: "save", exact: true }).count()) === 0 && bytes() === unreadable, complaint);
@@ -1710,6 +1737,114 @@ async function saving(context, page) {
   fs.writeFileSync(path.join(echo, filtersRel), `filters:\n  Direction: 'alpha OR delta'\ndefaults:\n  queue: Direction\n`);
   const elsewhere = await fresh(`${ranger}/p/echo/queue`, ["alpha", "delta"]);
   check("saved: another checkout has filters and defaults of its own", elsewhere.filter === "alpha OR delta" && elsewhere.folded === 1, elsewhere);
+}
+
+// fields: the pencil's form in two projects that declare subsystem in
+// different shapes, every save compared with the whole file.
+async function fields(page) {
+  const open = async (name, slug) => {
+    await page.goto(`${ranger}/p/${name}/i/${slug}`);
+    await page.getByRole("button", { name: "edit", exact: true }).click();
+    await page.locator("#editor-body").waitFor();
+  };
+  const press = (name) => page.getByRole("button", { name, exact: true }).click();
+  const rows = () => page.locator(".editor-field .meta-label").allTextContents();
+  const offered = () => page.locator(".entry-field [role=option]").allTextContents();
+  const value = (name) => page.locator(`#editor-field-${name}`);
+  const focused = (name) => value(name).evaluate((el) => el.getRootNode().activeElement === el);
+  // saved is whether the file came to hold exactly want.
+  const saved = async (root, slug, want) => {
+    await press("save");
+    await page.locator("#editor-body").waitFor({ state: "detached" });
+    const got = read(root, itemRel(slug));
+    return [got === want, got];
+  };
+
+  // a bare capture offers one thing, and an unused field leaves no line
+  await open("hotel", "jot");
+  check("fields: a bare capture shows no fields", (await rows()).length === 0 && (await page.getByRole("button", { name: "+ add field" }).count()) === 1);
+  await shot(page, "fields-bare");
+  await press("+ add field");
+  check("fields: add field offers tags and this project's slots", same(await page.locator(".add-field .meta-mono").allTextContents(), ["tags", "subsystem", "milestone"]));
+  await press("milestone");
+  check("fields: an added field takes the caret and shows its suggestions", (await focused("milestone")) && same(await offered(), ["v0.1.x", "v0.2"]), await offered());
+  await press("+ add field");
+  await press("tags");
+  await value("tags").pressSequentially("links");
+  check("fields: a tag typed and saved without Enter is saved", ...(await saved(hotel, "jot", jot("Just a thought.").replace("---\n\n", "tags:\n  - links\n---\n\n"))));
+
+  // the same item in both projects: a list where one value is declared is
+  // shown as written, and left alone
+  await open("hotel", "lamp");
+  const malformed = page.locator(".field-malformed");
+  check("fields: a value in the wrong shape shows its line and why", (await malformed.locator("pre").textContent()) === "subsystem: [ui, viewer]" && (await malformed.textContent()).includes("expected one string"), await malformed.textContent());
+  await shot(page, "fields-malformed");
+  await page.locator("#editor-title").fill("lamplight");
+  check("fields: another edit leaves it as written", ...(await saved(hotel, "lamp", lamp.replace("title: lamp", "title: lamplight"))));
+  const without = asked(hotel, "queue", "no:subsystem"), having = asked(hotel, "queue", "has:subsystem");
+  check("fields: and no:subsystem finds it", same(without.slugs, ["lamp", "jot"]) && having.slugs.length === 0, { without, having });
+  await open("hotel", "lamp");
+  await press("repair in raw markdown");
+  check("fields: its repair opens the file", (await page.locator(".page-editor").inputValue()) === read(hotel, itemRel("lamp")));
+
+  await open("india", "lamp");
+  check("fields: the list is a list where it is declared one, and an empty value has no row", same(await rows(), ["tags", "subsystem"]) && (await page.locator(".entry .meta-mono").allTextContents()).join() === "story,ui,viewer", await rows());
+  check("fields: a value no list holds is marked", (await page.locator(".entry", { hasText: "viewer" }).locator(".item-only").count()) === 1 && (await page.locator(".entry", { hasText: "ui" }).locator(".item-only").count()) === 0);
+  await value("subsystem").click();
+  check("fields: focus offers what the item lacks", same(await offered(), ["cli"]), await offered());
+  await shot(page, "fields-editor");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("engine room");
+  await page.keyboard.press("Enter");
+  await press("remove ui");
+  // the choice on the way to the raw file
+  await press("edit raw markdown");
+  await press("stay in the form");
+  const listed4 = await page.locator(".entry .meta-mono").allTextContents();
+  check("fields: staying in the form keeps the draft", same(listed4, ["story", "viewer", "cli", "engine room"]), listed4);
+  const picked = lamp.replace("subsystem: [ui, viewer]\n", "subsystem:\n  - viewer\n  - cli\n  - \"engine room\"\n").replace('"engine room"', "engine room");
+  check("fields: picked, typed and removed values land, and nothing else moves", ...(await saved(india, "lamp", picked)));
+
+  // the declaration changes under an open form
+  await open("india", "lamp");
+  await press("remove subsystem");
+  await page.locator("#editor-title").fill("lantern");
+  for (const [why, changed] of [["gone", "inherit: false\n"], ["one value now", "slots:\n  subsystem:\n    one: []\n"]]) {
+    fs.writeFileSync(path.join(india, metadataRel), changed);
+    await press("save");
+    const said = page.locator(".local-notice");
+    await until(async () => (await said.textContent()).includes(why === "gone" ? "does not declare subsystem" : "declares it the other way"));
+    check(`fields: with the declaration ${why}, a clear and a title are refused together`, read(india, itemRel("lamp")) === picked && (await page.locator("#editor-title").inputValue()) === "lantern" && same(await rows(), ["tags"]), await said.textContent());
+  }
+  await shot(page, "fields-refused");
+  fs.writeFileSync(path.join(india, metadataRel), "slots:\n  subsystem:\n    many: []\n");
+  const cleared = picked.replace("title: lamp", "title: lantern").replace("subsystem:\n  - viewer\n  - cli\n  - engine room\n", "");
+  check("fields: with other suggestions the same draft saves", ...(await saved(india, "lamp", cleared)));
+
+  // a file that cannot be read is named in the form and costs only itself
+  fs.writeFileSync(path.join(india, metadataRel), "slots: [\n");
+  await open("india", "lamp");
+  await press("+ add field");
+  const problem = await page.locator(".editor-fields > .flag").textContent();
+  check("fields: a broken project file is named, and the shared one still serves", problem.includes(path.join(india, metadataRel)) && same(await page.locator(".add-field .meta-mono").allTextContents(), ["subsystem"]), problem);
+  await press("cancel");
+
+  // completion and saved filters by each project's own declaration
+  for (const [name, root, want] of [["hotel", hotel, ["subsystem:daemon", "subsystem:ui"]], ["golf", golf, ["subsystem:cli", "subsystem:ui"]]]) {
+    await page.goto(`${ranger}/p/${name}?filter=`);
+    await filterBox(page).pressSequentially("subsystem:");
+    await page.locator(".view-filter [role=option]").first().waitFor();
+    const terms = await page.locator(".view-filter [role=option]").allTextContents();
+    check(`fields: ${name} completes its own values`, same(terms, want), terms);
+    await filterBox(page).fill("");
+    fs.writeFileSync(path.join(root, filtersRel), "filters:\n  Later: 'milestone:later'\n");
+    await page.goto(`${ranger}/p/${name}?filter=`);
+    await page.getByRole("button", { name: "Later", exact: true }).waitFor();
+    const unreadable = await page.locator(".saved-names button.unreadable").count();
+    check(`fields: ${name} reads a saved filter by its own names`, unreadable === (name === "golf" ? 1 : 0), unreadable);
+    fs.rmSync(path.join(root, filtersRel));
+  }
 }
 
 // cliSaved is what a view's --saved lists, or the bare command without a name.

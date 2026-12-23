@@ -1,6 +1,6 @@
 ---
 title: mark unwatched leaves a resume card
-kind: defect
+tags: [defect]
 state: pending
 created: 2026-10-15
 ---

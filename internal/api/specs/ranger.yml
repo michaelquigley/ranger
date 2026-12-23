@@ -563,15 +563,16 @@ paths:
       operationId: patchV2Fields
       summary: patch the fields and body a structured save changed into index.md, under its hash
       description: >
-        a sparse save. an omitted field is untouched. an empty kind or
-        milestone, or an empty tags or subsystems list, removes that key. a
-        supplied body, the empty string included, replaces the text after
-        the closing fence. only the changed keys and the body are patched,
-        and every other byte is kept. a save the line patch cannot express is
-        a 400 naming why, with the file untouched: frontmatter that cannot be
-        read as a mapping, a field the item read reports as unreadable, a
-        changed key in a flow mapping ({ ... }), or a patch that would read
-        back differently. each points to raw editing.
+        a sparse save. an omitted field is untouched. an empty string in one,
+        or an empty tags list or list in many, removes that key. a supplied
+        body, the empty string included, replaces the text after the closing
+        fence. only the changed keys and the body are patched, and every
+        other byte is kept. a save that cannot be made is a 400 naming why,
+        with the file untouched: a slot the project no longer declares, or
+        declares in the other shape, frontmatter that cannot be read as a
+        mapping, a field the item read reports as unreadable, a changed key
+        in a flow mapping ({ ... }), or a patch that would read back
+        differently.
       requestBody:
         required: true
         content:
@@ -585,19 +586,22 @@ paths:
                 title:
                   type: string
                   description: must not be blank when supplied.
-                kind:
-                  type: string
-                  description: epic, story, defect or punchlist; empty removes the key.
                 tags:
                   type: array
                   items:
                     type: string
-                subsystems:
-                  type: array
-                  items:
+                one:
+                  type: object
+                  description: slots declared as one value, by name.
+                  additionalProperties:
                     type: string
-                milestone:
-                  type: string
+                many:
+                  type: object
+                  description: slots declared as a list, by name.
+                  additionalProperties:
+                    type: array
+                    items:
+                      type: string
                 body:
                   type: string
       responses:
@@ -1090,7 +1094,8 @@ components:
           type: array
           description: >
             the filter terms worth offering for this project, each ready to
-            put in an expression: the field values in use, then the conditions.
+            put in an expression: each field's values, suggested or in use,
+            then the conditions.
           items:
             type: string
         filter:
@@ -1220,9 +1225,6 @@ components:
             read.
         state:
           $ref: "#/components/schemas/v2State"
-        kind:
-          type: string
-          enum: [epic, story, defect, punchlist]
         created:
           type: string
         since:
@@ -1341,7 +1343,7 @@ components:
 
     v2Item:
       type: object
-      required: [content, hash, summary, linksOut, linksIn, stages, files, hasDesign, fieldDiagnostics, suggestions]
+      required: [content, hash, summary, linksOut, linksIn, stages, files, hasDesign, fieldDiagnostics, slots, vocabulary]
       properties:
         content:
           type: string
@@ -1352,21 +1354,22 @@ components:
           $ref: "#/components/schemas/v2DocumentDiagnostic"
         fieldDiagnostics:
           type: array
-          description: each present but unreadable kind, tags, subsystems or milestone field.
+          description: the tags or a declared slot, when present but unreadable.
           items:
             $ref: "#/components/schemas/v2FieldDiagnostic"
-        suggestions:
-          $ref: "#/components/schemas/v2Suggestions"
+        vocabulary:
+          $ref: "#/components/schemas/v2Vocabulary"
         summary:
           $ref: "#/components/schemas/v2ItemSummary"
-        subsystems:
-          type: array
-          items:
-            type: string
-        source:
-          type: string
-        milestone:
-          type: string
+        slots:
+          type: object
+          description: >
+            the declared slots this item holds a readable value for, by name.
+            a slot declared as one value has one entry.
+          additionalProperties:
+            type: array
+            items:
+              type: string
         log:
           type: array
           items:
@@ -1419,7 +1422,6 @@ components:
       properties:
         field:
           type: string
-          enum: [kind, tags, subsystems, milestone]
         source:
           type: string
           description: >
@@ -1430,28 +1432,44 @@ components:
         message:
           type: string
 
-    v2Suggestions:
+    v2Vocabulary:
       type: object
+      required: [slots, problems]
       description: >
-        the project's suggestion lists from docs/future/.ranger/metadata.yaml,
-        in file order. an absent list is undeclared; an empty one is declared
-        empty. when the file cannot be read, error names it and no list is
-        present.
+        the fields the project declares, from docs/future/.ranger/metadata.yaml
+        over the shared ~/.config/ranger/metadata.yaml, read with the item.
       properties:
         tags:
           type: array
+          description: suggested tags. absent when no list is declared, and empty when an empty one is.
           items:
             type: string
-        subsystems:
+        slots:
           type: array
+          description: in the order they are declared.
           items:
-            type: string
-        milestones:
+            $ref: "#/components/schemas/v2Slot"
+        problems:
           type: array
+          description: one for each file that could not be read, naming it. it declares nothing.
           items:
             type: string
-        error:
+
+    v2Slot:
+      type: object
+      required: [name, many, values]
+      properties:
+        name:
           type: string
+          description: the frontmatter key and the filter's name for it.
+        many:
+          type: boolean
+          description: a list of strings, where false is one string.
+        values:
+          type: array
+          description: suggested values. an item can hold any other.
+          items:
+            type: string
 
     v2Placement:
       type: object

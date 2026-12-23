@@ -840,6 +840,98 @@ func (o OptInt) Or(d int) int {
 	return d
 }
 
+// NewOptPatchV2FieldsReqMany returns new OptPatchV2FieldsReqMany with value set to v.
+func NewOptPatchV2FieldsReqMany(v PatchV2FieldsReqMany) OptPatchV2FieldsReqMany {
+	return OptPatchV2FieldsReqMany{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPatchV2FieldsReqMany is optional PatchV2FieldsReqMany.
+type OptPatchV2FieldsReqMany struct {
+	Value PatchV2FieldsReqMany
+	Set   bool
+}
+
+// IsSet returns true if OptPatchV2FieldsReqMany was set.
+func (o OptPatchV2FieldsReqMany) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPatchV2FieldsReqMany) Reset() {
+	var v PatchV2FieldsReqMany
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPatchV2FieldsReqMany) SetTo(v PatchV2FieldsReqMany) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPatchV2FieldsReqMany) Get() (v PatchV2FieldsReqMany, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPatchV2FieldsReqMany) Or(d PatchV2FieldsReqMany) PatchV2FieldsReqMany {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPatchV2FieldsReqOne returns new OptPatchV2FieldsReqOne with value set to v.
+func NewOptPatchV2FieldsReqOne(v PatchV2FieldsReqOne) OptPatchV2FieldsReqOne {
+	return OptPatchV2FieldsReqOne{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPatchV2FieldsReqOne is optional PatchV2FieldsReqOne.
+type OptPatchV2FieldsReqOne struct {
+	Value PatchV2FieldsReqOne
+	Set   bool
+}
+
+// IsSet returns true if OptPatchV2FieldsReqOne was set.
+func (o OptPatchV2FieldsReqOne) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPatchV2FieldsReqOne) Reset() {
+	var v PatchV2FieldsReqOne
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPatchV2FieldsReqOne) SetTo(v PatchV2FieldsReqOne) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPatchV2FieldsReqOne) Get() (v PatchV2FieldsReqOne, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPatchV2FieldsReqOne) Or(d PatchV2FieldsReqOne) PatchV2FieldsReqOne {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptProjectStatusConvention returns new OptProjectStatusConvention with value set to v.
 func NewOptProjectStatusConvention(v ProjectStatusConvention) OptProjectStatusConvention {
 	return OptProjectStatusConvention{
@@ -1162,52 +1254,6 @@ func (o OptV2GitMark) Or(d V2GitMark) V2GitMark {
 	return d
 }
 
-// NewOptV2ItemSummaryKind returns new OptV2ItemSummaryKind with value set to v.
-func NewOptV2ItemSummaryKind(v V2ItemSummaryKind) OptV2ItemSummaryKind {
-	return OptV2ItemSummaryKind{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptV2ItemSummaryKind is optional V2ItemSummaryKind.
-type OptV2ItemSummaryKind struct {
-	Value V2ItemSummaryKind
-	Set   bool
-}
-
-// IsSet returns true if OptV2ItemSummaryKind was set.
-func (o OptV2ItemSummaryKind) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptV2ItemSummaryKind) Reset() {
-	var v V2ItemSummaryKind
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptV2ItemSummaryKind) SetTo(v V2ItemSummaryKind) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptV2ItemSummaryKind) Get() (v V2ItemSummaryKind, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptV2ItemSummaryKind) Or(d V2ItemSummaryKind) V2ItemSummaryKind {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptV2Placement returns new OptV2Placement with value set to v.
 func NewOptV2Placement(v V2Placement) OptV2Placement {
 	return OptV2Placement{
@@ -1496,12 +1542,12 @@ type PatchV2FieldsReq struct {
 	ExpectedHash string `json:"expectedHash"`
 	// Must not be blank when supplied.
 	Title OptString `json:"title"`
-	// Epic, story, defect or punchlist; empty removes the key.
-	Kind       OptString `json:"kind"`
-	Tags       []string  `json:"tags"`
-	Subsystems []string  `json:"subsystems"`
-	Milestone  OptString `json:"milestone"`
-	Body       OptString `json:"body"`
+	Tags  []string  `json:"tags"`
+	// Slots declared as one value, by name.
+	One OptPatchV2FieldsReqOne `json:"one"`
+	// Slots declared as a list, by name.
+	Many OptPatchV2FieldsReqMany `json:"many"`
+	Body OptString               `json:"body"`
 }
 
 // GetExpectedHash returns the value of ExpectedHash.
@@ -1514,24 +1560,19 @@ func (s *PatchV2FieldsReq) GetTitle() OptString {
 	return s.Title
 }
 
-// GetKind returns the value of Kind.
-func (s *PatchV2FieldsReq) GetKind() OptString {
-	return s.Kind
-}
-
 // GetTags returns the value of Tags.
 func (s *PatchV2FieldsReq) GetTags() []string {
 	return s.Tags
 }
 
-// GetSubsystems returns the value of Subsystems.
-func (s *PatchV2FieldsReq) GetSubsystems() []string {
-	return s.Subsystems
+// GetOne returns the value of One.
+func (s *PatchV2FieldsReq) GetOne() OptPatchV2FieldsReqOne {
+	return s.One
 }
 
-// GetMilestone returns the value of Milestone.
-func (s *PatchV2FieldsReq) GetMilestone() OptString {
-	return s.Milestone
+// GetMany returns the value of Many.
+func (s *PatchV2FieldsReq) GetMany() OptPatchV2FieldsReqMany {
+	return s.Many
 }
 
 // GetBody returns the value of Body.
@@ -1549,29 +1590,48 @@ func (s *PatchV2FieldsReq) SetTitle(val OptString) {
 	s.Title = val
 }
 
-// SetKind sets the value of Kind.
-func (s *PatchV2FieldsReq) SetKind(val OptString) {
-	s.Kind = val
-}
-
 // SetTags sets the value of Tags.
 func (s *PatchV2FieldsReq) SetTags(val []string) {
 	s.Tags = val
 }
 
-// SetSubsystems sets the value of Subsystems.
-func (s *PatchV2FieldsReq) SetSubsystems(val []string) {
-	s.Subsystems = val
+// SetOne sets the value of One.
+func (s *PatchV2FieldsReq) SetOne(val OptPatchV2FieldsReqOne) {
+	s.One = val
 }
 
-// SetMilestone sets the value of Milestone.
-func (s *PatchV2FieldsReq) SetMilestone(val OptString) {
-	s.Milestone = val
+// SetMany sets the value of Many.
+func (s *PatchV2FieldsReq) SetMany(val OptPatchV2FieldsReqMany) {
+	s.Many = val
 }
 
 // SetBody sets the value of Body.
 func (s *PatchV2FieldsReq) SetBody(val OptString) {
 	s.Body = val
+}
+
+// Slots declared as a list, by name.
+type PatchV2FieldsReqMany map[string][]string
+
+func (s *PatchV2FieldsReqMany) init() PatchV2FieldsReqMany {
+	m := *s
+	if m == nil {
+		m = map[string][]string{}
+		*s = m
+	}
+	return m
+}
+
+// Slots declared as one value, by name.
+type PatchV2FieldsReqOne map[string]string
+
+func (s *PatchV2FieldsReqOne) init() PatchV2FieldsReqOne {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
 }
 
 type PlaceV2ItemBadRequest ErrorResponse
@@ -2525,7 +2585,7 @@ func (s *V2DocumentDiagnosticReason) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/v2FieldDiagnostic
 type V2FieldDiagnostic struct {
-	Field V2FieldDiagnosticField `json:"field"`
+	Field string `json:"field"`
 	// Diagnostic context for display, not an exact span: usually the field's lines as written, falling
 	// back to the key's one line when that line does not begin with the plain key, as in a flow mapping
 	// or a quoted key.
@@ -2534,7 +2594,7 @@ type V2FieldDiagnostic struct {
 }
 
 // GetField returns the value of Field.
-func (s *V2FieldDiagnostic) GetField() V2FieldDiagnosticField {
+func (s *V2FieldDiagnostic) GetField() string {
 	return s.Field
 }
 
@@ -2549,7 +2609,7 @@ func (s *V2FieldDiagnostic) GetMessage() string {
 }
 
 // SetField sets the value of Field.
-func (s *V2FieldDiagnostic) SetField(val V2FieldDiagnosticField) {
+func (s *V2FieldDiagnostic) SetField(val string) {
 	s.Field = val
 }
 
@@ -2561,61 +2621,6 @@ func (s *V2FieldDiagnostic) SetSource(val string) {
 // SetMessage sets the value of Message.
 func (s *V2FieldDiagnostic) SetMessage(val string) {
 	s.Message = val
-}
-
-type V2FieldDiagnosticField string
-
-const (
-	V2FieldDiagnosticFieldKind       V2FieldDiagnosticField = "kind"
-	V2FieldDiagnosticFieldTags       V2FieldDiagnosticField = "tags"
-	V2FieldDiagnosticFieldSubsystems V2FieldDiagnosticField = "subsystems"
-	V2FieldDiagnosticFieldMilestone  V2FieldDiagnosticField = "milestone"
-)
-
-// AllValues returns all V2FieldDiagnosticField values.
-func (V2FieldDiagnosticField) AllValues() []V2FieldDiagnosticField {
-	return []V2FieldDiagnosticField{
-		V2FieldDiagnosticFieldKind,
-		V2FieldDiagnosticFieldTags,
-		V2FieldDiagnosticFieldSubsystems,
-		V2FieldDiagnosticFieldMilestone,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s V2FieldDiagnosticField) MarshalText() ([]byte, error) {
-	switch s {
-	case V2FieldDiagnosticFieldKind:
-		return []byte(s), nil
-	case V2FieldDiagnosticFieldTags:
-		return []byte(s), nil
-	case V2FieldDiagnosticFieldSubsystems:
-		return []byte(s), nil
-	case V2FieldDiagnosticFieldMilestone:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *V2FieldDiagnosticField) UnmarshalText(data []byte) error {
-	switch V2FieldDiagnosticField(data) {
-	case V2FieldDiagnosticFieldKind:
-		*s = V2FieldDiagnosticFieldKind
-		return nil
-	case V2FieldDiagnosticFieldTags:
-		*s = V2FieldDiagnosticFieldTags
-		return nil
-	case V2FieldDiagnosticFieldSubsystems:
-		*s = V2FieldDiagnosticFieldSubsystems
-		return nil
-	case V2FieldDiagnosticFieldMilestone:
-		*s = V2FieldDiagnosticFieldMilestone
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // The answer to one filter expression, over the same read as the rest of the project. it carries
@@ -2891,19 +2896,19 @@ type V2Item struct {
 	Content  string                  `json:"content"`
 	Hash     string                  `json:"hash"`
 	Document OptV2DocumentDiagnostic `json:"document"`
-	// Each present but unreadable kind, tags, subsystems or milestone field.
+	// The tags or a declared slot, when present but unreadable.
 	FieldDiagnostics []V2FieldDiagnostic `json:"fieldDiagnostics"`
-	Suggestions      V2Suggestions       `json:"suggestions"`
+	Vocabulary       V2Vocabulary        `json:"vocabulary"`
 	Summary          V2ItemSummary       `json:"summary"`
-	Subsystems       []string            `json:"subsystems"`
-	Source           OptString           `json:"source"`
-	Milestone        OptString           `json:"milestone"`
-	Log              []LogEntry          `json:"log"`
-	LinksOut         []V2Link            `json:"linksOut"`
-	LinksIn          []V2Link            `json:"linksIn"`
-	HasDesign        bool                `json:"hasDesign"`
-	Plan             OptV2Plan           `json:"plan"`
-	PlanError        OptString           `json:"planError"`
+	// The declared slots this item holds a readable value for, by name. a slot declared as one value has
+	// one entry.
+	Slots     V2ItemSlots `json:"slots"`
+	Log       []LogEntry  `json:"log"`
+	LinksOut  []V2Link    `json:"linksOut"`
+	LinksIn   []V2Link    `json:"linksIn"`
+	HasDesign bool        `json:"hasDesign"`
+	Plan      OptV2Plan   `json:"plan"`
+	PlanError OptString   `json:"planError"`
 	// Stage files keyed by basename without .md, including unlisted stages.
 	Stages V2ItemStages `json:"stages"`
 	// Sidecar paths relative to the item directory.
@@ -2930,9 +2935,9 @@ func (s *V2Item) GetFieldDiagnostics() []V2FieldDiagnostic {
 	return s.FieldDiagnostics
 }
 
-// GetSuggestions returns the value of Suggestions.
-func (s *V2Item) GetSuggestions() V2Suggestions {
-	return s.Suggestions
+// GetVocabulary returns the value of Vocabulary.
+func (s *V2Item) GetVocabulary() V2Vocabulary {
+	return s.Vocabulary
 }
 
 // GetSummary returns the value of Summary.
@@ -2940,19 +2945,9 @@ func (s *V2Item) GetSummary() V2ItemSummary {
 	return s.Summary
 }
 
-// GetSubsystems returns the value of Subsystems.
-func (s *V2Item) GetSubsystems() []string {
-	return s.Subsystems
-}
-
-// GetSource returns the value of Source.
-func (s *V2Item) GetSource() OptString {
-	return s.Source
-}
-
-// GetMilestone returns the value of Milestone.
-func (s *V2Item) GetMilestone() OptString {
-	return s.Milestone
+// GetSlots returns the value of Slots.
+func (s *V2Item) GetSlots() V2ItemSlots {
+	return s.Slots
 }
 
 // GetLog returns the value of Log.
@@ -3015,9 +3010,9 @@ func (s *V2Item) SetFieldDiagnostics(val []V2FieldDiagnostic) {
 	s.FieldDiagnostics = val
 }
 
-// SetSuggestions sets the value of Suggestions.
-func (s *V2Item) SetSuggestions(val V2Suggestions) {
-	s.Suggestions = val
+// SetVocabulary sets the value of Vocabulary.
+func (s *V2Item) SetVocabulary(val V2Vocabulary) {
+	s.Vocabulary = val
 }
 
 // SetSummary sets the value of Summary.
@@ -3025,19 +3020,9 @@ func (s *V2Item) SetSummary(val V2ItemSummary) {
 	s.Summary = val
 }
 
-// SetSubsystems sets the value of Subsystems.
-func (s *V2Item) SetSubsystems(val []string) {
-	s.Subsystems = val
-}
-
-// SetSource sets the value of Source.
-func (s *V2Item) SetSource(val OptString) {
-	s.Source = val
-}
-
-// SetMilestone sets the value of Milestone.
-func (s *V2Item) SetMilestone(val OptString) {
-	s.Milestone = val
+// SetSlots sets the value of Slots.
+func (s *V2Item) SetSlots(val V2ItemSlots) {
+	s.Slots = val
 }
 
 // SetLog sets the value of Log.
@@ -3110,6 +3095,19 @@ func (s *V2ItemLanded) SetProject(val V2Project) {
 
 func (*V2ItemLanded) captureV2ItemRes() {}
 
+// The declared slots this item holds a readable value for, by name. a slot declared as one value has
+// one entry.
+type V2ItemSlots map[string][]string
+
+func (s *V2ItemSlots) init() V2ItemSlots {
+	m := *s
+	if m == nil {
+		m = map[string][]string{}
+		*s = m
+	}
+	return m
+}
+
 // Stage files keyed by basename without .md, including unlisted stages.
 type V2ItemStages map[string]V2Stage
 
@@ -3128,20 +3126,19 @@ type V2ItemSummary struct {
 	Title string `json:"title"`
 	// Index.md's content hash, which a state change or a delete carries back as its expectedHash. empty
 	// when index.md cannot be read.
-	Hash      string               `json:"hash"`
-	State     V2State              `json:"state"`
-	Kind      OptV2ItemSummaryKind `json:"kind"`
-	Created   OptString            `json:"created"`
-	Since     OptString            `json:"since"`
-	Tags      []string             `json:"tags"`
-	Includes  []string             `json:"includes"`
-	Requires  []string             `json:"requires"`
-	BlockedOn []string             `json:"blockedOn"`
-	Checklist V2Checklist          `json:"checklist"`
-	Progress  OptV2Progress        `json:"progress"`
-	Needs     []V2Need             `json:"needs"`
-	Flags     []V2Flag             `json:"flags"`
-	Git       OptV2GitMark         `json:"git"`
+	Hash      string        `json:"hash"`
+	State     V2State       `json:"state"`
+	Created   OptString     `json:"created"`
+	Since     OptString     `json:"since"`
+	Tags      []string      `json:"tags"`
+	Includes  []string      `json:"includes"`
+	Requires  []string      `json:"requires"`
+	BlockedOn []string      `json:"blockedOn"`
+	Checklist V2Checklist   `json:"checklist"`
+	Progress  OptV2Progress `json:"progress"`
+	Needs     []V2Need      `json:"needs"`
+	Flags     []V2Flag      `json:"flags"`
+	Git       OptV2GitMark  `json:"git"`
 }
 
 // GetTitle returns the value of Title.
@@ -3157,11 +3154,6 @@ func (s *V2ItemSummary) GetHash() string {
 // GetState returns the value of State.
 func (s *V2ItemSummary) GetState() V2State {
 	return s.State
-}
-
-// GetKind returns the value of Kind.
-func (s *V2ItemSummary) GetKind() OptV2ItemSummaryKind {
-	return s.Kind
 }
 
 // GetCreated returns the value of Created.
@@ -3234,11 +3226,6 @@ func (s *V2ItemSummary) SetState(val V2State) {
 	s.State = val
 }
 
-// SetKind sets the value of Kind.
-func (s *V2ItemSummary) SetKind(val OptV2ItemSummaryKind) {
-	s.Kind = val
-}
-
 // SetCreated sets the value of Created.
 func (s *V2ItemSummary) SetCreated(val OptString) {
 	s.Created = val
@@ -3292,61 +3279,6 @@ func (s *V2ItemSummary) SetFlags(val []V2Flag) {
 // SetGit sets the value of Git.
 func (s *V2ItemSummary) SetGit(val OptV2GitMark) {
 	s.Git = val
-}
-
-type V2ItemSummaryKind string
-
-const (
-	V2ItemSummaryKindEpic      V2ItemSummaryKind = "epic"
-	V2ItemSummaryKindStory     V2ItemSummaryKind = "story"
-	V2ItemSummaryKindDefect    V2ItemSummaryKind = "defect"
-	V2ItemSummaryKindPunchlist V2ItemSummaryKind = "punchlist"
-)
-
-// AllValues returns all V2ItemSummaryKind values.
-func (V2ItemSummaryKind) AllValues() []V2ItemSummaryKind {
-	return []V2ItemSummaryKind{
-		V2ItemSummaryKindEpic,
-		V2ItemSummaryKindStory,
-		V2ItemSummaryKindDefect,
-		V2ItemSummaryKindPunchlist,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s V2ItemSummaryKind) MarshalText() ([]byte, error) {
-	switch s {
-	case V2ItemSummaryKindEpic:
-		return []byte(s), nil
-	case V2ItemSummaryKindStory:
-		return []byte(s), nil
-	case V2ItemSummaryKindDefect:
-		return []byte(s), nil
-	case V2ItemSummaryKindPunchlist:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *V2ItemSummaryKind) UnmarshalText(data []byte) error {
-	switch V2ItemSummaryKind(data) {
-	case V2ItemSummaryKindEpic:
-		*s = V2ItemSummaryKindEpic
-		return nil
-	case V2ItemSummaryKindStory:
-		*s = V2ItemSummaryKindStory
-		return nil
-	case V2ItemSummaryKindDefect:
-		*s = V2ItemSummaryKindDefect
-		return nil
-	case V2ItemSummaryKindPunchlist:
-		*s = V2ItemSummaryKindPunchlist
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // Ref: #/components/schemas/v2Lane
@@ -3779,8 +3711,8 @@ type V2Project struct {
 	Order V2Order  `json:"order"`
 	// All current items keyed by directory slug.
 	Items V2ProjectItems `json:"items"`
-	// The filter terms worth offering for this project, each ready to put in an expression: the field
-	// values in use, then the conditions.
+	// The filter terms worth offering for this project, each ready to put in an expression: each field's
+	// values, suggested or in use, then the conditions.
 	Terms        []string       `json:"terms"`
 	Filter       OptV2Filter    `json:"filter"`
 	SavedFilters V2SavedFilters `json:"savedFilters"`
@@ -4085,6 +4017,46 @@ func (s *V2SavedFiltersDefaults) SetQueue(val OptString) {
 	s.Queue = val
 }
 
+// Ref: #/components/schemas/v2Slot
+type V2Slot struct {
+	// The frontmatter key and the filter's name for it.
+	Name string `json:"name"`
+	// A list of strings, where false is one string.
+	Many bool `json:"many"`
+	// Suggested values. an item can hold any other.
+	Values []string `json:"values"`
+}
+
+// GetName returns the value of Name.
+func (s *V2Slot) GetName() string {
+	return s.Name
+}
+
+// GetMany returns the value of Many.
+func (s *V2Slot) GetMany() bool {
+	return s.Many
+}
+
+// GetValues returns the value of Values.
+func (s *V2Slot) GetValues() []string {
+	return s.Values
+}
+
+// SetName sets the value of Name.
+func (s *V2Slot) SetName(val string) {
+	s.Name = val
+}
+
+// SetMany sets the value of Many.
+func (s *V2Slot) SetMany(val bool) {
+	s.Many = val
+}
+
+// SetValues sets the value of Values.
+func (s *V2Slot) SetValues(val []string) {
+	s.Values = val
+}
+
 // Ref: #/components/schemas/v2Stage
 type V2Stage struct {
 	Title    OptString        `json:"title"`
@@ -4260,57 +4232,6 @@ func (s *V2State) UnmarshalText(data []byte) error {
 	}
 }
 
-// The project's suggestion lists from docs/future/.ranger/metadata.yaml, in file order. an absent
-// list is undeclared; an empty one is declared empty. when the file cannot be read, error names it
-// and no list is present.
-// Ref: #/components/schemas/v2Suggestions
-type V2Suggestions struct {
-	Tags       []string  `json:"tags"`
-	Subsystems []string  `json:"subsystems"`
-	Milestones []string  `json:"milestones"`
-	Error      OptString `json:"error"`
-}
-
-// GetTags returns the value of Tags.
-func (s *V2Suggestions) GetTags() []string {
-	return s.Tags
-}
-
-// GetSubsystems returns the value of Subsystems.
-func (s *V2Suggestions) GetSubsystems() []string {
-	return s.Subsystems
-}
-
-// GetMilestones returns the value of Milestones.
-func (s *V2Suggestions) GetMilestones() []string {
-	return s.Milestones
-}
-
-// GetError returns the value of Error.
-func (s *V2Suggestions) GetError() OptString {
-	return s.Error
-}
-
-// SetTags sets the value of Tags.
-func (s *V2Suggestions) SetTags(val []string) {
-	s.Tags = val
-}
-
-// SetSubsystems sets the value of Subsystems.
-func (s *V2Suggestions) SetSubsystems(val []string) {
-	s.Subsystems = val
-}
-
-// SetMilestones sets the value of Milestones.
-func (s *V2Suggestions) SetMilestones(val []string) {
-	s.Milestones = val
-}
-
-// SetError sets the value of Error.
-func (s *V2Suggestions) SetError(val OptString) {
-	s.Error = val
-}
-
 // Ref: #/components/schemas/v2Verdict
 type V2Verdict struct {
 	Broker V2VerdictBroker `json:"broker"`
@@ -4418,4 +4339,46 @@ func (s *V2View) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// The fields the project declares, from docs/future/.ranger/metadata.yaml over the shared ~/.
+// config/ranger/metadata.yaml, read with the item.
+// Ref: #/components/schemas/v2Vocabulary
+type V2Vocabulary struct {
+	// Suggested tags. absent when no list is declared, and empty when an empty one is.
+	Tags []string `json:"tags"`
+	// In the order they are declared.
+	Slots []V2Slot `json:"slots"`
+	// One for each file that could not be read, naming it. it declares nothing.
+	Problems []string `json:"problems"`
+}
+
+// GetTags returns the value of Tags.
+func (s *V2Vocabulary) GetTags() []string {
+	return s.Tags
+}
+
+// GetSlots returns the value of Slots.
+func (s *V2Vocabulary) GetSlots() []V2Slot {
+	return s.Slots
+}
+
+// GetProblems returns the value of Problems.
+func (s *V2Vocabulary) GetProblems() []string {
+	return s.Problems
+}
+
+// SetTags sets the value of Tags.
+func (s *V2Vocabulary) SetTags(val []string) {
+	s.Tags = val
+}
+
+// SetSlots sets the value of Slots.
+func (s *V2Vocabulary) SetSlots(val []V2Slot) {
+	s.Slots = val
+}
+
+// SetProblems sets the value of Problems.
+func (s *V2Vocabulary) SetProblems(val []string) {
+	s.Problems = val
 }

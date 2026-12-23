@@ -8,14 +8,11 @@ import (
 	"github.com/michaelquigley/ranger/internal/v2/model"
 )
 
+// itemFields are the core fields and the typed relationships. a project
+// cannot declare a slot with one of these names.
 var itemFields = []string{
-	"title", "state", "created", "since", "kind", "tags", "subsystems", "source",
-	"milestone", "log", "includes", "requires", "blocked_on", "needs",
+	"title", "state", "created", "since", "tags", "log", "includes", "requires", "blocked_on", "needs",
 }
-
-// editorFields are the optional fields the structured editor offers; each
-// present but unreadable one is reported with its source for raw repair.
-var editorFields = []string{"kind", "tags", "subsystems", "milestone"}
 
 // documentReason sorts a frontmatter mapping that could not be read.
 func documentReason(err error) model.DocumentReason {
@@ -31,25 +28,22 @@ func documentReason(err error) model.DocumentReason {
 }
 
 type itemSchema struct {
-	Title      string
-	State      string
-	Created    string
-	Since      string
-	Kind       string
-	Tags       []string
-	Subsystems []string
-	Source     string
-	Milestone  string
-	Log        []model.LogEntry
-	Includes   []string
-	Requires   []string
-	BlockedOn  []string
-	Needs      []string
+	Title     string
+	State     string
+	Created   string
+	Since     string
+	Tags      []string
+	Log       []model.LogEntry
+	Includes  []string
+	Requires  []string
+	BlockedOn []string
+	Needs     []string
 }
 
 // ParseItem returns the readable fields and the body even when some fields
-// fail validation. slug is the directory name used to resolve body links.
-func ParseItem(raw []byte, slug string) (model.Item, string) {
+// fail validation. slug is the directory name used to resolve body links, and
+// vocabulary's slots are read beside the core fields.
+func ParseItem(raw []byte, slug string, vocabulary model.Vocabulary) (model.Item, string) {
 	front, body, err := splitFrontmatter(raw, true)
 	checklist, targets := scanBody(body, slug)
 	item := model.Item{Checklist: checklist, BodyTargets: targets}
@@ -60,7 +54,7 @@ func ParseItem(raw []byte, slug string) (model.Item, string) {
 	}
 
 	var schema itemSchema
-	b := bindFields(front, &schema, itemFields, []string{"title", "state", "created"})
+	b := bindFields(front, &schema, itemFields, []string{"title", "state", "created"}, vocabulary.Slots...)
 	item.Diagnostics = b.diagnostics
 	if b.err != nil {
 		item.Document = &model.DocumentError{Reason: documentReason(b.err), Message: b.diagnostics[0]}
@@ -68,8 +62,7 @@ func ParseItem(raw []byte, slug string) (model.Item, string) {
 	}
 	readable := b.readable
 	item.Title, item.TitleOK = schema.Title, readable["title"]
-	item.Tags, item.Subsystems = schema.Tags, schema.Subsystems
-	item.Source, item.Milestone = schema.Source, schema.Milestone
+	item.Tags, item.Slots = schema.Tags, b.slots
 	item.Log, item.Needs = schema.Log, schema.Needs
 	if readable["state"] {
 		state, ok := model.ParseState(schema.State)
@@ -78,16 +71,13 @@ func ParseItem(raw []byte, slug string) (model.Item, string) {
 		}
 		item.State = state
 	}
-	if readable["kind"] {
-		kind, ok := model.ParseKind(schema.Kind)
-		if !ok {
-			diagnostic := fmt.Sprintf("invalid kind: %q", schema.Kind)
-			item.Diagnostics = append(item.Diagnostics, diagnostic)
-			b.problems["kind"] = diagnostic
-		}
-		item.Kind = kind
+	// each field the editor offers that is there but unreadable is reported
+	// with its source, for raw repair.
+	offered := []string{"tags"}
+	for _, slot := range vocabulary.Slots {
+		offered = append(offered, slot.Name)
 	}
-	for _, field := range editorFields {
+	for _, field := range offered {
 		if problem, ok := b.problems[field]; ok {
 			item.FieldErrors = append(item.FieldErrors, model.FieldError{Field: field, Source: b.sources[field], Message: problem})
 		}

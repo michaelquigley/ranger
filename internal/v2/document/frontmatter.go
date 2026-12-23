@@ -5,10 +5,12 @@ package document
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/michaelquigley/df/dd"
 	shared "github.com/michaelquigley/ranger/internal/document"
+	"github.com/michaelquigley/ranger/internal/v2/model"
 )
 
 func splitFrontmatter(raw []byte, required bool) (front []byte, body string, err error) {
@@ -40,12 +42,21 @@ type bound struct {
 	// every present claimed field to its text as written.
 	problems map[string]string
 	sources  map[string]string
-	err      error
+	// slots holds each readable slot's values, by name.
+	slots map[string][]string
+	err   error
 }
 
 // bindFields reads raw under v2's direct-values rule and binds each claimed
-// field on its own, so one bad field leaves the rest readable.
-func bindFields(raw []byte, schema any, claimed, required []string) bound {
+// field on its own, so one bad field leaves the rest readable. slots are
+// claimed too, each in the shape it is declared.
+func bindFields(raw []byte, schema any, claimed, required []string, slots ...model.Slot) bound {
+	shapes := map[string]model.Slot{}
+	claimed = slices.Clone(claimed)
+	for _, slot := range slots {
+		shapes[slot.Name] = slot
+		claimed = append(claimed, slot.Name)
+	}
 	fields, err := shared.ParseFields(raw, claimed, shared.DirectValues)
 	if err != nil {
 		var refused *shared.AliasError
@@ -57,7 +68,17 @@ func bindFields(raw []byte, schema any, claimed, required []string) bound {
 
 	lines := strings.Split(string(raw), "\n")
 	counts := map[string]int{}
-	b := bound{readable: map[string]bool{}, problems: map[string]string{}, sources: map[string]string{}}
+	b := bound{readable: map[string]bool{}, problems: map[string]string{}, sources: map[string]string{}, slots: map[string][]string{}}
+	bind := func(field shared.Field) error {
+		if slot, ok := shapes[field.Name]; ok {
+			values, err := bindSlot(slot, field.Value)
+			if err == nil {
+				b.slots[slot.Name] = values
+			}
+			return err
+		}
+		return dd.Bind(schema, map[string]any{field.Name: field.Value})
+	}
 	for _, field := range fields {
 		counts[field.Name]++
 		if b.sources[field.Name] != "" {
@@ -78,7 +99,7 @@ func bindFields(raw []byte, schema any, claimed, required []string) bound {
 		case field.Value == nil:
 			problem(field.Name, field.Name+": null value")
 		default:
-			if err := dd.Bind(schema, map[string]any{field.Name: field.Value}); err != nil {
+			if err := bind(field); err != nil {
 				problem(field.Name, fmt.Sprintf("%s: %v", field.Name, err))
 			} else {
 				b.readable[field.Name] = true
@@ -96,6 +117,22 @@ func bindFields(raw []byte, schema any, claimed, required []string) bound {
 		}
 	}
 	return b
+}
+
+// bindSlot reads value in the shape slot declares.
+func bindSlot(slot model.Slot, value any) ([]string, error) {
+	if slot.Many {
+		var schema struct{ Value []string }
+		if err := dd.Bind(&schema, map[string]any{"value": value}); err != nil {
+			return nil, errors.New("expected a list of strings, as the project declares it")
+		}
+		return schema.Value, nil
+	}
+	var schema struct{ Value string }
+	if err := dd.Bind(&schema, map[string]any{"value": value}); err != nil {
+		return nil, errors.New("expected one string, as the project declares it")
+	}
+	return []string{schema.Value}, nil
 }
 
 // fieldSource is a field's lines as written, as display context. a line

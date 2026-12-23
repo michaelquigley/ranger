@@ -1025,6 +1025,10 @@ a.v2-card {
   margin-top: 0.25rem;
 }
 
+.v2-table td .card-tags {
+  margin-top: 0;
+}
+
 .v2-table .table-lane th {
   background: var(--lane);
   font-size: 0.85rem;
@@ -1232,61 +1236,139 @@ a.v2-card {
   min-height: 60vh;
 }
 
-/* the structured editor: a labeled grid like the fields block, the body
-   below it, and the raw switch at the end of the button row */
+/* the structured editor: the title over a ruled row for each field with a
+   value, then the body. what can be pressed among the values is text. */
 .editor-form {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
 }
 
-.editor-fields {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  column-gap: 1.4rem;
-  row-gap: 0.6rem;
-  align-items: baseline;
-  padding: 0.6rem 0.8rem;
-  background: var(--lane);
-  border: 1px solid var(--card-edge);
-  border-radius: 6px;
-}
-
-.editor-fields select {
-  justify-self: start;
-  font: inherit;
-  font-size: 0.9rem;
-}
-
-.editor-value {
+.editor-head {
   display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.5rem;
+  align-items: baseline;
+  font-size: 0.85rem;
+}
+
+.editor-head > span:first-child {
+  flex: 1;
+}
+
+.text-button,
+.text-button:hover {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.85rem;
+}
+
+.text-button:hover {
+  text-decoration: underline;
+}
+
+.text-button:disabled {
+  color: var(--dim);
+}
+
+.editor-title {
+  padding: 0.1rem 0.3rem;
+  margin-left: -0.35rem;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.editor-field {
+  display: grid;
+  grid-template-columns: minmax(6rem, max-content) 1fr max-content;
+  column-gap: 1rem;
+  align-items: baseline;
+  padding: 0.4rem 0;
+  border-top: 1px solid var(--card-edge);
+}
+
+.editor-field .text-button[aria-label] {
+  padding: 0 0.3rem;
+  color: var(--dim);
+}
+
+.add-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.9rem;
+  align-items: baseline;
+  padding: 0.4rem 0;
+  border-top: 1px solid var(--card-edge);
+}
+
+.editor-fields > .flag {
+  margin: 0 0 0.4rem;
 }
 
 .entry-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  align-items: center;
+  gap: 0.2rem 0.6rem;
+  align-items: baseline;
+  min-width: 0;
 }
 
 .entry {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 0.25rem;
+  overflow-wrap: anywhere;
 }
 
-.entry-remove {
-  padding: 0 0.3rem;
-  font-size: 0.8rem;
-  line-height: 1.2;
+.entry-field {
+  position: relative;
+  flex: 1 1 10rem;
+  max-width: 26rem;
 }
 
-.entry-input {
-  flex: 1;
-  min-width: 10rem;
-  font-size: 0.85rem;
+.entry-field input {
+  width: 100%;
+  padding: 0.1rem 0.3rem;
+  margin-left: -0.35rem;
+  border: 1px solid transparent;
+  background: transparent;
+}
+
+.editor-title:is(:hover, :focus),
+.entry-field input:is(:hover, :focus) {
+  border-color: var(--card-edge);
+  background: var(--card);
+}
+
+.entry-field ul {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: -0.35rem;
+  width: 100%;
+  max-height: 12rem;
+  overflow: auto;
+  margin: 0.15rem 0 0;
+  padding: 0.2rem 0;
+  list-style: none;
+  background: var(--card);
+  border: 1px solid var(--card-edge);
+  border-radius: 4px;
+}
+
+.entry-field li {
+  padding: 0.15rem 0.5rem;
+  font: 400 0.85rem/1.5 var(--ranger-mono);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.entry-field li:hover,
+.entry-field li[aria-selected="true"] {
+  background: var(--lane);
 }
 
 .item-only {
@@ -1295,20 +1377,11 @@ a.v2-card {
   font-style: italic;
 }
 
-.suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-}
-
-.suggestion {
-  font-size: 0.72rem;
-  padding: 0.05rem 0.45rem;
-  color: var(--dim);
-}
-
 .field-malformed {
+  display: flex;
+  flex-direction: column;
   align-items: flex-start;
+  gap: 0.35rem;
 }
 
 .field-source {
@@ -1320,10 +1393,6 @@ a.v2-card {
 
 .form-body {
   min-height: 40vh;
-}
-
-.raw-switch {
-  margin-left: auto;
 }
 
 /* a refresh that failed while the page stays up: the last good read is

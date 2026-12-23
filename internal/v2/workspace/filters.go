@@ -42,15 +42,15 @@ func LoadFilters(loc future.Location) FilterFile {
 	return FilterFile{Filters: filters, Version: version, raw: raw}
 }
 
-// Expression is the parsed filter saved under name.
-func (f FilterFile) Expression(name string) (filter.Expression, error) {
+// Expression is the filter saved under name, parsed over vocabulary.
+func (f FilterFile) Expression(name string, vocabulary model.Vocabulary) (filter.Expression, error) {
 	if f.Err != nil {
 		return filter.Expression{}, f.Err
 	}
 	names := make([]string, 0, len(f.Entries))
 	for _, entry := range f.Entries {
 		if entry.Name == name {
-			parsed, err := ParseSaved(entry.Expression)
+			parsed, err := ParseSaved(entry.Expression, vocabulary)
 			if err != nil {
 				return filter.Expression{}, fmt.Errorf("saved filter %q: %w", name, err)
 			}
@@ -66,17 +66,18 @@ func (f FilterFile) Expression(name string) (filter.Expression, error) {
 
 // ParseSaved reads an expression that has a name. an empty one would only be
 // Everything again.
-func ParseSaved(expression string) (filter.Expression, *filter.Error) {
+func ParseSaved(expression string, vocabulary model.Vocabulary) (filter.Expression, *filter.Error) {
 	if strings.TrimSpace(expression) == "" {
 		return filter.Expression{}, &filter.Error{Column: 1, Message: "the filter is empty"}
 	}
-	return filter.Parse(expression)
+	return filter.Parse(expression, vocabulary)
 }
 
 // SaveFilter saves expression under name, replacing the one it had.
 func SaveFilter(loc future.Location, name, expression, expectedVersion string) error {
 	name, expression = strings.TrimSpace(name), strings.TrimSpace(expression)
-	if _, err := ParseSaved(expression); err != nil {
+	vocabulary, _ := loadVocabulary(loc.Dir)
+	if _, err := ParseSaved(expression, vocabulary); err != nil {
 		return &Refusal{Msg: err.Error()}
 	}
 	if strings.ContainsAny(expression, "\r\n") {

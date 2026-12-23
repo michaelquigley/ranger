@@ -193,8 +193,9 @@ func SaveContent(loc future.Location, slug string, content []byte, expectedHash 
 // SaveFields lands a structured save under index.md's hash: the changed
 // fields and a supplied body, patched into the guarded bytes and written
 // once, or not at all when nothing changes. a save the patch cannot express
-// is refused whole, naming why, with the file untouched. the order file is
-// not touched.
+// is refused whole, naming why, with the file untouched. so is one that edits
+// a slot whose declaration, read with the item, is gone or has changed shape.
+// the order file is not touched.
 func SaveFields(loc future.Location, slug string, edits document.FieldEdits, expectedHash string) error {
 	dir := loc.Dir
 	snap, err := Load(loc)
@@ -205,7 +206,7 @@ func SaveFields(loc future.Location, slug string, edits document.FieldEdits, exp
 	if err != nil {
 		return err
 	}
-	out, changed, err := document.PatchFields(item.Raw, edits)
+	out, changed, err := document.PatchFields(item.Raw, edits, snap.Vocabulary)
 	if err != nil {
 		return &Refusal{Msg: fmt.Sprintf("%s: %v", indexPath(dir, slug), err)}
 	}
@@ -317,7 +318,7 @@ func FinalizeDraft(loc future.Location, tempPath string) (*Finalization, error) 
 	if err != nil {
 		return nil, fmt.Errorf("capture draft: %w", err)
 	}
-	item, _ := document.ParseItem(raw, "")
+	item, _ := document.ParseItem(raw, "", model.Vocabulary{})
 	if item.Document != nil && item.Document.Reason == model.Alias {
 		return &Finalization{Outcome: Refused, TempPath: tempPath, Reason: item.Document.Message}, nil
 	}

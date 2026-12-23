@@ -37,7 +37,10 @@ func parseMapping(yamlText string, rule Rule) ([]keyEntry, error) {
 	if root.Kind == 0 || len(root.Content) == 0 {
 		return nil, nil
 	}
-	m := root.Content[0]
+	return mappingEntries(root.Content[0])
+}
+
+func mappingEntries(m *yaml.Node) ([]keyEntry, error) {
 	if m.Kind != yaml.MappingNode {
 		return nil, ErrNotMapping
 	}

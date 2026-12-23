@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/michaelquigley/ranger/internal/v2/document"
 	"github.com/michaelquigley/ranger/internal/v2/model"
 )
 
@@ -13,22 +12,31 @@ func subject(item model.Item, body string, summary model.ItemSummary) Subject {
 	return Subject{Item: item, Body: body, Summary: &summary}
 }
 
+// declared is a project with slots of both shapes. nothing uses area.
+var declared = model.Vocabulary{
+	Tags: model.Suggestion{Declared: true, Values: []string{"punchlist", "spike"}},
+	Slots: []model.Slot{
+		{Name: "subsystem", Many: true, Values: []string{"ui"}}, {Name: "milestone", Values: []string{"v1 (late)", "beta"}},
+		{Name: "source"}, {Name: "area", Values: []string{"north"}},
+	},
+}
+
 // collection covers every field and condition the vocabulary names.
 var collection = map[string]Subject{
-	"capture": subject(model.Item{Title: "Audio dropouts"}, "The device goes\n  quiet. alpha", model.ItemSummary{}),
-	"epic": subject(model.Item{Title: "Playback", State: model.Horizon, Kind: model.Epic, Tags: []string{"strategic", "spike"}, Milestone: "beta"},
+	"capture": subject(model.Item{Title: "Audio dropouts", Tags: []string{""}}, "The device goes\n  quiet. alpha", model.ItemSummary{}),
+	"epic": subject(model.Item{Title: "Playback", State: model.Horizon, Tags: []string{"epic", "strategic", "spike"}, Slots: map[string][]string{"milestone": {"beta"}}},
 		"beta OR not", model.ItemSummary{Flags: []model.Flag{{Kind: model.MissingLink}}}),
-	"defect": subject(model.Item{Title: `Say "hi"`, State: model.Pending, Kind: model.Defect, Tags: []string{"C++ & #review", " "}, Subsystems: []string{"ui", "viewer"}, Source: "journal (May)"},
+	"defect": subject(model.Item{Title: `Say "hi"`, State: model.Pending, Tags: []string{"defect", "C++ & #review", " "}, Slots: map[string][]string{"subsystem": {"ui", "viewer"}, "source": {"journal (May)"}, "milestone": {" "}}},
 		`C:\audio`, model.ItemSummary{}),
-	"ready": subject(model.Item{Title: "Device audio", State: model.Building, Kind: model.Story, HasDesign: true, Plan: &model.Plan{}},
+	"ready": subject(model.Item{Title: "Device audio", State: model.Building, Tags: []string{"story"}, HasDesign: true, Plan: &model.Plan{}},
 		"", model.ItemSummary{Progress: model.Progress{Position: model.Ready}}),
-	"built": subject(model.Item{Title: "Beacon", State: model.Building, Kind: model.Story, HasDesign: true, PlanError: "broken", Tags: []string{""}},
+	"built": subject(model.Item{Title: "Beacon", State: model.Building, Tags: []string{"story", ""}, HasDesign: true, PlanError: "broken"},
 		"", model.ItemSummary{Needs: []model.Need{{Request: "look"}, {Acceptance: true}}}),
 }
 
 func matching(t *testing.T, expression string) []string {
 	t.Helper()
-	parsed, err := Parse(expression)
+	parsed, err := Parse(expression, declared)
 	if err != nil {
 		t.Fatalf("%s: %v", expression, err)
 	}
@@ -70,9 +78,9 @@ func TestSelection(t *testing.T) {
 
 		// fields match exactly, a list by any member
 		{"state:inbox", "capture"},
-		{"kind:defect", "defect"},
-		{"kind:Defect", ""},
-		{"kind:nonsense", ""},
+		{"tag:defect", "defect"},
+		{"tag:Defect", ""},
+		{"tag:nonsense", ""},
 		{"tag:spike", "epic"},
 		{"tag:strat", ""},
 		{`tag:"C++ & #review"`, "defect"},
@@ -81,9 +89,10 @@ func TestSelection(t *testing.T) {
 		{`source:"journal (May)"`, "defect"},
 
 		// presence needs a value that is not blank
-		{"has:tag", "defect epic"},
-		{"no:tag", "built capture ready"},
-		{"no:kind", "capture"},
+		{"has:tag", "built defect epic ready"},
+		{"no:tag", "capture"},
+		{"no:milestone", "built capture defect ready"},
+		{"no:area", everything},
 		{"has:milestone", "epic"},
 		{"no:source", "built capture epic ready"},
 		{"has:state", "built defect epic ready"},
@@ -97,50 +106,17 @@ func TestSelection(t *testing.T) {
 		{"is:awaiting-acceptance", "built"},
 
 		// precedence: exclusion, then AND, then OR
-		{"kind:epic OR kind:story -has:plan", "built epic"},
-		{"(kind:epic OR kind:story) -has:plan", "built epic"},
-		{"(kind:epic OR kind:story) has:plan", "ready"},
-		{"kind:epic OR kind:story has:plan", "epic ready"},
-		{"state:inbox OR (kind:epic AND -tag:spike)", "capture"},
-		{"-kind:epic -kind:story", "capture defect"},
-		{"-(kind:epic OR kind:story)", "capture defect"},
+		{"tag:epic OR tag:story -has:plan", "built epic"},
+		{"(tag:epic OR tag:story) -has:plan", "built epic"},
+		{"(tag:epic OR tag:story) has:plan", "ready"},
+		{"tag:epic OR tag:story has:plan", "epic ready"},
+		{"state:inbox OR (tag:epic AND -tag:spike)", "capture"},
+		{"-tag:epic -tag:story", "capture defect"},
+		{"-(tag:epic OR tag:story)", "capture defect"},
 		{`-"audio"`, "built epic"},
-		{"kind:story(audio)", "ready"},
+		{"tag:story(audio)", "ready"},
 	} {
 		if got := strings.Join(matching(t, tt.expression), " "); got != tt.want {
-			t.Errorf("%s = %q, want %q", tt.expression, got, tt.want)
-		}
-	}
-}
-
-// state:inbox is the lane, where an item with no usable state also shows.
-// has:state and no:state ask what the item itself says.
-func TestStatePresenceIsTheItemsOwn(t *testing.T) {
-	collection := map[string]string{
-		"assigned": "state: inbox\n",
-		"invalid":  "state: someday\n",
-		"missing":  "",
-		"pending":  "state: pending\n",
-	}
-	for _, tt := range []struct{ expression, want string }{
-		{"state:inbox", "assigned invalid missing"},
-		{"state:inbox has:state", "assigned"},
-		{"has:state", "assigned pending"},
-		{"no:state", "invalid missing"},
-	} {
-		parsed, err := Parse(tt.expression)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var got []string
-		for slug, state := range collection {
-			item, body := document.ParseItem([]byte("---\ntitle: "+slug+"\n"+state+"created: 2026-12-22\n---\n"), slug)
-			if parsed.Match(subject(item, body, model.ItemSummary{})) {
-				got = append(got, slug)
-			}
-		}
-		slices.Sort(got)
-		if strings.Join(got, " ") != tt.want {
 			t.Errorf("%s = %q, want %q", tt.expression, got, tt.want)
 		}
 	}
@@ -166,13 +142,16 @@ func TestDiagnosticsNameThePlace(t *testing.T) {
 		{`""`, 1, "nothing between these quotes"},
 		{"tag:", 1, "no:tag finds"},
 		{"tag: audio", 1, "tag: needs a value"},
-		{`kind:""`, 1, "kind: needs a value"},
-		{"é tags:audio", 3, "tags is not a field. the fields are state, kind, tag, subsystem, milestone, source"},
+		{`tag:""`, 1, "tag: needs a value"},
+		{"milestone:", 1, "no:milestone finds"},
+		{"é tags:audio", 3, "tags is not a field. the fields are state, tag, subsystem, milestone, source, area"},
 		{"https://example.com", 1, "https is not a field"},
+		{"kind:epic", 1, "kind is not a field"},
+		{"no:kind", 1, "no:kind is not a condition"},
 		{"-is:done", 2, "is:done is not a condition. is: takes ready, awaiting-acceptance"},
 		{"no:ready", 1, "design, plan, flags"},
 	} {
-		_, problem := Parse(tt.expression)
+		_, problem := Parse(tt.expression, declared)
 		if problem == nil || problem.Column != tt.column || !strings.Contains(problem.Message, tt.message) {
 			t.Errorf("%s = %v, want column %d, %s", tt.expression, problem, tt.column, tt.message)
 		}
@@ -188,25 +167,27 @@ func TestTermsAreReadyToUse(t *testing.T) {
 	odd := model.Item{State: model.Pending, Tags: []string{`a\b "c"`, `a\b`, "-x", `"`}}
 	collection["odd"] = subject(odd, "", model.ItemSummary{})
 	defer delete(collection, "odd")
-	terms := Terms(append(items, odd))
+	terms := Terms(append(items, odd), declared)
 	for _, want := range []string{
-		"state:inbox", "kind:epic", `tag:"C++ & #review"`, `tag:"a\\b \"c\""`, `tag:a\b`, "tag:-x", `tag:"\""`,
+		"state:inbox", "tag:epic", `tag:"C++ & #review"`, `tag:"a\\b \"c\""`, `tag:a\b`, "tag:-x", `tag:"\""`,
 		"subsystem:ui", `source:"journal (May)"`, "has:tag", "no:design", "is:awaiting-acceptance",
+		"has:area", "tag:punchlist", "area:north", `milestone:"v1 (late)"`,
 	} {
 		if !slices.Contains(terms, want) {
 			t.Errorf("terms are missing %s: %q", want, terms)
 		}
 	}
+	suggested := map[string]bool{"tag:punchlist": true, "area:north": true, `milestone:"v1 (late)"`: true}
 	for i, term := range terms {
 		found := matching(t, term)
-		if name, _, _ := strings.Cut(term, ":"); name != "has" && name != "no" && name != "is" && len(found) == 0 {
+		if name, _, _ := strings.Cut(term, ":"); name != "has" && name != "no" && name != "is" && len(found) == 0 && !suggested[term] {
 			t.Errorf("%s finds nothing", term)
 		}
 		if slices.Contains(terms[:i], term) {
 			t.Errorf("%s is offered twice", term)
 		}
 	}
-	if len(Terms(nil)) == 0 {
+	if len(Terms(nil, model.Vocabulary{})) == 0 {
 		t.Error("an empty project still offers the conditions")
 	}
 }
@@ -214,8 +195,8 @@ func TestTermsAreReadyToUse(t *testing.T) {
 // a filter is one line, so a value that is not cannot be offered. the item
 // still has it, and an expression that holds it whole still matches.
 func TestTermsLeaveOutValuesWithLineBreaks(t *testing.T) {
-	item := model.Item{Source: "readme\n", Milestone: "beta\rone", Tags: []string{"two\r\nlines", "plain"}}
-	terms := Terms([]model.Item{item})
+	item := model.Item{Slots: map[string][]string{"source": {"readme\n"}, "milestone": {"beta\rone"}}, Tags: []string{"two\r\nlines", "plain"}}
+	terms := Terms([]model.Item{item}, declared)
 	if !slices.Contains(terms, "tag:plain") {
 		t.Errorf("terms are missing tag:plain: %q", terms)
 	}
@@ -225,7 +206,7 @@ func TestTermsLeaveOutValuesWithLineBreaks(t *testing.T) {
 		}
 	}
 	for _, expression := range []string{"has:source", "has:milestone", "source:\"readme\n\""} {
-		parsed, err := Parse(expression)
+		parsed, err := Parse(expression, declared)
 		if err != nil || !parsed.Match(subject(item, "", model.ItemSummary{})) {
 			t.Errorf("%q does not match, %v", expression, err)
 		}

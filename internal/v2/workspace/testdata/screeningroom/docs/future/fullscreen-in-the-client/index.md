@@ -1,6 +1,6 @@
 ---
 title: fullscreen in the client
-kind: story
+tags: [story]
 state: pending
 since: 2026-10-15
 created: 2026-10-15

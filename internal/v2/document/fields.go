@@ -3,6 +3,7 @@ package document
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -12,16 +13,42 @@ import (
 )
 
 // FieldEdits is a structured save: the fields the operator changed and
-// nothing else. a nil field is untouched. an empty Kind or Milestone, or an
-// empty Tags or Subsystems list, clears that key. Body replaces the text
-// after the closing fence, an empty string included.
+// nothing else. a nil field is untouched. One and Many hold declared slots by
+// name, in the shape the editor saw, so a clear says which shape it meant. an
+// empty string or an empty list clears its key. Body replaces the text after
+// the closing fence, an empty string included.
 type FieldEdits struct {
-	Title      *string
-	Kind       *string
-	Milestone  *string
-	Tags       *[]string
-	Subsystems *[]string
-	Body       *string
+	Title *string
+	Tags  *[]string
+	One   map[string]string
+	Many  map[string][]string
+	Body  *string
+}
+
+// check refuses an edit to a slot the project no longer declares in the
+// shape the edit was made in, a clear included.
+func (e FieldEdits) check(vocabulary model.Vocabulary) error {
+	shape := func(name, edited string, many bool) error {
+		slot, ok := vocabulary.Slot(name)
+		switch {
+		case !ok:
+			return fmt.Errorf("the project does not declare %s, so it cannot be edited here; %s", name, rawEdit)
+		case slot.Many != many:
+			return fmt.Errorf("%s was edited as %s and the project now declares it the other way; open the item again, or %s", name, edited, rawEdit)
+		}
+		return nil
+	}
+	for _, name := range slices.Sorted(maps.Keys(e.One)) {
+		if err := shape(name, "one value", false); err != nil {
+			return err
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(e.Many)) {
+		if err := shape(name, "a list", true); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // rawEdit is where every refusal below sends the operator: the whole-file
@@ -35,32 +62,35 @@ type keyEdit struct {
 	value any
 }
 
-// keys lists the requested keys in the order an absent one is inserted.
-func (e FieldEdits) keys() []keyEdit {
+// keys lists the requested keys in the order an absent one is inserted: the
+// title, the tags, then the slots as the vocabulary has them.
+func (e FieldEdits) keys(vocabulary model.Vocabulary) []keyEdit {
 	var keys []keyEdit
-	scalar := func(name string, value *string, clears bool) {
-		switch {
-		case value == nil:
-		case *value == "" && clears:
+	list := func(name string, values []string) {
+		if len(values) == 0 {
 			keys = append(keys, keyEdit{name: name})
-		default:
-			keys = append(keys, keyEdit{name: name, value: *value})
+		} else {
+			keys = append(keys, keyEdit{name: name, value: slices.Clone(values)})
 		}
 	}
-	list := func(name string, values *[]string) {
-		switch {
-		case values == nil:
-		case len(*values) == 0:
-			keys = append(keys, keyEdit{name: name})
-		default:
-			keys = append(keys, keyEdit{name: name, value: slices.Clone(*values)})
+	if e.Title != nil {
+		keys = append(keys, keyEdit{name: "title", value: *e.Title})
+	}
+	if e.Tags != nil {
+		list("tags", *e.Tags)
+	}
+	for _, slot := range vocabulary.Slots {
+		if values, ok := e.Many[slot.Name]; ok {
+			list(slot.Name, values)
+		}
+		if value, ok := e.One[slot.Name]; ok {
+			if value == "" {
+				keys = append(keys, keyEdit{name: slot.Name})
+			} else {
+				keys = append(keys, keyEdit{name: slot.Name, value: value})
+			}
 		}
 	}
-	scalar("title", e.Title, false)
-	scalar("kind", e.Kind, true)
-	list("tags", e.Tags)
-	list("subsystems", e.Subsystems)
-	scalar("milestone", e.Milestone, true)
 	return keys
 }
 
@@ -71,28 +101,27 @@ func (e FieldEdits) keys() []keyEdit {
 // reserialized. a requested value the file already holds is no change, and
 // with no change at all the bytes are the input's.
 //
-// the save is all or nothing. it is refused when the frontmatter cannot be
+// the save is all or nothing. it is refused when it edits a slot vocabulary
+// does not declare in that shape, when the frontmatter cannot be
 // read as a mapping, when it asks to change a field the reader reports as
 // unreadable, when a changed key sits in a `{ ... }` root or does not begin
 // its own line, and when the patched file would read back differently from
 // the request anywhere: a neighbor's value, the body, or the edited keys.
-func PatchFields(raw []byte, edits FieldEdits) (out []byte, changed bool, err error) {
+func PatchFields(raw []byte, edits FieldEdits, vocabulary model.Vocabulary) (out []byte, changed bool, err error) {
 	if edits.Title != nil && strings.TrimSpace(*edits.Title) == "" {
 		return nil, false, errors.New("title must not be blank")
 	}
-	if edits.Kind != nil && *edits.Kind != "" {
-		if _, ok := model.ParseKind(*edits.Kind); !ok {
-			return nil, false, fmt.Errorf("invalid kind %q; kind is epic, story, defect or punchlist", *edits.Kind)
-		}
+	if err := edits.check(vocabulary); err != nil {
+		return nil, false, err
 	}
 
 	// the reader's own verdicts on the guarded bytes decide what may be
 	// patched, so the save refuses exactly what the item read reports.
-	item, body := ParseItem(raw, "")
+	item, body := ParseItem(raw, "", vocabulary)
 	if item.Document != nil {
 		return nil, false, fmt.Errorf("%s; structured editing needs a readable frontmatter mapping, %s", item.Document.Message, rawEdit)
 	}
-	requested := edits.keys()
+	requested := edits.keys(vocabulary)
 	for _, key := range requested {
 		for _, problem := range item.FieldErrors {
 			if problem.Field == key.name {

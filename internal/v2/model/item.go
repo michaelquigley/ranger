@@ -2,7 +2,10 @@
 // from item facts and the shared order.
 package model
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 type State string
 
@@ -25,24 +28,6 @@ func ParseState(value string) (State, bool) {
 	return "", false
 }
 
-type Kind string
-
-const (
-	Epic      Kind = "epic"
-	Story     Kind = "story"
-	Defect    Kind = "defect"
-	Punchlist Kind = "punchlist"
-)
-
-func ParseKind(value string) (Kind, bool) {
-	switch kind := Kind(value); kind {
-	case Epic, Story, Defect, Punchlist:
-		return kind, true
-	default:
-		return "", false
-	}
-}
-
 type LogEntry struct {
 	Stamp string
 	Note  string
@@ -54,21 +39,20 @@ type Checklist struct {
 }
 
 type Item struct {
-	Title      string
-	TitleOK    bool
-	State      State
-	Created    string
-	Since      string
-	Kind       Kind
-	Tags       []string
-	Subsystems []string
-	Source     string
-	Milestone  string
-	Log        []LogEntry
-	Includes   []Target
-	Requires   []Target
-	BlockedOn  []Target
-	Needs      []string
+	Title   string
+	TitleOK bool
+	State   State
+	Created string
+	Since   string
+	Tags    []string
+	// Slots holds each declared slot the item gives a readable value, by
+	// name. a slot that takes one value has one entry.
+	Slots     map[string][]string
+	Log       []LogEntry
+	Includes  []Target
+	Requires  []Target
+	BlockedOn []Target
+	Needs     []string
 
 	Checklist   Checklist
 	BodyTargets []string
@@ -112,18 +96,53 @@ type FieldError struct {
 	Message string
 }
 
-// Suggestion is one of a project's suggestion lists. an undeclared list
-// differs from a declared empty one.
+// Suggestion is a project's list of tags. an undeclared list differs from a
+// declared empty one.
 type Suggestion struct {
 	Declared bool
 	Values   []string
 }
 
-// Vocabulary is a project's suggested values for the item editor.
+// Slot is a field a project declares: one string, or with Many a list of
+// them. Values are suggestions, and an item can hold any other.
+type Slot struct {
+	Name   string
+	Many   bool
+	Values []string
+}
+
+// Vocabulary is what a project says its items can carry beside the core
+// fields.
 type Vocabulary struct {
-	Tags       Suggestion
-	Subsystems Suggestion
-	Milestones Suggestion
+	Tags  Suggestion
+	Slots []Slot
+}
+
+func (v Vocabulary) Slot(name string) (Slot, bool) {
+	for _, slot := range v.Slots {
+		if slot.Name == name {
+			return slot, true
+		}
+	}
+	return Slot{}, false
+}
+
+// Over lays v on base. a declared tags list replaces base's, and so does a
+// slot of the same name, whole and in its place.
+func (v Vocabulary) Over(base Vocabulary) Vocabulary {
+	out := Vocabulary{Tags: base.Tags, Slots: slices.Clone(base.Slots)}
+	if v.Tags.Declared {
+		out.Tags = v.Tags
+	}
+	for _, slot := range v.Slots {
+		at := slices.IndexFunc(out.Slots, func(s Slot) bool { return s.Name == slot.Name })
+		if at < 0 {
+			out.Slots = append(out.Slots, slot)
+		} else {
+			out.Slots[at] = slot
+		}
+	}
+	return out
 }
 
 func (i Item) Lane() State {

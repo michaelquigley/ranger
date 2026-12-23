@@ -1,6 +1,6 @@
 ---
 title: look-and-feel pass
-kind: punchlist
+tags: [punchlist]
 state: building
 since: 2026-10-15
 created: 2026-10-15
