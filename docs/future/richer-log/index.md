@@ -1,9 +1,8 @@
 ---
 title: richer log
-kind: epic
 state: horizon
 created: 2026-07-15
-tags: [spike]
+tags: [epic, spike]
 milestone: v0.1.x
 ---
 

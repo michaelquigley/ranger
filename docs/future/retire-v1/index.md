@@ -1,6 +1,6 @@
 ---
 title: retire v1
-kind: epic
+tags: [epic]
 state: horizon
 since: 2026-11-30
 created: 2026-11-30

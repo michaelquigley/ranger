@@ -1,6 +1,6 @@
 ---
 title: "v2 in use: findings"
-kind: punchlist
+tags: [punchlist]
 state: building
 since: 2026-11-30
 created: 2026-11-30

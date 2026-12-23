@@ -3,8 +3,8 @@ title: polish pass over the item view
 state: building
 since: 2026-12-21
 created: 2026-12-11
-kind: punchlist
-subsystems:
+tags: [punchlist]
+subsystem:
   - ui
 milestone: v0.1.x
 ---

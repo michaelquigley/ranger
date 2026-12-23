@@ -1,6 +1,6 @@
 ---
 title: networkerror on slow link
-kind: defect
+tags: [defect]
 state: horizon
 since: 2026-11-30
 created: 2026-11-18

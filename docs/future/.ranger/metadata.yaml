@@ -1,3 +1,6 @@
-tags: [spike]
-subsystems: [cli, ui]
-milestones: [v0.1.x]
+tags: [epic, story, defect, punchlist, spike]
+slots:
+  subsystem:
+    many: [cli, ui]
+  milestone:
+    one: [v0.1.x]

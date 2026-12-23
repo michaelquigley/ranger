@@ -1,10 +1,9 @@
 ---
 title: review surface for curation changes
-kind: epic
 state: horizon
 since: 2026-11-30
 created: 2026-11-30
-tags: [spike]
+tags: [epic, spike]
 ---
 
 Let the operator see what an agent's curation changed before committing it. Read the committed, staged and working-tree versions of `docs/future/`, and show the difference as moves, state changes and new links, not as line diffs.

@@ -1,10 +1,9 @@
 ---
 title: field notes from mega's roadmap
-kind: story
 state: pending
 since: 2026-11-30
 created: 2026-11-14
-tags: [spike]
+tags: [story, spike]
 ---
 
 A running record of what working mega's roadmap shows about ranger and about roadmap and issue management in general. Michael, 2026-11-14: "we're also going to be using this as a study to make improvements in ranger and our roadmap (and issue) management in general." Kept by the planning agent on mega, appended as things come up. Each note says what happened and which card here it bears on. It records; it does not design.

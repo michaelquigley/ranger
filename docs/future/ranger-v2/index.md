@@ -1,6 +1,6 @@
 ---
 title: ranger v2
-kind: epic
+tags: [epic]
 state: evaluating
 since: 2026-11-30
 created: 2026-11-24

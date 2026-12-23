@@ -1,6 +1,6 @@
 ---
 title: edit design, plan and stage files in ranger
-kind: story
+tags: [story]
 state: horizon
 since: 2026-11-30
 created: 2026-11-30
