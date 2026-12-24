@@ -1,5 +1,6 @@
 ---
 title: v1 writes follow a symlinked item
+tags: [defect]
 state: inbox
 created: 2026-12-21
 ---

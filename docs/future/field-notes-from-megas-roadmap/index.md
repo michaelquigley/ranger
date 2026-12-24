@@ -1,7 +1,7 @@
 ---
 title: field notes from mega's roadmap
-state: pending
-since: 2026-11-30
+state: horizon
+since: 2026-12-23
 created: 2026-11-14
 tags: [story, spike]
 ---

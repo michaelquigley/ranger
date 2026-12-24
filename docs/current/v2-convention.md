@@ -40,7 +40,7 @@ Make the fullscreen action work from the client. It needs the
 
 Write requests for the operator as a `needs` list with one request per entry.
 
-The prompt ends at the first `##` heading. A list entry in it that begins with `[ ]` or `[x]` is a task, nested entries included. Ranger counts the tasks, and a click on one in the browser changes that one character in the file. Boxes in code, in a comment or under a `##` heading are neither counted nor clickable. Checking the last task leaves the item in its lane. To break out a checklist finding, make an item in Pending and link to it from the checked line.
+The prompt ends at the first `##` heading. A list entry in it that begins with `[ ]` or `[x]` is a task, nested entries included. Ranger counts the tasks, and a click on one in the browser changes that one character in the file. Ranger skips Markdown code blocks, comments and boxes under a `##` heading. Use fenced or indented code for examples. A task-shaped line inside a raw HTML `<pre>` block can count even though the browser shows no box. Checking the last task leaves the item in its lane. To break out a checklist finding, make an item in Pending and link to it from the checked line.
 
 Say how items relate in the prose, with a link: what this gathers, what it depends on, what is holding it up. There are no fields for that. Name an item in another project in words, or link to its URL.
 
@@ -209,6 +209,28 @@ Type a [filter](#filters) above the roadmap or the queue to narrow it. Each view
 
 Browser capture takes a title and an optional body and puts the item in the Inbox. Set its other fields from the pencil on the item page. The form shows the title, the fields the item has a value for, and the Markdown body. **+ add field** offers tags and the project's other slots. Suggestions open under a field as you enter it, and you can type any other value. In a list, Enter adds a value and × removes one. A value typed but not yet added is still saved. The × at the end of a row removes the field. A value missing from the project's suggestions carries a quiet “item only” label. Saving writes only the fields you changed, and only to the item. If a changed field's declaration was removed or switched between `one` and `many` meanwhile, the save is refused and your draft stays open. A field ranger cannot read, such as `subsystem: ui` where a list is declared, shows as written with the reason, and the form leaves it alone. Fix it with **edit raw markdown**, which opens the whole `index.md`. When the frontmatter cannot be read at all, the pencil opens the raw file directly with the reason. If the file changes on disk while you edit, the save is refused and your draft stays open. In a v1 project, quote a multiword capture title that begins with a command word, for example `ranger "queue follow-up"`. A quoted reserved word on its own still invokes the command.
 
-## Trial project AGENTS.md paragraph
+## Adopting v2 in a project
 
-This project uses the [Ranger v2 convention](https://github.com/michaelquigley/ranger/blob/main/docs/current/v2-convention.md). Capture work in `docs/future/<slug>/index.md` with a title, `state: inbox`, and today's `created` date. Give an item only the fields that say something. What kind of work it is goes in `tags`, and `ranger metadata` lists the project's other fields and suggested values. Relate items with a link in the prose. Design agents may classify items and move them to Horizon or Pending. They may rank items in Inbox, Horizon and Pending by editing `docs/future/.ranger/order.yaml`. Leave items unranked until there is a reason to set their priority. When breaking out a checklist finding, create its item in Pending and link to it from the checked line. Follow the operator's direction when moving items into Building or Evaluating, ranking items in either lane, or retiring items. Implementers post facts in their own stage file. Make surgical file edits and leave the working tree for the operator to review and commit.
+Change the project's `AGENTS.md` in the same change as the roadmap. Replace any older capture instructions, including paths in the introduction. Keep the project's rules for who can move, rank and retire items. Adopting the file format grants no new permissions.
+
+### A paragraph for AGENTS.md
+
+> This checkout uses [Ranger v2](https://github.com/michaelquigley/ranger/blob/main/docs/current/v2-convention.md). The marker is `docs/future/.ranger/version.yaml`. Read a neighboring item, then capture in a new `docs/future/<slug>/index.md`. The YAML frontmatter needs `title`, `state: inbox` and today's `created` date (`YYYY-MM-DD`). Use optional `tags`, put requests for the operator in a `needs` list and link to siblings as `[title](../other-slug/index.md)`. The old `docs/future/roadmap/` path is ignored. The old `researching` lane is now `pending`. Leave `.ranger/` alone unless the project authorizes an edit.
+
+### First capture
+
+For example, `docs/future/keep-the-draft/index.md` can start with just these lines. Use the day of capture.
+
+```markdown
+---
+title: keep the draft
+state: inbox
+created: 2026-12-23
+---
+
+Keep my draft when I switch conversations.
+```
+
+Check for an existing item before writing. No CLI is required. When available, `ranger metadata` shows project fields and `ranger show keep-the-draft` confirms the capture. Add a design, plan or stages only as the work calls for them.
+
+When switching a project, tell agents already working there to reread its instructions. An agent moving between repositories should check the destination each time. A v2 marker takes precedence over a leftover v1 directory. If `docs/future/.ranger/` exists with a missing or unreadable marker or an unsupported version, report the problem before writing anything. The v1 directory `docs/future/roadmap/.ranger/` is a different path.

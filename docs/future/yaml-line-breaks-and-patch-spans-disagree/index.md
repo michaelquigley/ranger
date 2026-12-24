@@ -1,5 +1,6 @@
 ---
 title: YAML line breaks and patch spans disagree
+tags: [defect]
 state: horizon
 since: 2026-12-09
 created: 2026-12-07

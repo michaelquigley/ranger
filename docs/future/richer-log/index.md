@@ -6,4 +6,6 @@ tags: [epic, spike]
 milestone: v0.1.x
 ---
 
-v1 renders `log:` and never writes it — stamps are written by hands and design agents. an append gesture (and any machine semantics over log notes) is a future field earning its way into the schema, not a parsing rule over prose.
+Both conventions display `log` entries. In v2 they appear under details. People and agents write the entries in the file. Would an append action make it easier to record a decision while reviewing an item?
+
+Keep the notes as prose. A [timeline](../richer-punchlists-assignment-and-a-timeline/index.md) would need its own reason to exist.

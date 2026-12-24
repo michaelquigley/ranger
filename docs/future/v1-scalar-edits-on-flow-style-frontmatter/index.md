@@ -1,5 +1,6 @@
 ---
 title: v1 scalar edits on flow-style frontmatter
+tags: [defect]
 state: inbox
 created: 2026-12-21
 ---

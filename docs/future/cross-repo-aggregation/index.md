@@ -6,6 +6,4 @@ tags: [epic, spike]
 milestone: v0.1.x
 ---
 
-
-
-a single board over every repo on disk. drags in repo discovery; the per-repo convention has to prove itself first. designed to be purely additive: a future reader walks N repos instead of one.
+See work from several repositories on one board. Ranger can already open a configured set of projects, one at a time. Would a single board for those projects be enough, or would Ranger also need to discover other repositories on disk?

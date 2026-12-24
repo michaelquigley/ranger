@@ -1,10 +1,12 @@
 ---
 title: lost responses on the remaining mutation paths
-state: inbox
+tags: [defect]
+state: pending
+since: 2026-12-23
 created: 2026-12-21
 ---
 
-When the browser's fetch rejects during a write, Ranger cannot tell whether the change was made. A v2 drag now handles this. A fault notice says the outcome is not known, the project reloads and the move is never resent. Other mutation paths still don't handle it.
+When the browser's fetch rejects during a write, Ranger cannot tell whether the change was made. V2 drags and punchlist clicks now report the uncertainty, refresh and leave the decision to try again to the operator. Other writes still need the same treatment.
 
 These paths leave a rejected fetch uncaught and skip the outcome handling.
 
