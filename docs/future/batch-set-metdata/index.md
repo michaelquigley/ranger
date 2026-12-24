@@ -1,7 +1,7 @@
 ---
 title: batch set metdata
-state: pending
-since: 2026-12-23
+state: building
+since: 2026-12-24
 created: 2026-12-23
 tags:
   - story

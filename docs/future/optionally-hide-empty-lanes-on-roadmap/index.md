@@ -1,7 +1,7 @@
 ---
 title: optionally hide empty lanes on roadmap
-state: building
-since: 2026-12-23
+state: evaluating
+since: 2026-12-24
 created: 2026-12-23
 tags:
   - story
