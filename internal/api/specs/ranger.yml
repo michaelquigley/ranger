@@ -616,6 +616,67 @@ paths:
         default:
           $ref: "#/components/responses/serverError"
 
+  /projects/{project}/v2/metadata:
+    parameters:
+      - $ref: "#/components/parameters/project"
+    patch:
+      operationId: patchV2Metadata
+      summary: patch tags and slots on several items, each under its own hash
+      description: >
+        one or more distinct items, each with the fields to change in the form
+        patchV2Fields takes. an omitted field is untouched, and an item with
+        its guard alone is checked and left as it is. every guard is checked
+        and every patch prepared before the first write, so a 400 or a
+        conflict found then leaves the whole batch untouched. the changed
+        files are then written in the order given. a write that fails stops
+        the rest, and its message names the items already updated and the one
+        it stopped at.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [slug, expectedHash]
+                    properties:
+                      slug:
+                        type: string
+                      expectedHash:
+                        type: string
+                      tags:
+                        type: array
+                        items:
+                          type: string
+                      one:
+                        type: object
+                        description: slots declared as one value, by name.
+                        additionalProperties:
+                          type: string
+                      many:
+                        type: object
+                        description: slots declared as a list, by name.
+                        additionalProperties:
+                          type: array
+                          items:
+                            type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/freshV2Project"
+        "400":
+          $ref: "#/components/responses/validationError"
+        "404":
+          $ref: "#/components/responses/notFound"
+        "409":
+          $ref: "#/components/responses/conflict"
+        default:
+          $ref: "#/components/responses/serverError"
+
   /projects/{project}/v2/items/{slug}/task:
     parameters:
       - $ref: "#/components/parameters/project"
@@ -1106,7 +1167,7 @@ components:
 
     v2Project:
       type: object
-      required: [project, roadmap, queue, order, items, terms, fieldNames, fields, savedFilters, needs, flags]
+      required: [project, roadmap, queue, order, items, vocabulary, terms, fieldNames, fields, savedFilters, needs, flags]
       properties:
         project:
           type: string
@@ -1127,6 +1188,8 @@ components:
           description: all current items keyed by directory slug.
           additionalProperties:
             $ref: "#/components/schemas/v2ItemSummary"
+        vocabulary:
+          $ref: "#/components/schemas/v2Vocabulary"
         terms:
           type: array
           description: >
@@ -1310,6 +1373,15 @@ components:
             type: array
             items:
               type: string
+        unreadableFields:
+          type: array
+          description: >
+            the fields a structured edit cannot change until the file is
+            repaired: tags or a declared slot whose value cannot be read, or
+            all of them when index.md or its frontmatter cannot be. the item
+            read says why. absent when there are none.
+          items:
+            type: string
         checklist:
           $ref: "#/components/schemas/v2Checklist"
         progress:
@@ -1502,7 +1574,8 @@ components:
       required: [slots, problems]
       description: >
         the fields the project declares, from docs/future/.ranger/metadata.yaml
-        over the shared ~/.config/ranger/metadata.yaml, read with the item.
+        over the shared ~/.config/ranger/metadata.yaml, read with the item or
+        the project that carries them.
       properties:
         tags:
           type: array

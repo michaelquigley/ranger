@@ -918,6 +918,71 @@ func decodePatchV2FieldsParams(args [2]string, argsEscaped bool, r *http.Request
 	return params, nil
 }
 
+// PatchV2MetadataParams is parameters of patchV2Metadata operation.
+type PatchV2MetadataParams struct {
+	Project string
+}
+
+func unpackPatchV2MetadataParams(packed middleware.Parameters) (params PatchV2MetadataParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "project",
+			In:   "path",
+		}
+		params.Project = packed[key].(string)
+	}
+	return params
+}
+
+func decodePatchV2MetadataParams(args [1]string, argsEscaped bool, r *http.Request) (params PatchV2MetadataParams, _ error) {
+	// Decode path: project.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "project",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Project = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "project",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // PlaceV2ItemParams is parameters of placeV2Item operation.
 type PlaceV2ItemParams struct {
 	Project string

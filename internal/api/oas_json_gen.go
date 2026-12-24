@@ -2401,6 +2401,74 @@ func (s *OptPatchV2FieldsReqOne) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PatchV2MetadataReqItemsItemMany as json.
+func (o OptPatchV2MetadataReqItemsItemMany) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes PatchV2MetadataReqItemsItemMany from json.
+func (o *OptPatchV2MetadataReqItemsItemMany) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptPatchV2MetadataReqItemsItemMany to nil")
+	}
+	o.Set = true
+	o.Value = make(PatchV2MetadataReqItemsItemMany)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptPatchV2MetadataReqItemsItemMany) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptPatchV2MetadataReqItemsItemMany) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PatchV2MetadataReqItemsItemOne as json.
+func (o OptPatchV2MetadataReqItemsItemOne) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes PatchV2MetadataReqItemsItemOne from json.
+func (o *OptPatchV2MetadataReqItemsItemOne) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptPatchV2MetadataReqItemsItemOne to nil")
+	}
+	o.Set = true
+	o.Value = make(PatchV2MetadataReqItemsItemOne)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptPatchV2MetadataReqItemsItemOne) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptPatchV2MetadataReqItemsItemOne) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes ProjectStatusConvention as json.
 func (o OptProjectStatusConvention) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -3189,6 +3257,489 @@ func (s PatchV2FieldsReqOne) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PatchV2FieldsReqOne) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PatchV2MetadataBadRequest as json.
+func (s *PatchV2MetadataBadRequest) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorResponse)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes PatchV2MetadataBadRequest from json.
+func (s *PatchV2MetadataBadRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PatchV2MetadataBadRequest to nil")
+	}
+	var unwrapped ErrorResponse
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = PatchV2MetadataBadRequest(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PatchV2MetadataBadRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PatchV2MetadataBadRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PatchV2MetadataNotFound as json.
+func (s *PatchV2MetadataNotFound) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorResponse)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes PatchV2MetadataNotFound from json.
+func (s *PatchV2MetadataNotFound) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PatchV2MetadataNotFound to nil")
+	}
+	var unwrapped ErrorResponse
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = PatchV2MetadataNotFound(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PatchV2MetadataNotFound) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PatchV2MetadataNotFound) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *PatchV2MetadataReq) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *PatchV2MetadataReq) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("items")
+		e.ArrStart()
+		for _, elem := range s.Items {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfPatchV2MetadataReq = [1]string{
+	0: "items",
+}
+
+// Decode decodes PatchV2MetadataReq from json.
+func (s *PatchV2MetadataReq) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PatchV2MetadataReq to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "items":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Items = make([]PatchV2MetadataReqItemsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem PatchV2MetadataReqItemsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Items = append(s.Items, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"items\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PatchV2MetadataReq")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfPatchV2MetadataReq) {
+					name = jsonFieldsNameOfPatchV2MetadataReq[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PatchV2MetadataReq) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PatchV2MetadataReq) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *PatchV2MetadataReqItemsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *PatchV2MetadataReqItemsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("slug")
+		e.Str(s.Slug)
+	}
+	{
+		e.FieldStart("expectedHash")
+		e.Str(s.ExpectedHash)
+	}
+	{
+		if s.Tags != nil {
+			e.FieldStart("tags")
+			e.ArrStart()
+			for _, elem := range s.Tags {
+				e.Str(elem)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
+		if s.One.Set {
+			e.FieldStart("one")
+			s.One.Encode(e)
+		}
+	}
+	{
+		if s.Many.Set {
+			e.FieldStart("many")
+			s.Many.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfPatchV2MetadataReqItemsItem = [5]string{
+	0: "slug",
+	1: "expectedHash",
+	2: "tags",
+	3: "one",
+	4: "many",
+}
+
+// Decode decodes PatchV2MetadataReqItemsItem from json.
+func (s *PatchV2MetadataReqItemsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PatchV2MetadataReqItemsItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "slug":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Slug = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"slug\"")
+			}
+		case "expectedHash":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ExpectedHash = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"expectedHash\"")
+			}
+		case "tags":
+			if err := func() error {
+				s.Tags = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Tags = append(s.Tags, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"tags\"")
+			}
+		case "one":
+			if err := func() error {
+				s.One.Reset()
+				if err := s.One.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"one\"")
+			}
+		case "many":
+			if err := func() error {
+				s.Many.Reset()
+				if err := s.Many.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"many\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PatchV2MetadataReqItemsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfPatchV2MetadataReqItemsItem) {
+					name = jsonFieldsNameOfPatchV2MetadataReqItemsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PatchV2MetadataReqItemsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PatchV2MetadataReqItemsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s PatchV2MetadataReqItemsItemMany) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s PatchV2MetadataReqItemsItemMany) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		e.ArrStart()
+		for _, elem := range elem {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+}
+
+// Decode decodes PatchV2MetadataReqItemsItemMany from json.
+func (s *PatchV2MetadataReqItemsItemMany) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PatchV2MetadataReqItemsItemMany to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem []string
+		if err := func() error {
+			elem = make([]string, 0)
+			if err := d.Arr(func(d *jx.Decoder) error {
+				var elemElem string
+				v, err := d.Str()
+				elemElem = string(v)
+				if err != nil {
+					return err
+				}
+				elem = append(elem, elemElem)
+				return nil
+			}); err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PatchV2MetadataReqItemsItemMany")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PatchV2MetadataReqItemsItemMany) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PatchV2MetadataReqItemsItemMany) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s PatchV2MetadataReqItemsItemOne) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s PatchV2MetadataReqItemsItemOne) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		e.Str(elem)
+	}
+}
+
+// Decode decodes PatchV2MetadataReqItemsItemOne from json.
+func (s *PatchV2MetadataReqItemsItemOne) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PatchV2MetadataReqItemsItemOne to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem string
+		if err := func() error {
+			v, err := d.Str()
+			elem = string(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PatchV2MetadataReqItemsItemOne")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PatchV2MetadataReqItemsItemOne) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PatchV2MetadataReqItemsItemOne) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -8237,6 +8788,16 @@ func (s *V2ItemSummary) encodeFields(e *jx.Encoder) {
 		s.Slots.Encode(e)
 	}
 	{
+		if s.UnreadableFields != nil {
+			e.FieldStart("unreadableFields")
+			e.ArrStart()
+			for _, elem := range s.UnreadableFields {
+				e.Str(elem)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		e.FieldStart("checklist")
 		s.Checklist.Encode(e)
 	}
@@ -8270,7 +8831,7 @@ func (s *V2ItemSummary) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfV2ItemSummary = [12]string{
+var jsonFieldsNameOfV2ItemSummary = [13]string{
 	0:  "title",
 	1:  "hash",
 	2:  "state",
@@ -8278,11 +8839,12 @@ var jsonFieldsNameOfV2ItemSummary = [12]string{
 	4:  "since",
 	5:  "tags",
 	6:  "slots",
-	7:  "checklist",
-	8:  "progress",
-	9:  "needs",
-	10: "flags",
-	11: "git",
+	7:  "unreadableFields",
+	8:  "checklist",
+	9:  "progress",
+	10: "needs",
+	11: "flags",
+	12: "git",
 }
 
 // Decode decodes V2ItemSummary from json.
@@ -8378,8 +8940,27 @@ func (s *V2ItemSummary) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"slots\"")
 			}
+		case "unreadableFields":
+			if err := func() error {
+				s.UnreadableFields = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.UnreadableFields = append(s.UnreadableFields, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unreadableFields\"")
+			}
 		case "checklist":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.Checklist.Decode(d); err != nil {
 					return err
@@ -8399,7 +8980,7 @@ func (s *V2ItemSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"progress\"")
 			}
 		case "needs":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				s.Needs = make([]V2Need, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -8417,7 +8998,7 @@ func (s *V2ItemSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"needs\"")
 			}
 		case "flags":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				s.Flags = make([]V2Flag, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -8454,8 +9035,8 @@ func (s *V2ItemSummary) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b11100111,
-		0b00000110,
+		0b01100111,
+		0b00001101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -9494,6 +10075,10 @@ func (s *V2Project) encodeFields(e *jx.Encoder) {
 		s.Items.Encode(e)
 	}
 	{
+		e.FieldStart("vocabulary")
+		s.Vocabulary.Encode(e)
+	}
+	{
 		e.FieldStart("terms")
 		e.ArrStart()
 		for _, elem := range s.Terms {
@@ -9555,20 +10140,21 @@ func (s *V2Project) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfV2Project = [13]string{
+var jsonFieldsNameOfV2Project = [14]string{
 	0:  "project",
 	1:  "roadmap",
 	2:  "queue",
 	3:  "order",
 	4:  "items",
-	5:  "terms",
-	6:  "fieldNames",
-	7:  "laneOptions",
-	8:  "fields",
-	9:  "filter",
-	10: "savedFilters",
-	11: "needs",
-	12: "flags",
+	5:  "vocabulary",
+	6:  "terms",
+	7:  "fieldNames",
+	8:  "laneOptions",
+	9:  "fields",
+	10: "filter",
+	11: "savedFilters",
+	12: "needs",
+	13: "flags",
 }
 
 // Decode decodes V2Project from json.
@@ -9648,8 +10234,18 @@ func (s *V2Project) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"items\"")
 			}
-		case "terms":
+		case "vocabulary":
 			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.Vocabulary.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"vocabulary\"")
+			}
+		case "terms":
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				s.Terms = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -9669,7 +10265,7 @@ func (s *V2Project) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"terms\"")
 			}
 		case "fieldNames":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				s.FieldNames = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -9708,7 +10304,7 @@ func (s *V2Project) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"laneOptions\"")
 			}
 		case "fields":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				s.Fields = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -9738,7 +10334,7 @@ func (s *V2Project) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"filter\"")
 			}
 		case "savedFilters":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				if err := s.SavedFilters.Decode(d); err != nil {
 					return err
@@ -9748,7 +10344,7 @@ func (s *V2Project) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"savedFilters\"")
 			}
 		case "needs":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				s.Needs = make([]V2Need, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -9766,7 +10362,7 @@ func (s *V2Project) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"needs\"")
 			}
 		case "flags":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				s.Flags = make([]V2Flag, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -9793,8 +10389,8 @@ func (s *V2Project) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b01111111,
-		0b00011101,
+		0b11111111,
+		0b00111010,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

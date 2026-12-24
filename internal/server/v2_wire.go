@@ -23,7 +23,7 @@ func wireV2Order(order v2.OrderFile, git v2.ProjectGitStatus) api.V2Order {
 	return out
 }
 
-func wireV2Summary(item v2.Item, summary *model.ItemSummary, git api.OptV2GitMark) api.V2ItemSummary {
+func wireV2Summary(item v2.Item, summary *model.ItemSummary, vocabulary model.Vocabulary, git api.OptV2GitMark) api.V2ItemSummary {
 	checklist := item.Checklist()
 	out := api.V2ItemSummary{
 		Title: item.Title, State: api.V2State(item.Lane()), Hash: item.Hash,
@@ -36,10 +36,29 @@ func wireV2Summary(item v2.Item, summary *model.ItemSummary, git api.OptV2GitMar
 	for name, values := range item.Slots {
 		out.Slots[name] = append([]string{}, values...)
 	}
+	out.UnreadableFields = unreadableFields(item, vocabulary)
 	if summary.Progress.Position != "" {
 		out.Progress = api.NewOptV2Progress(wireV2Progress(summary.Progress))
 	}
 	return out
+}
+
+// unreadableFields names what a structured edit of the item would refuse: the
+// fields that do not read, or all of them when the file or its frontmatter
+// does not.
+func unreadableFields(item v2.Item, vocabulary model.Vocabulary) []string {
+	var names []string
+	if item.Raw == nil || item.Document != nil {
+		names = append(names, "tags")
+		for _, slot := range vocabulary.Slots {
+			names = append(names, slot.Name)
+		}
+		return names
+	}
+	for _, field := range item.FieldErrors {
+		names = append(names, field.Field)
+	}
+	return names
 }
 
 func wireV2Progress(progress model.Progress) api.V2Progress {

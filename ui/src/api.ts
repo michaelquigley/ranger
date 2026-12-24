@@ -36,6 +36,11 @@ export type V2FieldEdits = Omit<
   "expectedHash"
 >;
 
+// V2MetadataItem is one item of a batch: its guard and what changes on it.
+export type V2MetadataItem = NonNullable<
+  paths["/projects/{project}/v2/metadata"]["patch"]["requestBody"]
+>["content"]["application/json"]["items"][number];
+
 // every API request goes through send: the browser's fetch standalone,
 // the host's embedded.
 export const client = createClient<paths>({ baseUrl: `${server}api/v1`, fetch: send });
@@ -319,6 +324,17 @@ export function makeV2Api(project: string) {
       const { data, error, response } = await client.PATCH("/projects/{project}/v2/items/{slug}/fields", {
         params: { path: { project, slug } },
         body: { ...edits, expectedHash },
+      });
+      if (data) return { kind: "ok", project: data };
+      return failure(response.status, error);
+    },
+
+    // patchMetadata is patchFields for several items at once, each under the
+    // hash it was read with. an item with its guard alone is only checked.
+    async patchMetadata(items: V2MetadataItem[]): Promise<V2Outcome> {
+      const { data, error, response } = await client.PATCH("/projects/{project}/v2/metadata", {
+        params: { path: { project } },
+        body: { items },
       });
       if (data) return { kind: "ok", project: data };
       return failure(response.status, error);

@@ -338,6 +338,7 @@ func (*Conflict) createItemRes()         {}
 func (*Conflict) deleteItemRes()         {}
 func (*Conflict) deleteV2ItemRes()       {}
 func (*Conflict) patchV2FieldsRes()      {}
+func (*Conflict) patchV2MetadataRes()    {}
 func (*Conflict) placeV2ItemRes()        {}
 func (*Conflict) removeV2FilterRes()     {}
 func (*Conflict) renameToSlugRes()       {}
@@ -927,6 +928,98 @@ func (o OptPatchV2FieldsReqOne) Get() (v PatchV2FieldsReqOne, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptPatchV2FieldsReqOne) Or(d PatchV2FieldsReqOne) PatchV2FieldsReqOne {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPatchV2MetadataReqItemsItemMany returns new OptPatchV2MetadataReqItemsItemMany with value set to v.
+func NewOptPatchV2MetadataReqItemsItemMany(v PatchV2MetadataReqItemsItemMany) OptPatchV2MetadataReqItemsItemMany {
+	return OptPatchV2MetadataReqItemsItemMany{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPatchV2MetadataReqItemsItemMany is optional PatchV2MetadataReqItemsItemMany.
+type OptPatchV2MetadataReqItemsItemMany struct {
+	Value PatchV2MetadataReqItemsItemMany
+	Set   bool
+}
+
+// IsSet returns true if OptPatchV2MetadataReqItemsItemMany was set.
+func (o OptPatchV2MetadataReqItemsItemMany) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPatchV2MetadataReqItemsItemMany) Reset() {
+	var v PatchV2MetadataReqItemsItemMany
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPatchV2MetadataReqItemsItemMany) SetTo(v PatchV2MetadataReqItemsItemMany) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPatchV2MetadataReqItemsItemMany) Get() (v PatchV2MetadataReqItemsItemMany, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPatchV2MetadataReqItemsItemMany) Or(d PatchV2MetadataReqItemsItemMany) PatchV2MetadataReqItemsItemMany {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPatchV2MetadataReqItemsItemOne returns new OptPatchV2MetadataReqItemsItemOne with value set to v.
+func NewOptPatchV2MetadataReqItemsItemOne(v PatchV2MetadataReqItemsItemOne) OptPatchV2MetadataReqItemsItemOne {
+	return OptPatchV2MetadataReqItemsItemOne{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPatchV2MetadataReqItemsItemOne is optional PatchV2MetadataReqItemsItemOne.
+type OptPatchV2MetadataReqItemsItemOne struct {
+	Value PatchV2MetadataReqItemsItemOne
+	Set   bool
+}
+
+// IsSet returns true if OptPatchV2MetadataReqItemsItemOne was set.
+func (o OptPatchV2MetadataReqItemsItemOne) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPatchV2MetadataReqItemsItemOne) Reset() {
+	var v PatchV2MetadataReqItemsItemOne
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPatchV2MetadataReqItemsItemOne) SetTo(v PatchV2MetadataReqItemsItemOne) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPatchV2MetadataReqItemsItemOne) Get() (v PatchV2MetadataReqItemsItemOne, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPatchV2MetadataReqItemsItemOne) Or(d PatchV2MetadataReqItemsItemOne) PatchV2MetadataReqItemsItemOne {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -1581,6 +1674,112 @@ func (s *PatchV2FieldsReqMany) init() PatchV2FieldsReqMany {
 type PatchV2FieldsReqOne map[string]string
 
 func (s *PatchV2FieldsReqOne) init() PatchV2FieldsReqOne {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+type PatchV2MetadataBadRequest ErrorResponse
+
+func (*PatchV2MetadataBadRequest) patchV2MetadataRes() {}
+
+type PatchV2MetadataNotFound ErrorResponse
+
+func (*PatchV2MetadataNotFound) patchV2MetadataRes() {}
+
+type PatchV2MetadataReq struct {
+	Items []PatchV2MetadataReqItemsItem `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *PatchV2MetadataReq) GetItems() []PatchV2MetadataReqItemsItem {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *PatchV2MetadataReq) SetItems(val []PatchV2MetadataReqItemsItem) {
+	s.Items = val
+}
+
+type PatchV2MetadataReqItemsItem struct {
+	Slug         string   `json:"slug"`
+	ExpectedHash string   `json:"expectedHash"`
+	Tags         []string `json:"tags"`
+	// Slots declared as one value, by name.
+	One OptPatchV2MetadataReqItemsItemOne `json:"one"`
+	// Slots declared as a list, by name.
+	Many OptPatchV2MetadataReqItemsItemMany `json:"many"`
+}
+
+// GetSlug returns the value of Slug.
+func (s *PatchV2MetadataReqItemsItem) GetSlug() string {
+	return s.Slug
+}
+
+// GetExpectedHash returns the value of ExpectedHash.
+func (s *PatchV2MetadataReqItemsItem) GetExpectedHash() string {
+	return s.ExpectedHash
+}
+
+// GetTags returns the value of Tags.
+func (s *PatchV2MetadataReqItemsItem) GetTags() []string {
+	return s.Tags
+}
+
+// GetOne returns the value of One.
+func (s *PatchV2MetadataReqItemsItem) GetOne() OptPatchV2MetadataReqItemsItemOne {
+	return s.One
+}
+
+// GetMany returns the value of Many.
+func (s *PatchV2MetadataReqItemsItem) GetMany() OptPatchV2MetadataReqItemsItemMany {
+	return s.Many
+}
+
+// SetSlug sets the value of Slug.
+func (s *PatchV2MetadataReqItemsItem) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetExpectedHash sets the value of ExpectedHash.
+func (s *PatchV2MetadataReqItemsItem) SetExpectedHash(val string) {
+	s.ExpectedHash = val
+}
+
+// SetTags sets the value of Tags.
+func (s *PatchV2MetadataReqItemsItem) SetTags(val []string) {
+	s.Tags = val
+}
+
+// SetOne sets the value of One.
+func (s *PatchV2MetadataReqItemsItem) SetOne(val OptPatchV2MetadataReqItemsItemOne) {
+	s.One = val
+}
+
+// SetMany sets the value of Many.
+func (s *PatchV2MetadataReqItemsItem) SetMany(val OptPatchV2MetadataReqItemsItemMany) {
+	s.Many = val
+}
+
+// Slots declared as a list, by name.
+type PatchV2MetadataReqItemsItemMany map[string][]string
+
+func (s *PatchV2MetadataReqItemsItemMany) init() PatchV2MetadataReqItemsItemMany {
+	m := *s
+	if m == nil {
+		m = map[string][]string{}
+		*s = m
+	}
+	return m
+}
+
+// Slots declared as one value, by name.
+type PatchV2MetadataReqItemsItemOne map[string]string
+
+func (s *PatchV2MetadataReqItemsItemOne) init() PatchV2MetadataReqItemsItemOne {
 	m := *s
 	if m == nil {
 		m = map[string]string{}
@@ -3134,12 +3333,16 @@ type V2ItemSummary struct {
 	Tags    []string  `json:"tags"`
 	// The declared slots this item holds a readable value for, by name. a slot declared as one value has
 	// one entry.
-	Slots     V2ItemSummarySlots `json:"slots"`
-	Checklist V2Checklist        `json:"checklist"`
-	Progress  OptV2Progress      `json:"progress"`
-	Needs     []V2Need           `json:"needs"`
-	Flags     []V2Flag           `json:"flags"`
-	Git       OptV2GitMark       `json:"git"`
+	Slots V2ItemSummarySlots `json:"slots"`
+	// The fields a structured edit cannot change until the file is repaired: tags or a declared slot
+	// whose value cannot be read, or all of them when index.md or its frontmatter cannot be. the item
+	// read says why. absent when there are none.
+	UnreadableFields []string      `json:"unreadableFields"`
+	Checklist        V2Checklist   `json:"checklist"`
+	Progress         OptV2Progress `json:"progress"`
+	Needs            []V2Need      `json:"needs"`
+	Flags            []V2Flag      `json:"flags"`
+	Git              OptV2GitMark  `json:"git"`
 }
 
 // GetTitle returns the value of Title.
@@ -3175,6 +3378,11 @@ func (s *V2ItemSummary) GetTags() []string {
 // GetSlots returns the value of Slots.
 func (s *V2ItemSummary) GetSlots() V2ItemSummarySlots {
 	return s.Slots
+}
+
+// GetUnreadableFields returns the value of UnreadableFields.
+func (s *V2ItemSummary) GetUnreadableFields() []string {
+	return s.UnreadableFields
 }
 
 // GetChecklist returns the value of Checklist.
@@ -3235,6 +3443,11 @@ func (s *V2ItemSummary) SetTags(val []string) {
 // SetSlots sets the value of Slots.
 func (s *V2ItemSummary) SetSlots(val V2ItemSummarySlots) {
 	s.Slots = val
+}
+
+// SetUnreadableFields sets the value of UnreadableFields.
+func (s *V2ItemSummary) SetUnreadableFields(val []string) {
+	s.UnreadableFields = val
 }
 
 // SetChecklist sets the value of Checklist.
@@ -3650,7 +3863,8 @@ type V2Project struct {
 	Queue []V2Lane `json:"queue"`
 	Order V2Order  `json:"order"`
 	// All current items keyed by directory slug.
-	Items V2ProjectItems `json:"items"`
+	Items      V2ProjectItems `json:"items"`
+	Vocabulary V2Vocabulary   `json:"vocabulary"`
 	// The filter terms worth offering for this project, each ready to put in an expression: each field's
 	// values, suggested or in use, then the conditions.
 	Terms []string `json:"terms"`
@@ -3689,6 +3903,11 @@ func (s *V2Project) GetOrder() V2Order {
 // GetItems returns the value of Items.
 func (s *V2Project) GetItems() V2ProjectItems {
 	return s.Items
+}
+
+// GetVocabulary returns the value of Vocabulary.
+func (s *V2Project) GetVocabulary() V2Vocabulary {
+	return s.Vocabulary
 }
 
 // GetTerms returns the value of Terms.
@@ -3756,6 +3975,11 @@ func (s *V2Project) SetItems(val V2ProjectItems) {
 	s.Items = val
 }
 
+// SetVocabulary sets the value of Vocabulary.
+func (s *V2Project) SetVocabulary(val V2Vocabulary) {
+	s.Vocabulary = val
+}
+
 // SetTerms sets the value of Terms.
 func (s *V2Project) SetTerms(val []string) {
 	s.Terms = val
@@ -3799,6 +4023,7 @@ func (s *V2Project) SetFlags(val []V2Flag) {
 func (*V2Project) deleteV2ItemRes()       {}
 func (*V2Project) getV2ProjectRes()       {}
 func (*V2Project) patchV2FieldsRes()      {}
+func (*V2Project) patchV2MetadataRes()    {}
 func (*V2Project) placeV2ItemRes()        {}
 func (*V2Project) removeV2FilterRes()     {}
 func (*V2Project) renameV2FilterRes()     {}
@@ -4290,7 +4515,7 @@ func (s *V2View) UnmarshalText(data []byte) error {
 }
 
 // The fields the project declares, from docs/future/.ranger/metadata.yaml over the shared ~/.
-// config/ranger/metadata.yaml, read with the item.
+// config/ranger/metadata.yaml, read with the item or the project that carries them.
 // Ref: #/components/schemas/v2Vocabulary
 type V2Vocabulary struct {
 	// Suggested tags. absent when no list is declared, and empty when an empty one is.

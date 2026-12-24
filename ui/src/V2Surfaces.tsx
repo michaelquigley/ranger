@@ -1,6 +1,7 @@
 import { DndContext, DragOverlay, MeasuringStrategy } from "@dnd-kit/core";
-import type { MouseEvent, ReactNode } from "react";
-import type { V2Flag, V2ItemSummary, V2Lane, V2Need, V2Order, V2Project } from "./api";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import type { V2Flag, V2ItemSummary, V2Lane, V2Need, V2Order, V2Outcome, V2Project } from "./api";
+import { batchOf, type Batch, type BatchDraft } from "./batch";
 import { lanesFor, tally, matchingItems, type Shown } from "./expression";
 import { labelColor, sortedTags } from "./labels";
 import { followLink } from "./nav";
@@ -17,6 +18,7 @@ import {
   progressText,
   verdictText,
 } from "./v2";
+import { BatchForm, Marks } from "./V2Batch";
 import { useDragItem, useLaneDrop, useViewDrag } from "./V2Drag";
 import { useQueuePicks } from "./V2Picks";
 import type { Neighbor } from "./v2drag";
@@ -109,7 +111,8 @@ function V2Card({ slug, shown, at, narrow }: ItemProps) {
 
 // Live is what a card in its lane has and the copy under the pointer does not:
 // somewhere for its links to go and its values to narrow.
-type Live = { project: string; narrow: Narrow };
+// Without narrow its values are only shown.
+type Live = { project: string; narrow?: Narrow };
 type FaceProps = { slug: string; item: V2ItemSummary; fields: string[]; live?: Live };
 
 // CardFace is the card's presentation alone, shared by the card in its
@@ -285,31 +288,87 @@ export function ItemLink({ project, slug, data }: { project: string; slug: strin
   );
 }
 
+// QueueView is the lanes as one table, whose rows can be picked to copy or to
+// edit together. while the metadata form is open the view shows the queue the
+// form opened on, with the draft's changes marked in the picked rows and a
+// column for each edited field, and nothing else can move it.
 export function QueueView({ shown: live, actions, narrow }: ViewProps) {
-  const { shown, active, at, dndProps } = useViewDrag("queue", live, actions);
+  const { shown: current, settle, active, at, dndProps } = useViewDrag("queue", live, actions);
+  const [draft, setDraft] = useState<BatchDraft | null>(null);
+  const editing = draft !== null;
+  const shown = draft?.shown ?? current;
   const project = shown.project;
   const dragged = active ? itemOf(project.items, active) : undefined;
   const displayed = lanesFor(shown, "queue");
   const lanes = active ? project.queue : displayed;
-  const picks = useQueuePicks(shown, displayed);
+  const pencil = useRef<HTMLButtonElement>(null);
+  const picks = useQueuePicks(shown, displayed, editing, open, pencil);
+  const batch = draft ? batchOf(draft) : undefined;
+  const extra = draft ? draft.instructions.map(({ field }) => field.name).filter((name) => !shown.fields.includes(name)) : [];
+  const table = extra.length > 0 ? { ...shown, fields: [...shown.fields, ...extra] } : shown;
+
+  const holdDraft = actions.holdDraft;
+  useEffect(() => {
+    holdDraft(editing);
+    return () => holdDraft(false);
+  }, [editing, holdDraft]);
+  // cancel gives the focus back to the pencil, so Escape again clears the picks.
+  const cancelled = useRef(false);
+  useEffect(() => {
+    if (!editing && cancelled.current) pencil.current?.focus();
+    cancelled.current = false;
+  }, [editing]);
+
+  function open() {
+    const chosen = picks.selection.flatMap((slug) => {
+      const item = itemOf(project.items, slug);
+      return item ? [{ slug, item }] : [];
+    });
+    setDraft({ shown, picks: chosen, instructions: [] });
+  }
+  // a success keeps the rows, on the write's own project, until the filter
+  // has answered for it, as a drop does.
+  const answered = (outcome: V2Outcome, changed: number) => {
+    setDraft(null);
+    picks.clear();
+    actions.apply(outcome, `${changed} ${changed === 1 ? "item" : "items"} updated`);
+    if (outcome.kind === "ok") settle({ ...shown, project: outcome.project });
+  };
+
   return (
     <>
       <OrderStatus order={project.order} />
+      {draft && batch && (
+        <BatchForm
+          draft={draft}
+          batch={batch}
+          api={actions.api}
+          onChange={(instructions) => setDraft({ ...draft, instructions })}
+          onAnswer={(outcome) => answered(outcome, batch.changed)}
+          onCancel={() => {
+            cancelled.current = true;
+            setDraft(null);
+          }}
+        />
+      )}
       <DndContext measuring={{ droppable: { strategy: MeasuringStrategy.Always } }} {...dndProps}>
         <div className="v2-body" onKeyDown={(e) => {
-          if (e.key === "Escape" && !active && picks.controls) picks.clear();
+          if (e.key === "Escape" && !active && !editing) picks.clear();
         }}>
-          <table className={picks.controls ? "v2-table queue-table picking" : "v2-table queue-table"}>
+          <table className={picks.controls || editing ? "v2-table queue-table picking" : "v2-table queue-table"}>
             <thead>
               <tr>
-                <th><span>item</span>{picks.controls}</th>
-                {shown.fields.map((field) => (
+                <th>
+                  {picks.headerBox}
+                  {picks.controls || <span>item</span>}
+                </th>
+                {table.fields.map((field) => (
                   <th key={field}>{field}</th>
                 ))}
               </tr>
             </thead>
             {lanes.map((lane) => (
-              <QueueLane key={lane.state} lane={lane} shown={shown} at={at} narrow={narrow} pick={picks.box} />
+              <QueueLane key={lane.state} lane={lane} shown={table} at={at} narrow={editing ? undefined : narrow} pick={picks.box} batch={batch} />
             ))}
           </table>
         </div>
@@ -325,9 +384,11 @@ export function QueueView({ shown: live, actions, narrow }: ViewProps) {
   );
 }
 
-type PickBox = { pick: (slug: string) => ReactNode };
+// Picking is what a row shows of the picks: its box, and the changes a batch
+// previews on it. the view's values do not narrow it while there is a batch.
+type Picking = { pick: (slug: string) => ReactNode; batch?: Batch; narrow?: Narrow };
 
-function QueueLane({ lane, shown, at, narrow, pick }: LaneProps & PickBox) {
+function QueueLane({ lane, shown, at, narrow, pick, batch }: Omit<LaneProps, "narrow"> & Picking) {
   const ref = useLaneDrop(lane.state);
   const items = matchingItems(shown, lane);
   return (
@@ -340,15 +401,15 @@ function QueueLane({ lane, shown, at, narrow, pick }: LaneProps & PickBox) {
         </th>
       </tr>
       {items.map((slug) => (
-        <QueueRow key={slug} slug={slug} shown={shown} at={at} narrow={narrow} pick={pick} />
+        <QueueRow key={slug} slug={slug} shown={shown} at={at} narrow={narrow} pick={pick} batch={batch} />
       ))}
     </tbody>
   );
 }
 
-function QueueRow({ slug, shown, at, narrow, pick }: ItemProps & PickBox) {
+function QueueRow({ slug, shown, at, narrow, pick, batch }: Omit<ItemProps, "narrow"> & Picking) {
   const data = shown.project;
-  const drag = useDragItem(slug);
+  const drag = useDragItem(slug, batch !== undefined);
   const item = itemOf(data.items, slug);
   if (!item) return null;
   const git = gitTitle(item);
@@ -366,11 +427,14 @@ function QueueRow({ slug, shown, at, narrow, pick }: ItemProps & PickBox) {
         {git && <span className="sr-only">{git}</span>}
         <Flags flags={item.flags} />
       </td>
-      {shown.fields.map((field) => (
-        <td key={field}>
-          <RowField field={field} slug={slug} item={item} live={{ project: data.project, narrow }} />
-        </td>
-      ))}
+      {shown.fields.map((field) => {
+        const marks = batch?.previews.get(slug)?.get(field);
+        return (
+          <td key={field}>
+            {marks ? <Marks field={field} marks={marks} /> : <RowField field={field} slug={slug} item={item} live={{ project: data.project, narrow }} />}
+          </td>
+        );
+      })}
     </tr>
   );
 }

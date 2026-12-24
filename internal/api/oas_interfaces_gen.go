@@ -37,6 +37,10 @@ type PatchV2FieldsRes interface {
 	patchV2FieldsRes()
 }
 
+type PatchV2MetadataRes interface {
+	patchV2MetadataRes()
+}
+
 type PlaceV2ItemRes interface {
 	placeV2ItemRes()
 }

@@ -20,12 +20,13 @@ import { addressOf, embedded } from "./where";
 // resolve every outcome through apply. capture keeps a validation
 // refusal or collision in its modal and passes the rest. the item page's two editors
 // pass it only a successful save; on a conflict or refusal the editor shows
-// the message inline and keeps the draft open. holdDraft is the item page
-// saying an editor is open, so a failed refresh shows beside it instead of
-// unmounting it.
+// the message inline and keeps the draft open. the queue's metadata form keeps
+// a refusal and passes the rest. done is what a success has to say for itself.
+// holdDraft is an open editor saying so: a failed refresh then shows beside it
+// instead of unmounting it, and the view's filter is left as it is.
 export type V2Actions = {
   api: V2Api;
-  apply: (outcome: V2Outcome) => boolean;
+  apply: (outcome: V2Outcome, done?: string) => boolean;
   holdDraft: (held: boolean) => void;
 };
 
@@ -68,6 +69,7 @@ export function V2Shell({ project }: { project: string }) {
   const [data, setData] = useState<V2Project | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [draftOpen, setDraftOpen] = useState(false);
   // A poll already in flight must not overwrite a fresh mutation response,
@@ -123,7 +125,8 @@ export function V2Shell({ project }: { project: string }) {
   // reloads; a refusal or a fault shows the outcome's message verbatim and
   // reloads, so nothing optimistic is left standing.
   const apply = useCallback(
-    (outcome: V2Outcome): boolean => {
+    (outcome: V2Outcome, done?: string): boolean => {
+      setDone(outcome.kind === "ok" && done ? done : null);
       switch (outcome.kind) {
         case "ok":
           writes.current++;
@@ -219,12 +222,18 @@ export function V2Shell({ project }: { project: string }) {
           {notice}
         </div>
       )}
+      {done && (
+        <div className="notice notice-done" role="status" onClick={() => setDone(null)}>
+          {done}
+        </div>
+      )}
       {indexError && <div className="refresh-error">project list: {indexError}</div>}
       {loadError && data && draftOpen && <div className="refresh-error">{loadError}</div>}
       {view && (
         <ViewFilter
           key={view}
           view={view}
+          held={draftOpen}
           working={{ text: expression, foundation }}
           goTo={goTo}
           saved={data?.savedFilters}

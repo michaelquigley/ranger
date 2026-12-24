@@ -84,7 +84,7 @@ export function withEntry(list: string[], text: string): string[] {
   return [...list, value];
 }
 
-function sameList(a: string[], b: string[]): boolean {
+export function sameList(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 

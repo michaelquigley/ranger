@@ -6,7 +6,9 @@ Do all three in one pass. With `no:milestone` in the filter, the first change al
 
 ## From a pick to a change
 
-Use the existing v2 Queue picks, including Shift-click across lanes. The pencil comes after the two copy icons and before cancel. Give it the same size and weight as its neighbors, with **Edit metadata** on hover and as its accessible name. One picked item is enough.
+Use the existing v2 Queue picks, including Shift-click across lanes. To work on a filtered set, check **Select all visible items** beside **item** in the header. Keep this box visible above the row boxes. A dash means some are picked. Click to pick the rest across all visible lanes. Click a checked box in the header to clear the picks. Narrowing the filter drops hidden picks. Widening it leaves new rows unpicked.
+
+The pencil comes after the two copy icons and before cancel. Give it the same size and weight as its neighbors, with **Edit metadata** on hover and as its accessible name. One picked item is enough.
 
 Press the pencil to open a small form above the rows. Keep the count and the picked rows in view. The form opens with no changes and the available fields ready to pick. Choosing one adds a row and focuses its input. Use **+ add field** to bring up the remaining choices. Each field gets one row.
 

@@ -12,7 +12,6 @@ import {
   withoutField,
   type Baseline,
   type Draft,
-  type Field,
   type FieldDraft,
 } from "./editor";
 import type { V2Actions } from "./V2Shell";
@@ -33,13 +32,13 @@ function refusalText(outcome: Exclude<V2Outcome, { kind: "ok" }>): string {
   return outcome.kind === "conflict" ? conflictText : outcome.message;
 }
 
-function messageOf(err: unknown): string {
+export function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
 // useInFlight lets one request run at a time: while it runs the draft is
 // read-only and a second submission is dropped.
-function useInFlight(): [boolean, (run: () => Promise<void>) => Promise<void>] {
+export function useInFlight(): [boolean, (run: () => Promise<void>) => Promise<void>] {
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const guard = async (run: () => Promise<void>) => {
@@ -186,7 +185,7 @@ export function StructuredEditor({
           if (!draft.fields[i].shown) return null;
           return (
             <div key={field.name} className="editor-field">
-              <label className="meta-label" htmlFor={fieldId(field)}>
+              <label className="meta-label" htmlFor={fieldId(field.name)}>
                 {field.name}
               </label>
               {field.malformed ? (
@@ -198,6 +197,11 @@ export function StructuredEditor({
                     draft={draft.fields[i]}
                     busy={busy}
                     autoFocus={added === i}
+                    placeholder={field.name === "tags" ? "add tag" : field.many ? "add value" : "value"}
+                    suggest={(typed) => suggestionsFor(field, draft.fields[i], typed).map((value) => ({ value }))}
+                    onTake={(value) =>
+                      setDraft((d) => withField(d, i, field.many ? { list: withEntry(d.fields[i].list, value), text: "" } : { text: value }))
+                    }
                     onChange={(change) => setDraft((d) => withField(d, i, change))}
                   />
                   <button
@@ -266,33 +270,44 @@ export function StructuredEditor({
 
 // a slot can be called body, so the fields' ids are kept apart from the
 // form's own.
-const fieldId = (field: Field) => `editor-field-${field.name}`;
+export const fieldId = (name: string) => `editor-field-${name}`;
 
 // FieldValue is one field's value: a single input, or a list's entries with
-// their remove buttons and an entry box that Enter adds from. the project's
-// suggestions open under the input while it has the focus. they float, so
+// their remove buttons and an entry box that Enter adds from. suggest gives
+// the values to offer for what has been typed, each with a note beside it if
+// it has one. they open under the input while it has the focus, and float, so
 // opening and closing them moves nothing a press might be landing on. as in
-// the filter line, Enter takes one only once the arrows have picked it.
-function FieldValue({
+// the filter line, Enter takes one only once the arrows have picked it. the
+// queue's form over several items uses it too, and says how a value reads.
+export function FieldValue({
   field,
   draft,
   busy,
   autoFocus,
+  placeholder,
+  suggest,
+  show = (value) => value,
+  onTake,
   onChange,
 }: {
-  field: Field;
-  draft: FieldDraft;
+  // declared is what an entry is marked "item only" against.
+  field: { name: string; many: boolean; declared?: string[] };
+  draft: Pick<FieldDraft, "list" | "text">;
   busy: boolean;
   autoFocus: boolean;
-  onChange: (change: Partial<FieldDraft>) => void;
+  placeholder: string;
+  suggest: (typed: string) => { value: string; note?: string }[];
+  show?: (value: string) => string;
+  onTake: (value: string) => void;
+  onChange: (change: { list?: string[]; text?: string }) => void;
 }) {
   const [open, setOpen] = useState(false);
   // typed is what narrows the suggestions: nothing until a key is pressed, so
   // a single value shows its alternatives on focus.
   const [typed, setTyped] = useState("");
   const [picked, setPicked] = useState(-1);
-  const id = fieldId(field);
-  const offered = open && !busy ? suggestionsFor(field, draft, typed) : [];
+  const id = fieldId(field.name);
+  const offered = open && !busy ? suggest(typed) : [];
 
   const offer = (show: boolean) => {
     setOpen(show);
@@ -300,7 +315,7 @@ function FieldValue({
     setPicked(-1);
   };
   const take = (value: string) => {
-    onChange(field.many ? { list: withEntry(draft.list, value), text: "" } : { text: value });
+    onTake(value);
     offer(field.many);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -310,8 +325,11 @@ function FieldValue({
       else setPicked((at) => Math.max(-1, Math.min(offered.length - 1, at + (e.key === "ArrowDown" ? 1 : -1))));
     } else if (e.key === "Enter" && !busy) {
       e.preventDefault();
-      if (picked >= 0 && picked < offered.length) take(offered[picked]);
-      else if (field.many) take(draft.text);
+      if (picked >= 0 && picked < offered.length) take(offered[picked].value);
+      else if (field.many) {
+        onChange({ list: withEntry(draft.list, draft.text), text: "" });
+        offer(true);
+      }
     } else if (e.key === "Escape" && offered.length > 0) {
       e.stopPropagation();
       offer(false);
@@ -323,11 +341,11 @@ function FieldValue({
       {field.many &&
         draft.list.map((value) => (
           <span key={value} className="entry">
-            <span className="meta-mono">{value}</span>
+            <span className="meta-mono">{show(value)}</span>
             {itemOnly(value, field.declared) && <span className="item-only">item only</span>}
             <button
               className="text-button"
-              aria-label={`remove ${value}`}
+              aria-label={`remove ${show(value)}`}
               disabled={busy}
               onClick={() => onChange({ list: draft.list.filter((v) => v !== value) })}
             >
@@ -349,7 +367,7 @@ function FieldValue({
           aria-activedescendant={picked >= 0 && picked < offered.length ? `${id}-value-${picked}` : undefined}
           value={draft.text}
           readOnly={busy}
-          placeholder={field.name === "tags" ? "add tag" : field.many ? "add value" : "value"}
+          placeholder={placeholder}
           onFocus={() => offer(true)}
           onBlur={() => offer(false)}
           onChange={(e) => {
@@ -363,15 +381,16 @@ function FieldValue({
         {offered.length > 0 && (
           // a press in it leaves the caret in the input.
           <ul id={`${id}-values`} role="listbox" aria-label={`${field.name} suggestions`} onMouseDown={(e) => e.preventDefault()}>
-            {offered.map((value, i) => (
+            {offered.map(({ value, note }, i) => (
               <li key={value} id={`${id}-value-${i}`} role="option" aria-selected={i === picked} onClick={() => take(value)}>
-                {value}
+                {show(value)}
+                {note && <span className="note"> {note}</span>}
               </li>
             ))}
           </ul>
         )}
       </span>
-      {!field.many && itemOnly(draft.text.trim(), field.declared) && <span className="item-only">item only</span>}
+      {!field.many && [draft.text, draft.text.trim()].every((value) => itemOnly(value, field.declared)) && <span className="item-only">item only</span>}
     </div>
   );
 }

@@ -5,6 +5,8 @@ import { choose, columnOn, detached, lineOf, opening, retyped, type Working } fr
 
 type FilterProps = {
   view: V2View;
+  // held is a draft open over the view, which the filter must not change.
+  held: boolean;
   // working is the address's filter, as typed, and the saved filter it stands
   // on when there is one.
   working: Working;
@@ -36,7 +38,7 @@ const optionId = (i: number) => `view-filter-term-${i}`;
 // selection until something is typed after it, then fold down to the name, and
 // a click unfolds them. editing inside them, or editing the fields, makes the
 // whole line ordinary text again, a copy the name has no part in.
-export function ViewFilter({ view, working, goTo, saved, filterApi, apply, onRenamed, terms, displayNames, count, error }: FilterProps) {
+export function ViewFilter({ view, held, working, goTo, saved, filterApi, apply, onRenamed, terms, displayNames, count, error }: FilterProps) {
   const { foundation } = working;
   const text = lineOf(working);
   // selection is what the brackets hold. a saved list of fields has none.
@@ -147,7 +149,7 @@ export function ViewFilter({ view, working, goTo, saved, filterApi, apply, onRen
   const named = (name: string) => saved?.entries.some((e) => e.name === name);
 
   return (
-    <div className="view-filter">
+    <div className="view-filter" inert={held}>
       {saved && saved.entries.length > 0 && (
         <SavedNames
           saved={saved}

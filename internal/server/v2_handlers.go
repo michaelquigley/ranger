@@ -52,6 +52,7 @@ func loadV2Project(root future.Location, name string) (*v2.Snapshot, *api.V2Proj
 		Queue:        wireV2Lanes(snap.Project.Queue),
 		Order:        wireV2Order(snap.Order, git),
 		Items:        make(api.V2ProjectItems, len(snap.Items)),
+		Vocabulary:   wireV2Vocabulary(snap),
 		Terms:        snap.FilterTerms(),
 		FieldNames:   filter.Fields(snap.Vocabulary),
 		LaneOptions:  filter.LaneOptions(),
@@ -61,7 +62,7 @@ func loadV2Project(root future.Location, name string) (*v2.Snapshot, *api.V2Proj
 		Flags:        wireV2Flags(snap.Project.Flags),
 	}
 	for slug, item := range snap.Items {
-		out.Items[slug] = wireV2Summary(item, snap.Project.Items[slug], wireV2Git(git.Known, git.Items[slug]))
+		out.Items[slug] = wireV2Summary(item, snap.Project.Items[slug], snap.Vocabulary, wireV2Git(git.Known, git.Items[slug]))
 	}
 	return snap, out, nil
 }
@@ -89,7 +90,7 @@ func (s *Server) GetV2Item(_ context.Context, params api.GetV2ItemParams) (api.G
 	summary := snap.Project.Items[params.Slug]
 	out := &api.V2Item{
 		Content: string(item.Raw), Hash: item.Hash,
-		Summary:    wireV2Summary(item, summary, wireV2Git(git.Known, git.Items[params.Slug])),
+		Summary:    wireV2Summary(item, summary, snap.Vocabulary, wireV2Git(git.Known, git.Items[params.Slug])),
 		Vocabulary: wireV2Vocabulary(snap),
 		LinksOut:   append([]string{}, summary.LinksOut...), LinksIn: append([]string{}, summary.LinksIn...),
 		Tasks:     make([]api.V2Task, 0, len(item.Tasks)),

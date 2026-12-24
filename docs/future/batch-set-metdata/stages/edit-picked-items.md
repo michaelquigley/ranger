@@ -1,5 +1,7 @@
 ---
 title: Edit metadata on picked Queue items
+status: built
+terminus: not_clean 1a0932a80839
 ---
 
 # Stage 1
@@ -52,3 +54,16 @@ Disable Apply during submission. Only a validation refusal keeps the draft open,
 - In Vitest compare the preview, count and exact request. Include a no-op, a mixed list, a malformed field and free text. Replace tags with `[story, epic]` and check that order on screen and in the request.
 - Extend the Queue picks in `checks/embed.mjs`. Try the example across lanes with a hidden neighbor and a column missing from the view. Check cancel, one Apply and the actual files. Under `no:milestone`, assign B and C a milestone. Both should disappear while an unpicked match stays visible. Exercise a real Apply from a mounted host pane too.
 - Update `docs/current/{v2-convention,workspace-and-cli,api,ui-and-serve}.md` and `CHANGELOG.md` under Unreleased. Run `unfurl -i` on each Markdown edit, `make test`, `make checks` and Terminus. Bring findings to Michael under the project's review rules.
+
+## Review
+
+Terminus `1a0932a80839` is `not_clean` on two blocking findings, both vetoed by Michael on 2026-12-24. The review is closed with no further round.
+
+- `batch-list-edit-drops-retained-comments`: the `comments-in-touched-frontmatter` ruling extends to batch edits, including retained list entries.
+- `batch-guard-reread-skips-lstat`: the existing best-effort symlink and hash guards stay. No additional checks for filesystem changes during a batch.
+
+## Select all
+
+Michael requested **Select all visible items** while trying the editor. The Queue header now picks across the displayed lanes for both copy and edit. `make test` passed and `make checks` passed all 586 checks in Chromium. The three-item Apply used the header checkbox with Inbox hidden.
+
+Terminus reviewed the follow-up paths only. Reviews `3029829f4445` and `168c080695f2` were clean. The naming and test description advisories were taken. The stage verdict above records the original batch review.

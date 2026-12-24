@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+FEATURE: **Edit metadata on several Queue items at once.** Pick individual rows or filter the Queue and check the box beside **item** to select all visible rows across lanes. Press the pencil beside the copy buttons. Set, add, remove, replace or clear any number of fields together, and see the result in the rows before you apply it. Every item is checked before the first write, so a file that changed in the meantime stops the whole edit.
+
 ## v0.2.0
 
 Ranger's [v2 roadmap convention](docs/current/v2-convention.md) gives each item its own directory. A quick note in Inbox can grow into a design and a plan, with each stage of the work recorded alongside it. Existing roadmaps stay on v1 until you [adopt v2](docs/current/v2-convention.md#adopting-v2-in-a-project), one project at a time.

@@ -4,8 +4,9 @@
 //   node checks/embed.mjs       with ui/dist already built
 //
 // it builds a scratch binary from this tree (go build, never go install),
-// makes ten disposable git checkouts, alpha (v1, the server's default),
-// bravo, echo, foxtrot, golf, hotel, india, juliet and kilo (v2) and charlie (v1), and runs `ranger serve --config` over them
+// makes eleven disposable git checkouts, alpha (v1, the server's default),
+// bravo, echo, foxtrot, golf, hotel, india, juliet, kilo and lima (v2)
+// and charlie (v1), and runs `ranger serve --config` over them
 // with the config in scratch. a small Node server plays mega: it serves
 // checks/host.html and maps /ranger/{id}/ onto Ranger, giving each project
 // its own module URL. it passes only the embedded build, that project's
@@ -20,7 +21,8 @@
 // drags with their answers lost, then charlie's failed convention read,
 // then echo's shared order dragged in standalone Ranger, whole and filtered,
 // then foxtrot's filters against the command line's, then juliet's items read
-// and acted on, then the fields kilo's filters list, then standalone again. lines marked OBSERVED are measurements, not pass/fail steps, and
+// and acted on, then kilo's layouts and Queue picks, lima's batch metadata
+// edits and finally standalone again. lines marked OBSERVED are measurements, not pass/fail steps, and
 // shots/ in the scratch directory holds screenshots of the embedded views
 // for a look by eye.
 //
@@ -215,8 +217,25 @@ const kilo = project("kilo", {
   [itemRel("west")]: filterItem("West", "state: pending\ntags: [defect]\nsubsystem: [ui]", "Left."),
   [itemRel("jot")]: filterItem("Jot", "state: inbox", "- [x] one\n- [ ] two"),
 });
-const roots = [alpha, bravo, charlie, echo, foxtrot, golf, hotel, india, juliet, kilo];
-const served = "alpha:true bravo:true charlie:true echo:true foxtrot:true golf:true hotel:true india:true juliet:true kilo:true";
+// lima has the design's example for the metadata form, atlas, beam and crest,
+// with a neighbor its filter hides, one nobody picks and one to repair.
+const limaFields = {
+  atlas: "state: building\ntags: [story, spike]\nmilestone: v0.1.x",
+  beam: "state: pending # soon\nx-owner: michael\ntags: [story]\nsubsystem: [cli]",
+  crest: "state: horizon\ntags: [epic, spike]\nsubsystem: [ui]",
+  dune: "state: inbox\ntags: [story]",
+  hush: "state: pending\ntags: [story, spike]\nmilestone: v0.1.x",
+  wrong: "state: horizon\ntags: [story]\nmilestone: v0.1.x\nsubsystem: ui",
+};
+const limaItem = (slug, fields = limaFields[slug]) => filterItem(slug[0].toUpperCase() + slug.slice(1), fields, `The ${slug} item.`);
+const lima = project("lima", {
+  "docs/future/.ranger/version.yaml": "version: 2\n",
+  [metadataRel]: "slots:\n  milestone:\n    one: [v0.1.x, v0.2]\n",
+  [orderRel]: "- hush\n- beam\n",
+  ...Object.fromEntries(Object.keys(limaFields).map((slug) => [itemRel(slug), limaItem(slug)])),
+});
+const roots = [alpha, bravo, charlie, echo, foxtrot, golf, hotel, india, juliet, kilo, lima];
+const served = roots.map((root) => `${path.basename(root)}:true`).join(" ");
 // status is git's porcelain lines, sorted.
 const status = (root) => git(root, "status", "--porcelain").split("\n").filter(Boolean).sort().join("\n");
 const read = (root, rel) => fs.readFileSync(path.join(root, rel), "utf8");
@@ -321,6 +340,7 @@ async function main() {
   await fields(page);
   await reading(page);
   await layouts(page);
+  await batching(page);
   await standalone(page, "after");
 
   check("the host refused no request", violations.length === 0, violations);
@@ -524,6 +544,7 @@ async function until(test, ms = 5000) {
 // a view's filter: its input, the slugs it leaves in view in order, and a
 // wait for them. a pane is an embedded view, or the page standalone.
 const filterBox = (pane) => pane.getByRole("combobox", { name: /^filter the/ });
+const selectAll = (pane) => pane.getByRole("checkbox", { name: "Select all visible items", exact: true });
 const listed = (pane) =>
   pane.locator(".card-link, tr.queue-row td:first-child > a.item-link").evaluateAll((els) => els.map((el) => decodeURIComponent(el.href.split("/i/")[1])));
 async function filteredTo(pane, want) {
@@ -800,9 +821,23 @@ async function embeddedV2(context, page) {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { async writeText(text) { window.picked = text; } } });
   });
   await pane.getByRole("checkbox", { name: "pick Lantern beacon two" }).click();
+  check("embedded: one pick puts a dash in the Queue header", await selectAll(pane).evaluate((el) => el.indeterminate));
   await pane.getByRole("button", { name: "Copy as plain text" }).click();
   check("embedded: a Queue pick gives the repository path", (await page.evaluate(() => window.picked)) === "docs/future/lantern-beacon-two/");
   await page.evaluate(() => delete navigator.clipboard);
+  // one Apply from the mounted pane, through the host's fetch, then put back
+  const two = read(bravo, itemRel("lantern-beacon-two"));
+  await pane.getByRole("checkbox", { name: "pick Lantern beacon two" }).click();
+  await pane.getByRole("button", { name: "Edit metadata" }).click();
+  await pane.locator(".batch-form").getByRole("button", { name: "subsystem", exact: true }).click();
+  await page.keyboard.type("ui");
+  await pane.locator(".marks ins", { hasText: "ui" }).waitFor();
+  await shot(page, "bravo-metadata-dark");
+  await pane.getByRole("button", { name: "apply", exact: true }).click();
+  await pane.getByText("1 item updated").waitFor();
+  check("embedded: metadata is applied to the picked item", read(bravo, itemRel("lantern-beacon-two")) === two.replace("beacon]\n", "beacon]\nsubsystem:\n  - ui\n"), read(bravo, itemRel("lantern-beacon-two")));
+  check("embedded: and went through the supplied fetch", (await page.evaluate(() => window.host.log)).filter((e) => e.method === "PATCH" && e.path.endsWith("/v2/metadata")).length === 1);
+  fs.writeFileSync(path.join(bravo, itemRel("lantern-beacon-two")), two);
   await page.evaluate(() => (location.hash = "#/r/7/queue?filter=beacon"));
   await filteredTo(pane, [...lanterns, "lantern-without-beacon"]);
   await filterBox(pane).press("End");
@@ -2012,7 +2047,7 @@ async function fields(page) {
   check("fields: its repair opens the file", (await page.locator(".page-editor").inputValue()) === read(hotel, itemRel("lamp")));
 
   await open("india", "lamp");
-  check("fields: the list is a list where it is declared one, and an empty value has no row", same(await rows(), ["tags", "subsystem"]) && (await page.locator(".entry .meta-mono").allTextContents()).join() === "story,ui,viewer", await rows());
+  check("fields: a many slot shows the list and an empty value has no row", same(await rows(), ["tags", "subsystem"]) && (await page.locator(".entry .meta-mono").allTextContents()).join() === "story,ui,viewer", await rows());
   check("fields: a value no list holds is marked", (await page.locator(".entry", { hasText: "viewer" }).locator(".item-only").count()) === 1 && (await page.locator(".entry", { hasText: "ui" }).locator(".item-only").count()) === 0);
   await value("subsystem").click();
   check("fields: focus offers what the item lacks", same(await offered(), ["cli"]), await offered());
@@ -2148,7 +2183,7 @@ async function layouts(page) {
   const idle = read(kilo, orderRel);
   const opacity = (title) => tick(title).evaluate((el) => getComputedStyle(el).opacity);
   await row("West").hover();
-  check("pick: only the hovered checkbox shows", (await opacity("West")) === "1" && (await opacity("South")) === "0");
+  check("pick: the header and the hovered row show their boxes", (await selectAll(page).evaluate((el) => getComputedStyle(el).opacity)) === "1" && (await opacity("West")) === "1" && (await opacity("South")) === "0");
   await tick("West").click();
   check("pick: now every checkbox shows", (await opacity("South")) === "1" && (await picks.innerText()).includes("1 selected"));
   await tick("East").click({ modifiers: ["Shift"] });
@@ -2184,6 +2219,22 @@ async function layouts(page) {
   check("pick: cancel leaves the clipboard and order alone", (await picks.count()) === 0 && (await copied()) === "docs/future/east/\ndocs/future/west/" && read(kilo, orderRel) === idle);
   const borders = await row("East").locator("td").evaluateAll((cells) => cells.map((cell) => getComputedStyle(cell).borderBottomColor));
   check("queue: only the lane heading has a rule", borders.every((c) => c === "rgba(0, 0, 0, 0)") && (await page.locator(".lane-title").first().evaluate((el) => getComputedStyle(el, "::after").height)) === "1px", borders);
+
+  const all = selectAll(page);
+  await all.click();
+  check("pick: the header picks every filtered row", (await all.isChecked()) && (await picks.innerText()).includes("2 selected"));
+  await box.fill("-Down | tags hide:inbox");
+  await filteredTo(page, ["north", "east", "west"]);
+  check("pick: widening the filter leaves new rows unpicked", (await all.evaluate((el) => el.indeterminate)) && !(await tick("North").isChecked()));
+  await all.press("Space");
+  await copy("plain text");
+  check("pick: completing the selection skips the hidden row and Inbox", (await copied()) === "docs/future/north/\ndocs/future/east/\ndocs/future/west/", await copied());
+  await all.click();
+  await all.click();
+  check("pick: the checked header clears the picks", !(await all.isChecked()) && (await picks.count()) === 0);
+  await box.fill("state:evaluating");
+  await filteredTo(page, []);
+  check("pick: an empty Queue disables the header box", (await all.isDisabled()) && !(await all.isChecked()));
 
   // the design's own filters. north and east say what each lists, in order.
   fs.writeFileSync(file, `${filters}defaults:\n  roadmap: Compact\n  queue: Overview\n`);
@@ -2481,6 +2532,203 @@ async function layouts(page) {
     });
     check(`${view}: clear shows the moved item in Inbox`, (await inbox.getByRole("link", { name: title, exact: true }).count()) === 1);
   }
+}
+
+// batching: the metadata form over picked queue rows, on lima in standalone
+// Ranger. compare the three-item example against the complete files.
+async function batching(page) {
+  const url = (expression) => `${ranger}/p/lima/queue?${new URLSearchParams({ filter: expression })}`;
+  const row = (title) => page.locator("tr.queue-row", { has: page.getByRole("link", { name: title, exact: true }) });
+  const tick = (title) => row(title).getByRole("checkbox");
+  const picks = page.locator(".pick-controls");
+  const form = page.locator(".batch-form");
+  const button = (name) => form.getByRole("button", { name, exact: true });
+  const apply = button("apply");
+  const says = () => form.getByRole("status").textContent();
+  const value = (name) => form.locator(`#editor-field-${name}`);
+  const focused = (name) => value(name).evaluate((el) => el === document.activeElement);
+  const offered = async () => (await form.locator("[role=option]").allTextContents());
+  const rows = () => form.getByLabel("field", { exact: true }).evaluateAll((els) => els.map((el) => el.value));
+  const headers = async () => (await page.locator("thead th").allTextContents()).join(" ");
+  // what a row previews, with its struck values in brackets.
+  const previewed = (title) =>
+    row(title).locator("td").evaluateAll((cells) =>
+      cells.slice(1).map((cell) => [...cell.querySelectorAll(".marks > *")].map((el) => (el.localName === "del" ? `[${el.textContent}]` : el.textContent)).join(" ")),
+    );
+  const files = () => Object.fromEntries(Object.keys(limaFields).map((slug) => [slug, read(lima, itemRel(slug))]));
+  const start = () => Object.fromEntries(Object.keys(limaFields).map((slug) => [slug, limaItem(slug)]));
+  const reset = () => Object.entries(start()).forEach(([slug, text]) => fs.writeFileSync(path.join(lima, itemRel(slug)), text));
+  const edit = async (...titles) => {
+    for (const title of titles) await tick(title).click();
+    await picks.getByRole("button", { name: "Edit metadata" }).click();
+    await form.waitFor();
+  };
+  const add = async (name) => {
+    if (!(await button(name).count())) await button("+ add field").click();
+    await button(name).click();
+  };
+  const patches = [];
+  page.on("request", (request) => request.method() === "PATCH" && patches.push(request.postDataJSON()));
+
+  // the example, across three lanes, with hush out of view and no column for
+  // the subsystem.
+  const view = "-hush -wrong | tags milestone";
+  await page.goto(url(view));
+  await filteredTo(page, ["atlas", "beam", "crest", "dune"]);
+  await tick("Atlas").click();
+  await tick("Crest").click({ modifiers: ["Shift"] });
+  const boxes = await picks.locator("button").evaluateAll((els) => els.map((el) => [el.title || el.textContent, el.offsetWidth, el.offsetHeight].join()));
+  check("batch: the pencil sits between the copies and cancel, the same size", /^Copy as markdown,(.*)\|Copy as plain text,\1\|Edit metadata,\1\|cancel,/.test(boxes.join("|")), boxes);
+  await shot(page, "batch-picked");
+  await picks.getByRole("button", { name: "Edit metadata" }).click();
+  check("batch: the form opens with the count, the fields and nothing to apply",
+    (await form.innerText()).startsWith("3 selected") && same(await form.locator(".add-field .meta-mono").allTextContents(), ["tags", "subsystem", "milestone"]) && (await rows()).length === 0 && (await apply.isDisabled()), await form.innerText());
+  const example = async () => {
+    await add("milestone");
+    await page.keyboard.type("v0.1.x");
+    await add("subsystem");
+    await page.keyboard.type("ui");
+    await page.keyboard.press("Enter");
+    await add("tags");
+    await form.getByLabel("what to do with tags").selectOption("remove");
+    await value("tags").click();
+  };
+  await add("milestone");
+  check("batch: a chosen field takes the caret and says who carries a value", (await focused("milestone")) && same(await offered(), ["v0.1.x on 1 of 3", "v0.2"]), await offered());
+  await page.keyboard.press("Escape");
+  check("batch: Escape closes the suggestions first", (await offered()).length === 0 && (await form.count()) === 1);
+  check("batch: a row with nothing in it holds Apply", (await apply.isDisabled()) && (await says()) === "0 of 3 will change", await says());
+  await button("drop the milestone change").click();
+  check("batch: a dropped row leaves nothing", (await rows()).length === 0 && (await form.locator(".marks").count()) === 0);
+  await example();
+  check("batch: Remove offers what the picks hold", same(await offered(), ["spike on 2 of 3", "story on 2 of 3", "epic on 1 of 3"]), await offered());
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  check("batch: an edited field with no column gets one", (await headers()) === "item tags milestone subsystem", await headers());
+  const preview = [await previewed("Atlas"), await previewed("Beam"), await previewed("Crest"), await previewed("Dune")];
+  check("batch: the rows show what will change", same(preview, [["story [spike]", "v0.1.x", "+ui"], ["story", "+v0.1.x", "cli +ui"], ["epic [spike]", "+v0.1.x", "ui"], ["", "", ""]]), preview);
+  check("batch: and the form counts them", (await says()) === "3 of 3 will change" && (await apply.isEnabled()), await says());
+  await shot(page, "batch-example");
+  check("batch: the picks and the filter are held", (await tick("Dune").isDisabled()) && (await page.locator(".view-filter[inert]").count()) === 1);
+  await pick(page, row("Dune"));
+  check("batch: and no row can be dragged", (await page.locator(".card-overlay").count()) === 0);
+  await page.mouse.up();
+  await row("Dune").locator(".tag-pill").click();
+  check("batch: nor does a value narrow the view", page.url() === url(view), page.url());
+
+  // cancel, then the same again for real
+  await button("cancel").click();
+  check("batch: cancel gives back the picks and writes nothing",
+    (await picks.innerText()).startsWith("3 selected") && (await headers()).endsWith("tags milestone") && same(files(), start()) && patches.length === 0, await picks.innerText());
+  await page.keyboard.press("Enter");
+  await form.waitFor();
+  await page.keyboard.press("Escape");
+  check("batch: Escape in the form does too", (await form.count()) === 0 && (await page.locator(".queue-pick:checked").count()) === 3);
+  await page.keyboard.press("Escape");
+  check("batch: and again clears the picks", (await picks.count()) === 0);
+  const visible = view + " hide:inbox";
+  await filterBox(page).fill(visible);
+  await filteredTo(page, ["atlas", "beam", "crest"]);
+  await selectAll(page).click();
+  await edit();
+  check("batch: the form holds the full selection", (await selectAll(page).isChecked()) && (await selectAll(page).isDisabled()));
+  await example();
+  await page.keyboard.type("spike");
+  await apply.click();
+  await page.getByText("3 items updated").waitFor();
+  const after = {
+    ...start(),
+    atlas: limaItem("atlas", "state: building\ntags:\n  - story\nmilestone: v0.1.x\nsubsystem:\n  - ui"),
+    beam: limaItem("beam", "state: pending # soon\nx-owner: michael\ntags: [story]\nsubsystem:\n  - cli\n  - ui\nmilestone: v0.1.x"),
+    crest: limaItem("crest", "state: horizon\ntags:\n  - epic\nsubsystem: [ui]\nmilestone: v0.1.x"),
+  };
+  check("batch: one Apply lands the example and nothing else", same(files(), after) && status(lima).split("\n").length === 3 && patches.length === 1, { files: files(), status: status(lima) });
+  check("batch: it named the picks in Queue order", same(patches[0].items.map((item) => item.slug), ["atlas", "beam", "crest"]), patches[0]);
+  await filteredTo(page, ["atlas", "beam", "crest"]);
+  check("batch: then the form, its column and the picks are gone", (await form.count()) === 0 && (await picks.count()) === 0 && !(await selectAll(page).isChecked()) && (await headers()) === "item tags milestone" && page.url() === url(visible), await headers());
+
+  // a replacement keeps the order entered, on screen and on disk
+  await edit("Crest");
+  await add("tags");
+  await form.getByLabel("what to do with tags").selectOption("replace");
+  await value("tags").click();
+  for (const tag of ["story", "epic"]) {
+    await page.keyboard.type(tag);
+    await page.keyboard.press("Enter");
+  }
+  check("batch: a replacement shows the resulting order", (await previewed("Crest"))[0] === "+story epic", await previewed("Crest"));
+  await apply.click();
+  await page.getByText("1 item updated").waitFor();
+  check("batch: and writes it", read(lima, itemRel("crest")).includes("tags:\n  - story\n  - epic\n"), read(lima, itemRel("crest")));
+
+  // assigned items leave a no:milestone view together, once it has answered
+  reset();
+  await page.goto(url("no:milestone"));
+  await filteredTo(page, ["beam", "crest", "dune"]);
+  await edit("Beam", "Crest");
+  await add("milestone");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  let letGo;
+  const gate = new Promise((resolve) => (letGo = resolve));
+  await page.route("**/v2/project?*", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await apply.click();
+  await page.getByText("2 items updated").waitFor();
+  check("batch: the rows stay until the filter answers", same(await listed(page), ["beam", "crest", "dune"]) && (await form.count()) === 0, await listed(page));
+  letGo();
+  await filteredTo(page, ["dune"]);
+  await page.unrouteAll({ behavior: "wait" });
+  check("batch: then both leave and the item nobody picked stays", ["beam", "crest"].every((slug) => read(lima, itemRel(slug)).includes("milestone: v0.1.x")) && read(lima, itemRel("dune")) === limaItem("dune"));
+
+  // a field that needs repair, asked for and not
+  await page.goto(url("| tags"));
+  await filteredTo(page, Object.keys(limaFields));
+  await edit("Wrong", "Atlas");
+  await add("subsystem");
+  await page.keyboard.type("cli");
+  check("batch: a field that cannot be read is named, and holds Apply", (await form.locator(".flag").innerText()).startsWith("Wrong: subsystem cannot be read") && (await apply.isDisabled()), await form.innerText());
+  await form.getByLabel("field", { exact: true }).selectOption("tags");
+  await page.keyboard.type("later");
+  check("batch: changing the field starts it fresh and leaves that one alone", same(await rows(), ["tags"]) && (await form.locator(".flag").count()) === 0 && (await apply.isEnabled()));
+
+  // the declaration changes under the draft, which stays to say why
+  await form.getByLabel("field", { exact: true }).selectOption("milestone");
+  await page.keyboard.type("v0.2");
+  const declared = read(lima, metadataRel);
+  const written = files();
+  fs.writeFileSync(path.join(lima, metadataRel), "slots:\n  milestone:\n    many: []\n");
+  await apply.click();
+  await form.locator(".local-notice").waitFor();
+  check("batch: a refusal keeps the draft and says why", (await form.locator(".local-notice").innerText()).includes("the other way") && (await value("milestone").inputValue()) === "v0.2" && same(files(), written));
+  fs.writeFileSync(path.join(lima, metadataRel), declared);
+  await button("cancel").click();
+  await picks.getByRole("button", { name: "cancel" }).click();
+
+  // a pick changed on disk since the form opened, then a request aborted before it reaches Ranger
+  const notice = page.locator(".notice");
+  await edit("Atlas", "Dune");
+  await add("tags");
+  await page.keyboard.type("later");
+  fs.appendFileSync(path.join(lima, itemRel("dune")), "\nBy hand.\n");
+  written.dune = read(lima, itemRel("dune"));
+  await apply.click();
+  await notice.waitFor();
+  check("batch: a stale pick refuses them all and closes the form", (await notice.innerText()).includes("changed on disk") && same(files(), written) && (await form.count()) === 0 && (await picks.count()) === 0, await notice.innerText());
+  await notice.click();
+  await page.waitForTimeout(300);
+  await edit("Atlas", "Dune");
+  await add("tags");
+  await page.keyboard.type("later");
+  await page.route("**/v2/metadata", (route) => route.abort());
+  const before = patches.length;
+  await apply.click();
+  await notice.waitFor();
+  check("batch: an aborted request reports an unknown result without a retry", (await notice.innerText()).includes("not known") && patches.length === before + 1 && (await form.count()) === 0, await notice.innerText());
+  await page.unrouteAll({ behavior: "wait" });
 }
 
 // cliSaved is what a view's --saved lists, or the bare command without a name.

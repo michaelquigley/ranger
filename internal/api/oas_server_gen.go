@@ -76,6 +76,17 @@ type Handler interface {
 	//
 	// PATCH /projects/{project}/v2/items/{slug}/fields
 	PatchV2Fields(ctx context.Context, req *PatchV2FieldsReq, params PatchV2FieldsParams) (PatchV2FieldsRes, error)
+	// PatchV2Metadata implements patchV2Metadata operation.
+	//
+	// One or more distinct items, each with the fields to change in the form patchV2Fields takes. an
+	// omitted field is untouched, and an item with its guard alone is checked and left as it is. every
+	// guard is checked and every patch prepared before the first write, so a 400 or a conflict found
+	// then leaves the whole batch untouched. the changed files are then written in the order given. a
+	// write that fails stops the rest, and its message names the items already updated and the one it
+	// stopped at.
+	//
+	// PATCH /projects/{project}/v2/metadata
+	PatchV2Metadata(ctx context.Context, req *PatchV2MetadataReq, params PatchV2MetadataParams) (PatchV2MetadataRes, error)
 	// PlaceV2Item implements placeV2Item operation.
 	//
 	// Rank an item beside a neighbor in the lane it is already in.

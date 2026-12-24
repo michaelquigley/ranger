@@ -358,6 +358,28 @@ export interface paths {
         patch: operations["patchV2Fields"];
         trace?: never;
     };
+    "/projects/{project}/v2/metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * patch tags and slots on several items, each under its own hash
+         * @description one or more distinct items, each with the fields to change in the form patchV2Fields takes. an omitted field is untouched, and an item with its guard alone is checked and left as it is. every guard is checked and every patch prepared before the first write, so a 400 or a conflict found then leaves the whole batch untouched. the changed files are then written in the order given. a write that fails stops the rest, and its message names the items already updated and the one it stopped at.
+         */
+        patch: operations["patchV2Metadata"];
+        trace?: never;
+    };
     "/projects/{project}/v2/items/{slug}/task": {
         parameters: {
             query?: never;
@@ -591,6 +613,7 @@ export interface components {
             items: {
                 [key: string]: components["schemas"]["v2ItemSummary"];
             };
+            vocabulary: components["schemas"]["v2Vocabulary"];
             /** @description the filter terms worth offering for this project, each ready to put in an expression: each field's values, suggested or in use, then the conditions. */
             terms: string[];
             /** @description the fields to offer after a filter's |: tags, the project's slots, progress and curation. */
@@ -670,6 +693,8 @@ export interface components {
             slots: {
                 [key: string]: string[];
             };
+            /** @description the fields a structured edit cannot change until the file is repaired: tags or a declared slot whose value cannot be read, or all of them when index.md or its frontmatter cannot be. the item read says why. absent when there are none. */
+            unreadableFields?: string[];
             checklist: components["schemas"]["v2Checklist"];
             progress?: components["schemas"]["v2Progress"];
             needs: components["schemas"]["v2Need"][];
@@ -757,7 +782,7 @@ export interface components {
             source: string;
             message: string;
         };
-        /** @description the fields the project declares, from docs/future/.ranger/metadata.yaml over the shared ~/.config/ranger/metadata.yaml, read with the item. */
+        /** @description the fields the project declares, from docs/future/.ranger/metadata.yaml over the shared ~/.config/ranger/metadata.yaml, read with the item or the project that carries them. */
         v2Vocabulary: {
             /** @description suggested tags. absent when no list is declared, and empty when an empty one is. */
             tags?: string[];
@@ -1421,6 +1446,42 @@ export interface operations {
                         [key: string]: string[];
                     };
                     body?: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["freshV2Project"];
+            400: components["responses"]["validationError"];
+            404: components["responses"]["notFound"];
+            409: components["responses"]["conflict"];
+            default: components["responses"]["serverError"];
+        };
+    };
+    patchV2Metadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: components["parameters"]["project"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        slug: string;
+                        expectedHash: string;
+                        tags?: string[];
+                        /** @description slots declared as one value, by name. */
+                        one?: {
+                            [key: string]: string;
+                        };
+                        /** @description slots declared as a list, by name. */
+                        many?: {
+                            [key: string]: string[];
+                        };
+                    }[];
                 };
             };
         };

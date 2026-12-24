@@ -221,6 +221,17 @@ Type a [filter](#filters) above the roadmap or the queue to narrow it. Each view
 
 To copy items from Queue, hover over a row or give it keyboard focus. Check the box by its title to reveal all the boxes. Shift-click to extend a pick across visible rows. **Copy as markdown** lists titles linked to `docs/future/<slug>/index.md`. **Copy as plain text** lists `docs/future/<slug>/` directories. Both use Queue order and paths relative to the project root. A successful copy, **cancel** or Escape clears the picks.
 
+To change metadata on several items at once, pick them in Queue and press the pencil beside the copy buttons. **Edit metadata** opens a form above the rows. Give each field to change one line, tags or any field the project declares, whether or not the view shows it.
+
+| Field | Starts with | Also offers |
+| --- | --- | --- |
+| One value, such as `milestone` | Set | Clear |
+| A list, `tags` included | Add | Remove, Replace, Clear |
+
+Set gives every pick the same value. Add appends the entries an item lacks, Remove takes out exact matches, and Replace gives every pick the whole list in the order entered. Clear takes the field off, and leaves one that is already empty or blank as written. Values are matched exactly, case included. The suggestions include what the picks already carry and on how many of them.
+
+The picked rows show the result before anything is written, with a plus on what is added and a strike through what goes. An edited field without a column gets one while the form is open. **apply** writes only the items that change, and the filter then decides what still belongs in view, so items given a milestone leave a `no:milestone` view together. **cancel** or Escape goes back to the picks. If a pick changed on disk after the form opened, nothing is written. A field that cannot be read is named, and it has to be repaired on its item first.
+
 Browser capture takes a title and an optional body and puts the item in the Inbox. Set its other fields from the pencil on the item page. The form shows the title, the fields the item has a value for, and the Markdown body. **+ add field** offers tags and the project's other slots. Suggestions open under a field as you enter it, and you can type any other value. In a list, Enter adds a value and × removes one. A value typed but not yet added is still saved. The × at the end of a row removes the field. A value missing from the project's suggestions carries a quiet “item only” label. Saving writes only the fields you changed, and only to the item. If a changed field's declaration was removed or switched between `one` and `many` meanwhile, the save is refused and your draft stays open. A field ranger cannot read, such as `subsystem: ui` where a list is declared, shows as written with the reason, and the form leaves it alone. Fix it with **edit raw markdown**, which opens the whole `index.md`. When the frontmatter cannot be read at all, the pencil opens the raw file directly with the reason. If the file changes on disk while you edit, the save is refused and your draft stays open. In a v1 project, quote a multiword capture title that begins with a command word, for example `ranger "queue follow-up"`. A quoted reserved word on its own still invokes the command.
 
 ## Adopting v2 in a project

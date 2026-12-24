@@ -129,6 +129,12 @@ textarea {
   cursor: pointer;
 }
 
+/* what a write did, as quiet as the view it changed */
+.notice-done {
+  background: var(--card);
+  border-color: var(--card-edge);
+}
+
 .board {
   display: flex;
   gap: 0.75rem;
@@ -1160,7 +1166,8 @@ div.requests {
   cursor: grab;
 }
 
-.queue-pick {
+.queue-pick,
+.queue-pick-all {
   position: absolute;
   left: 0.65rem;
   top: 0.65rem;
@@ -1184,15 +1191,10 @@ div.requests {
   background: var(--bg);
 }
 
-.queue-table.picking thead th:first-child > span {
-  visibility: hidden;
-}
-
 .pick-controls {
-  position: absolute;
-  inset: 0 auto 0 0.7rem;
   display: flex;
   align-items: center;
+  height: 1lh;
   gap: 0.25rem;
   white-space: nowrap;
   color: var(--text);
@@ -1218,6 +1220,109 @@ div.requests {
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
+}
+
+/* the form over the picked rows. it is outside the scrolling table, so the
+   count stays in view and the suggestions open over the rows. */
+.batch-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0 1rem 0.6rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--card-edge);
+  border-radius: 6px;
+  outline: none;
+  font-size: 0.85rem;
+}
+
+.batch-form ~ .v2-body .queue-row,
+.queue-pick:disabled,
+.queue-pick-all:disabled {
+  cursor: default;
+}
+
+.batch-count {
+  font-weight: 700;
+}
+
+.batch-form > p {
+  align-self: flex-start;
+  margin: 0;
+}
+
+.batch-row {
+  display: grid;
+  grid-template-columns: 9rem 6rem 1fr max-content;
+  gap: 0.8rem;
+  align-items: baseline;
+}
+
+.batch-row select {
+  min-width: 0;
+  padding: 0.1rem 0.2rem;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--card-edge);
+  border-radius: 4px;
+  font: 0.8rem var(--ranger-mono);
+}
+
+.batch-row .entry-field input {
+  border-color: var(--card-edge);
+}
+
+.batch-row > .text-button[aria-label] {
+  padding: 0 0.3rem;
+  color: var(--dim);
+}
+
+.batch-foot {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.batch-foot .add-field {
+  flex: 1;
+  border-top: 0;
+}
+
+.batch-foot > button:disabled {
+  color: var(--dim);
+  border-color: var(--card-edge);
+  opacity: 0.6;
+  cursor: default;
+}
+
+.view-filter[inert] {
+  opacity: 0.6;
+}
+
+/* the marks take the text's own colour, or the tag's, so they read in either
+   palette. */
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.6rem;
+}
+
+.marks ins {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.marks ins > span {
+  margin-left: 0.15rem;
+}
+
+.marks del {
+  text-decoration: none;
+}
+
+.marks del > span {
+  text-decoration: line-through;
+  text-decoration-thickness: 0.13em;
 }
 
 .v2-table .row-dirty td:first-child {
@@ -1658,6 +1763,11 @@ div.requests {
   background: var(--lane);
 }
 
+.entry-field li .note {
+  color: var(--dim);
+  font-size: 0.7rem;
+}
+
 .item-only {
   color: var(--dim);
   font-size: 0.68rem;
@@ -1750,4 +1860,8 @@ div.requests {
 
 .embedded :is(.notice, .flag, .local-notice, .delete-confirm, .refresh-error) {
   color: #26292f;
+}
+
+.embedded .notice-done {
+  color: var(--text);
 }

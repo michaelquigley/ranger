@@ -195,6 +195,38 @@ func fieldEdits(req *api.PatchV2FieldsReq) document.FieldEdits {
 	return edits
 }
 
+func (s *Server) PatchV2Metadata(_ context.Context, req *api.PatchV2MetadataReq, params api.PatchV2MetadataParams) (api.PatchV2MetadataRes, error) {
+	project, notFound, wrong, err := s.resolve(params.Project, v2.V2)
+	if err != nil {
+		return nil, err
+	}
+	if notFound != nil {
+		return (*api.PatchV2MetadataNotFound)(notFound), nil
+	}
+	if wrong != nil {
+		return &api.PatchV2MetadataBadRequest{Message: wrong.Message}, nil
+	}
+	targets := make([]v2.MetadataTarget, 0, len(req.Items))
+	for i := range req.Items {
+		item := &req.Items[i]
+		target := v2.MetadataTarget{Slug: item.Slug, ExpectedHash: item.ExpectedHash, One: item.One.Value, Many: item.Many.Value}
+		// as in fieldEdits: nil is omitted, and an empty list clears.
+		if item.Tags != nil {
+			target.Tags = &item.Tags
+		}
+		targets = append(targets, target)
+	}
+	err = v2.SaveMetadata(project.Location(), targets)
+	if conflict, refusal, fault := v2Outcome(err); conflict != nil {
+		return conflict, nil
+	} else if refusal != "" {
+		return &api.PatchV2MetadataBadRequest{Message: refusal}, nil
+	} else if fault != nil {
+		return nil, fault
+	}
+	return freshV2Project(project.Location(), params.Project)
+}
+
 func (s *Server) DeleteV2Item(_ context.Context, req *api.DeleteV2ItemReq, params api.DeleteV2ItemParams) (api.DeleteV2ItemRes, error) {
 	project, notFound, wrong, err := s.resolve(params.Project, v2.V2)
 	if err != nil {

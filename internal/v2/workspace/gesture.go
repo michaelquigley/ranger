@@ -216,6 +216,77 @@ func SaveFields(loc future.Location, slug string, edits document.FieldEdits, exp
 	return shared.CompareAndWrite(indexPath(dir, slug), expectedHash, out)
 }
 
+// MetadataTarget is one item of a batch: its guard and the tags and slots to
+// change on it, as in FieldEdits, which can be none.
+type MetadataTarget struct {
+	Slug         string
+	ExpectedHash string
+	Tags         *[]string
+	One          map[string]string
+	Many         map[string][]string
+}
+
+// SaveMetadata lands structured saves on several items. every guard is
+// checked and every patch prepared before the first write, those of a target
+// with nothing to change included, so a batch refused there writes nothing.
+// the order file is not touched.
+func SaveMetadata(loc future.Location, targets []MetadataTarget) error {
+	if len(targets) == 0 {
+		return &Refusal{Msg: "no items were named"}
+	}
+	dir := loc.Dir
+	snap, err := Load(loc)
+	if err != nil {
+		return err
+	}
+	seen := map[string]bool{}
+	var patches []patch
+	for _, target := range targets {
+		if seen[target.Slug] {
+			return &Refusal{Msg: fmt.Sprintf("%s was named twice", target.Slug)}
+		}
+		seen[target.Slug] = true
+		item, err := snap.verifyItem(dir, target.Slug, target.ExpectedHash)
+		if err != nil {
+			return err
+		}
+		edits := document.FieldEdits{Tags: target.Tags, One: target.One, Many: target.Many}
+		out, changed, err := document.PatchFields(item.Raw, edits, snap.Vocabulary)
+		if err != nil {
+			return &Refusal{Msg: fmt.Sprintf("%s: %v", indexPath(dir, target.Slug), err)}
+		}
+		if changed {
+			patches = append(patches, patch{slug: target.Slug, expectedHash: target.ExpectedHash, content: out})
+		}
+	}
+	return writePatches(dir, patches)
+}
+
+// patch is one item's prepared index.md and the hash of the bytes it was
+// prepared from.
+type patch struct {
+	slug, expectedHash string
+	content            []byte
+}
+
+// writePatches writes in order and stops at the first failure. what was
+// written stays written: putting it back could undo a later hand edit, so the
+// error says which items those are.
+func writePatches(dir string, patches []patch) error {
+	var done []string
+	for _, p := range patches {
+		if err := shared.CompareAndWrite(indexPath(dir, p.slug), p.expectedHash, p.content); err != nil {
+			finished := "no items were updated"
+			if len(done) > 0 {
+				finished = "updated " + strings.Join(done, ", ")
+			}
+			return fmt.Errorf("%s, then stopped at %s: %w", finished, p.slug, err)
+		}
+		done = append(done, p.slug)
+	}
+	return nil
+}
+
 // SetTask checks or clears the prompt's task on one line of index.md, under
 // the hash the click was made against, and changes only the byte between its
 // brackets. the lane is left alone, even by the last task. setting what the

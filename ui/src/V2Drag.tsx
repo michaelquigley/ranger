@@ -157,8 +157,15 @@ export function useViewDrag(name: ViewName, live: Shown, actions: V2Actions) {
     setHeld(null);
   };
 
+  // settle shows a project until the filter has answered for it.
+  const settle = (shown: Shown) => {
+    setHeld(shown);
+    setSettling(true);
+  };
+
   return {
     shown: held ?? live,
+    settle,
     active,
     at: target?.at,
     dndProps: { sensors, collisionDetection: underPointer, onDragStart, onDragMove, onDragEnd, onDragCancel },
@@ -174,8 +181,8 @@ export function useLaneDrop(state: V2State) {
 // useDragItem is one card or row, dragged by its own node and dropped
 // against by the same one. it takes none of dnd-kit's button role, since
 // only a pointer drags it and it holds links and controls of its own.
-export function useDragItem(slug: string) {
-  const { listeners, setNodeRef: setDragRef, isDragging } = useDraggable({ id: slug });
+export function useDragItem(slug: string, disabled = false) {
+  const { listeners, setNodeRef: setDragRef, isDragging } = useDraggable({ id: slug, disabled });
   const { setNodeRef: setDropRef } = useDroppable({ id: slug });
   const ref = useCallback(
     (node: HTMLElement | null) => {

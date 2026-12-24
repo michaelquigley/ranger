@@ -1,6 +1,6 @@
 ---
 title: batch set metdata
-state: building
+state: evaluating
 since: 2026-12-24
 created: 2026-12-23
 tags:
