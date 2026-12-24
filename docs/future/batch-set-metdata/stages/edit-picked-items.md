@@ -2,6 +2,7 @@
 title: Edit metadata on picked Queue items
 status: built
 terminus: not_clean 1a0932a80839
+accepted: 2026-12-24
 ---
 
 # Stage 1
