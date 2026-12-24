@@ -4,6 +4,7 @@ state: pending
 since: 2026-12-23
 created: 2026-12-23
 tags: [story]
+milestone: v0.1.x
 ---
 
 Can an agent who learned Ranger on a v1 project capture and link work in a v2 checkout without a briefing from Michael? Try this on a disposable copy of Mega before switching its live roadmap.
