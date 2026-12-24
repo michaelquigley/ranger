@@ -1,7 +1,7 @@
 import { DndContext, DragOverlay, MeasuringStrategy } from "@dnd-kit/core";
 import type { MouseEvent, ReactNode } from "react";
 import type { V2Flag, V2ItemSummary, V2Lane, V2Need, V2Order, V2Project } from "./api";
-import { tableLanes, tally, visible, type Shown } from "./expression";
+import { lanesFor, tally, matchingItems, type Shown } from "./expression";
 import { labelColor, sortedTags } from "./labels";
 import { followLink } from "./nav";
 import { addressOf } from "./where";
@@ -18,6 +18,7 @@ import {
   verdictText,
 } from "./v2";
 import { useDragItem, useLaneDrop, useViewDrag } from "./V2Drag";
+import { useQueuePicks } from "./V2Picks";
 import type { Neighbor } from "./v2drag";
 import type { V2Actions } from "./V2Shell";
 
@@ -34,13 +35,14 @@ type ViewProps = { shown: Shown; actions: V2Actions; narrow: Narrow };
 export function RoadmapView({ shown: live, actions, narrow }: ViewProps) {
   const { shown, active, at, dndProps } = useViewDrag("roadmap", live, actions);
   const project = shown.project;
+  const lanes = active ? project.roadmap : lanesFor(shown, "roadmap");
   const dragged = active ? itemOf(project.items, active) : undefined;
   return (
     <>
       <OrderStatus order={project.order} />
-      <DndContext {...dndProps}>
-        <div className="board">
-          {project.roadmap.map((lane) => (
+      <DndContext measuring={{ droppable: { strategy: MeasuringStrategy.Always } }} {...dndProps}>
+        <div className={lanes.length < project.roadmap.length ? "board fill-lanes" : "board"}>
+          {lanes.map((lane) => (
             <RoadmapLane key={lane.state} lane={lane} shown={shown} at={at} narrow={narrow} />
           ))}
         </div>
@@ -66,7 +68,7 @@ function dropClass(slug: string, at: Neighbor | undefined): string {
 
 function RoadmapLane({ lane, shown, at, narrow }: LaneProps) {
   const ref = useLaneDrop(lane.state);
-  const items = visible(shown, lane);
+  const items = matchingItems(shown, lane);
   return (
     <div className="lane" ref={ref}>
       <h2>
@@ -283,30 +285,31 @@ export function ItemLink({ project, slug, data }: { project: string; slug: strin
   );
 }
 
-// the queue leaves out a lane with no rows, but for an Inbox whose captures
-// are filtered out, except while a row is being dragged: then every lane
-// shows, so an empty one can take the drop.
 export function QueueView({ shown: live, actions, narrow }: ViewProps) {
   const { shown, active, at, dndProps } = useViewDrag("queue", live, actions);
   const project = shown.project;
   const dragged = active ? itemOf(project.items, active) : undefined;
-  const lanes = active ? project.queue : tableLanes(shown);
+  const displayed = lanesFor(shown, "queue");
+  const lanes = active ? project.queue : displayed;
+  const picks = useQueuePicks(shown, displayed);
   return (
     <>
       <OrderStatus order={project.order} />
       <DndContext measuring={{ droppable: { strategy: MeasuringStrategy.Always } }} {...dndProps}>
-        <div className="v2-body">
-          <table className="v2-table">
+        <div className="v2-body" onKeyDown={(e) => {
+          if (e.key === "Escape" && !active && picks.controls) picks.clear();
+        }}>
+          <table className={picks.controls ? "v2-table queue-table picking" : "v2-table queue-table"}>
             <thead>
               <tr>
-                <th>item</th>
+                <th><span>item</span>{picks.controls}</th>
                 {shown.fields.map((field) => (
                   <th key={field}>{field}</th>
                 ))}
               </tr>
             </thead>
             {lanes.map((lane) => (
-              <QueueLane key={lane.state} lane={lane} shown={shown} at={at} narrow={narrow} />
+              <QueueLane key={lane.state} lane={lane} shown={shown} at={at} narrow={narrow} pick={picks.box} />
             ))}
           </table>
         </div>
@@ -322,24 +325,28 @@ export function QueueView({ shown: live, actions, narrow }: ViewProps) {
   );
 }
 
-function QueueLane({ lane, shown, at, narrow }: LaneProps) {
+type PickBox = { pick: (slug: string) => ReactNode };
+
+function QueueLane({ lane, shown, at, narrow, pick }: LaneProps & PickBox) {
   const ref = useLaneDrop(lane.state);
-  const items = visible(shown, lane);
+  const items = matchingItems(shown, lane);
   return (
     <tbody ref={ref}>
       <tr className="table-lane">
         <th colSpan={1 + shown.fields.length}>
-          {lane.state} <span className="count">{tally(shown, items.length, lane.items.length)}</span>
+          <div className="lane-title">
+            <span>{lane.state} <span className="count">{tally(shown, items.length, lane.items.length)}</span></span>
+          </div>
         </th>
       </tr>
       {items.map((slug) => (
-        <QueueRow key={slug} slug={slug} shown={shown} at={at} narrow={narrow} />
+        <QueueRow key={slug} slug={slug} shown={shown} at={at} narrow={narrow} pick={pick} />
       ))}
     </tbody>
   );
 }
 
-function QueueRow({ slug, shown, at, narrow }: ItemProps) {
+function QueueRow({ slug, shown, at, narrow, pick }: ItemProps & PickBox) {
   const data = shown.project;
   const drag = useDragItem(slug);
   const item = itemOf(data.items, slug);
@@ -354,6 +361,7 @@ function QueueRow({ slug, shown, at, narrow }: ItemProps) {
       title={git}
     >
       <td>
+        {pick(slug)}
         <ItemLink project={data.project} slug={slug} data={data} />
         {git && <span className="sr-only">{git}</span>}
         <Flags flags={item.flags} />

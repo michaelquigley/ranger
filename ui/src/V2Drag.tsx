@@ -92,6 +92,13 @@ export function useViewDrag(name: ViewName, live: Shown, actions: V2Actions) {
   }, [settling, active, live.answered]);
 
   const onDragStart = (e: DragStartEvent) => {
+    // If Escape restores the layout before release, the original link can
+    // be under the pointer again. Let the card or row take the release so
+    // the browser doesn't follow the link as a click.
+    const press = e.activatorEvent;
+    if (press instanceof PointerEvent && press.target instanceof Element) {
+      press.target.closest(".v2-card, .queue-row")?.setPointerCapture(press.pointerId);
+    }
     // a drag begun before the last one settled still shows what it showed.
     // the items and the fields stay, and the project is the write's fresh one,
     // whose order and hashes the next drop is checked against.

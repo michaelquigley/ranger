@@ -149,6 +149,10 @@ textarea {
   flex-direction: column;
 }
 
+.fill-lanes > .lane {
+  flex: 1 0 18rem;
+}
+
 .lane h2 {
   margin: 0;
   padding: 0.5rem 0;
@@ -1101,14 +1105,119 @@ div.requests {
   margin-top: 0;
 }
 
-.v2-table .table-lane th {
-  background: var(--lane);
-  font-size: 0.85rem;
+.queue-table {
+  border: 0;
+  background: var(--bg);
+}
+
+/* Keep the row spacing and the break between adjacent Git marks. */
+.queue-table :is(th, td) {
+  border-bottom-color: transparent;
+}
+
+.queue-table .table-lane th {
+  padding: 0.95rem 0.7rem 0.35rem;
+  color: var(--text);
+  font-size: 1.1rem;
+  font-weight: 670;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+.queue-table tbody:first-of-type .table-lane th {
+  padding-top: 0.28rem;
+}
+
+.lane-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.lane-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, var(--drop) 70%, var(--card));
+}
+
+.lane-title .count {
+  margin-inline-start: 0.25rem;
+  font: 400 0.75rem/1.4 var(--ranger-mono);
+  letter-spacing: normal;
   color: var(--dim);
 }
 
-.v2-table .table-lane .count {
-  font-weight: 400;
+.queue-table thead th:first-child,
+.queue-row td:first-child {
+  position: relative;
+  padding-left: 2rem;
+  min-width: 12rem;
+}
+
+.queue-row {
+  background: var(--bg);
+  cursor: grab;
+}
+
+.queue-pick {
+  position: absolute;
+  left: 0.65rem;
+  top: 0.65rem;
+  width: 0.9rem;
+  height: 0.9rem;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .queue-table:not(.picking) .queue-row:not(:hover, :focus-within) .queue-pick {
+    opacity: 0;
+  }
+}
+
+.queue-table.picking thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+}
+
+.queue-table.picking thead th:first-child > span {
+  visibility: hidden;
+}
+
+.pick-controls {
+  position: absolute;
+  inset: 0 auto 0 0.7rem;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.pick-controls button {
+  display: grid;
+  padding: 0.18rem;
+  background: none;
+  border: none;
+  font: 400 0.75rem var(--ranger-serif);
+  color: var(--dim);
+}
+
+.pick-controls button:hover {
+  background: var(--lane);
+  color: var(--text);
+}
+
+.pick-controls svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
 }
 
 .v2-table .row-dirty td:first-child {
@@ -1366,8 +1475,7 @@ div.requests {
    corners the same way. it's a layer of its own, above the dragged card,
    which is as large as the card it is over and would hide a mark drawn on
    it. dnd-kit puts that card at 999. the red mark stays under it on the
-   left. only the marked row is positioned: Firefox paints a positioned
-   row's background over the table's hairlines. */
+   left. */
 :is(.v2-card, .queue-row):is(.drop-before, .drop-after) {
   position: relative;
 }
@@ -1395,14 +1503,7 @@ div.requests {
   box-shadow: inset 0 -3px 0 var(--drop);
 }
 
-.queue-row {
-  cursor: grab;
-  background: var(--card);
-}
-
-/* the row's tint follows a title across the table. it is the
-   accent's palest, as on the needs-you block: the lane gray would read as
-   another lane header */
+/* the row's tint follows a title across the table. */
 .queue-row:hover,
 .queue-row:focus-within {
   background: #eef3fe;

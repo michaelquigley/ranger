@@ -54,6 +54,7 @@ func loadV2Project(root future.Location, name string) (*v2.Snapshot, *api.V2Proj
 		Items:        make(api.V2ProjectItems, len(snap.Items)),
 		Terms:        snap.FilterTerms(),
 		FieldNames:   filter.Fields(snap.Vocabulary),
+		LaneOptions:  filter.LaneOptions(),
 		Fields:       filter.Standard(),
 		SavedFilters: wireV2SavedFilters(v2.LoadFilters(root), snap.Vocabulary),
 		Needs:        wireV2Needs(snap.Project.Needs),

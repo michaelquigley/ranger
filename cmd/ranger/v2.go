@@ -64,7 +64,7 @@ func newViewCommand(name model.ViewName, short string) *cobra.Command {
 			printView(out, project, name, parsed)
 			return nil
 		})
-	cmd.Flags().StringVar(&expression, "filter", "", "show the items an expression selects and, after a |, the fields it lists, such as 'tag:defect -state:inbox | tags progress'")
+	cmd.Flags().StringVar(&expression, "filter", "", "select items and, after a |, list fields and lane options, such as 'tag:defect | tags progress hide:inbox'")
 	cmd.Flags().StringVar(&saved, "saved", "", "show the items and the fields of a filter saved under this name")
 	cmd.MarkFlagsMutuallyExclusive("filter", "saved")
 	return cmd
@@ -140,6 +140,9 @@ func printView(out io.Writer, project loaded, name model.ViewName, expression fi
 	printOrder(out, project)
 	shown := false
 	for _, lane := range lanes {
+		if lane.State == model.Inbox && slices.Contains(expression.Hide, "inbox") {
+			continue
+		}
 		items := slices.DeleteFunc(slices.Clone(lane.Items), func(slug string) bool {
 			return !slices.Contains(matching, slug)
 		})
@@ -154,6 +157,8 @@ func printView(out io.Writer, project loaded, name model.ViewName, expression fi
 	}
 	switch {
 	case shown:
+	case len(matching) > 0:
+		fmt.Fprintln(out, "no visible items")
 	case len(project.Items) > 0:
 		fmt.Fprintln(out, "no matching items")
 	default:

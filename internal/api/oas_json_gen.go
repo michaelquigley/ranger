@@ -7002,6 +7002,16 @@ func (s *V2Filter) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Hide != nil {
+			e.FieldStart("hide")
+			e.ArrStart()
+			for _, elem := range s.Hide {
+				e.Str(elem)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		if s.Error.Set {
 			e.FieldStart("error")
 			s.Error.Encode(e)
@@ -7009,11 +7019,12 @@ func (s *V2Filter) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfV2Filter = [4]string{
+var jsonFieldsNameOfV2Filter = [5]string{
 	0: "expression",
 	1: "matches",
 	2: "fields",
-	3: "error",
+	3: "hide",
+	4: "error",
 }
 
 // Decode decodes V2Filter from json.
@@ -7074,6 +7085,25 @@ func (s *V2Filter) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"fields\"")
+			}
+		case "hide":
+			if err := func() error {
+				s.Hide = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Hide = append(s.Hide, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hide\"")
 			}
 		case "error":
 			if err := func() error {
@@ -9480,6 +9510,16 @@ func (s *V2Project) encodeFields(e *jx.Encoder) {
 		e.ArrEnd()
 	}
 	{
+		if s.LaneOptions != nil {
+			e.FieldStart("laneOptions")
+			e.ArrStart()
+			for _, elem := range s.LaneOptions {
+				e.Str(elem)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		e.FieldStart("fields")
 		e.ArrStart()
 		for _, elem := range s.Fields {
@@ -9515,7 +9555,7 @@ func (s *V2Project) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfV2Project = [12]string{
+var jsonFieldsNameOfV2Project = [13]string{
 	0:  "project",
 	1:  "roadmap",
 	2:  "queue",
@@ -9523,11 +9563,12 @@ var jsonFieldsNameOfV2Project = [12]string{
 	4:  "items",
 	5:  "terms",
 	6:  "fieldNames",
-	7:  "fields",
-	8:  "filter",
-	9:  "savedFilters",
-	10: "needs",
-	11: "flags",
+	7:  "laneOptions",
+	8:  "fields",
+	9:  "filter",
+	10: "savedFilters",
+	11: "needs",
+	12: "flags",
 }
 
 // Decode decodes V2Project from json.
@@ -9647,8 +9688,27 @@ func (s *V2Project) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"fieldNames\"")
 			}
+		case "laneOptions":
+			if err := func() error {
+				s.LaneOptions = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.LaneOptions = append(s.LaneOptions, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"laneOptions\"")
+			}
 		case "fields":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				s.Fields = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -9678,7 +9738,7 @@ func (s *V2Project) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"filter\"")
 			}
 		case "savedFilters":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.SavedFilters.Decode(d); err != nil {
 					return err
@@ -9688,7 +9748,7 @@ func (s *V2Project) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"savedFilters\"")
 			}
 		case "needs":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				s.Needs = make([]V2Need, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -9706,7 +9766,7 @@ func (s *V2Project) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"needs\"")
 			}
 		case "flags":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				s.Flags = make([]V2Flag, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -9733,8 +9793,8 @@ func (s *V2Project) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b11111111,
-		0b00001110,
+		0b01111111,
+		0b00011101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

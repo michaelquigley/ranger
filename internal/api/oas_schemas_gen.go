@@ -2623,7 +2623,7 @@ func (s *V2FieldDiagnostic) SetMessage(val string) {
 }
 
 // The answer to one filter expression, over the same read as the rest of the project. it carries
-// matches and fields, or an error and neither.
+// matches, fields and any lane options, or an error.
 // Ref: #/components/schemas/v2Filter
 type V2Filter struct {
 	// The expression as it was asked.
@@ -2631,8 +2631,11 @@ type V2Filter struct {
 	// The slugs it selects, by slug. empty when it selects none.
 	Matches []string `json:"matches"`
 	// What to show beside each title, in order. empty when it asks for titles alone.
-	Fields []string         `json:"fields"`
-	Error  OptV2FilterError `json:"error"`
+	Fields []string `json:"fields"`
+	// Lane options after the pipe, without the hide: prefix. empty hides empty lanes except Inbox, inbox
+	// hides Inbox. neither changes matches.
+	Hide  []string         `json:"hide"`
+	Error OptV2FilterError `json:"error"`
 }
 
 // GetExpression returns the value of Expression.
@@ -2648,6 +2651,11 @@ func (s *V2Filter) GetMatches() []string {
 // GetFields returns the value of Fields.
 func (s *V2Filter) GetFields() []string {
 	return s.Fields
+}
+
+// GetHide returns the value of Hide.
+func (s *V2Filter) GetHide() []string {
+	return s.Hide
 }
 
 // GetError returns the value of Error.
@@ -2668,6 +2676,11 @@ func (s *V2Filter) SetMatches(val []string) {
 // SetFields sets the value of Fields.
 func (s *V2Filter) SetFields(val []string) {
 	s.Fields = val
+}
+
+// SetHide sets the value of Hide.
+func (s *V2Filter) SetHide(val []string) {
+	s.Hide = val
 }
 
 // SetError sets the value of Error.
@@ -3641,8 +3654,10 @@ type V2Project struct {
 	// The filter terms worth offering for this project, each ready to put in an expression: each field's
 	// values, suggested or in use, then the conditions.
 	Terms []string `json:"terms"`
-	// The names worth offering after a filter's |: tags, the project's slots, progress and curation.
+	// The fields to offer after a filter's |: tags, the project's slots, progress and curation.
 	FieldNames []string `json:"fieldNames"`
+	// Lane options to offer alongside fieldNames after the pipe.
+	LaneOptions []string `json:"laneOptions"`
 	// What a view shows beside each title when its filter has no |, in order.
 	Fields       []string       `json:"fields"`
 	Filter       OptV2Filter    `json:"filter"`
@@ -3684,6 +3699,11 @@ func (s *V2Project) GetTerms() []string {
 // GetFieldNames returns the value of FieldNames.
 func (s *V2Project) GetFieldNames() []string {
 	return s.FieldNames
+}
+
+// GetLaneOptions returns the value of LaneOptions.
+func (s *V2Project) GetLaneOptions() []string {
+	return s.LaneOptions
 }
 
 // GetFields returns the value of Fields.
@@ -3744,6 +3764,11 @@ func (s *V2Project) SetTerms(val []string) {
 // SetFieldNames sets the value of FieldNames.
 func (s *V2Project) SetFieldNames(val []string) {
 	s.FieldNames = val
+}
+
+// SetLaneOptions sets the value of LaneOptions.
+func (s *V2Project) SetLaneOptions(val []string) {
+	s.LaneOptions = val
 }
 
 // SetFields sets the value of Fields.

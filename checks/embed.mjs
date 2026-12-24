@@ -796,6 +796,13 @@ async function embeddedV2(context, page) {
   await page.evaluate(() => (location.hash = "#/r/7/queue?filter="));
   await pane.locator(".queue-row", { hasText: "Lantern beacon two" }).hover();
   await shot(page, "bravo-queue-dark");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { async writeText(text) { window.picked = text; } } });
+  });
+  await pane.getByRole("checkbox", { name: "pick Lantern beacon two" }).click();
+  await pane.getByRole("button", { name: "Copy as plain text" }).click();
+  check("embedded: a Queue pick gives the repository path", (await page.evaluate(() => window.picked)) === "docs/future/lantern-beacon-two/");
+  await page.evaluate(() => delete navigator.clipboard);
   await page.evaluate(() => (location.hash = "#/r/7/queue?filter=beacon"));
   await filteredTo(pane, [...lanterns, "lantern-without-beacon"]);
   await filterBox(pane).press("End");
@@ -2099,6 +2106,85 @@ async function layouts(page) {
   const placed = () => box.evaluate((el) => [el.selectionStart, el.getRootNode().activeElement === el]);
   const pending = ["east", "south", "west"];
 
+  // Lane options change presentation, even in a saved filter. The count
+  // still describes the selection, including any matching captures.
+  const compact = "state:pending | milestone hide:empty hide:inbox";
+  fs.writeFileSync(file, filters + `  Focus: '${compact}'\n`);
+  const headings = (view) => page.locator(view === "roadmap" ? ".lane h2" : ".table-lane th");
+  const laneNames = async (view) => (await headings(view).allTextContents()).map((text) => text.trim().split(" ")[0]);
+  for (const view of ["roadmap", "queue"]) {
+    await page.goto(url(view, "| tags hide:inbox"));
+    await filteredTo(page, ["north", ...pending]);
+    check(`${view}: hiding Inbox keeps all five matches`, (await count.textContent()) === "5" && !(await laneNames(view)).includes("inbox"));
+    check(`${view}: the CLI also omits the matching capture`, same(slugsIn(printed(view, "--filter", "| tags hide:inbox")), await listed(page)));
+    await box.fill("state:pending | tags hide:empty");
+    await filteredTo(page, pending);
+    check(`${view}: hide empty keeps Inbox and its count`, (await headings(view).count()) === 2 && (await headings(view).allTextContents()).includes("inbox 0 of 1"));
+    await choose("Focus");
+    check(`${view}: saved lane options work together`, await until(async () => same(await laneNames(view), ["pending"]) && (await count.textContent()) === "3 of 5"));
+    if (view === "roadmap") {
+      check("the remaining lane uses the board width", (await page.locator(".lane").boundingBox()).width > 0.9 * (await page.locator(".board").boundingBox()).width);
+    }
+    await pick(page, view === "roadmap" ? card("East") : row("East"));
+    check(`${view}: even hidden Inbox becomes a drop target`, (await headings(view).count()) === 5 && (await laneNames(view)).includes("inbox"));
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    check(`${view}: cancelling restores just Pending`, await until(async () => same(await laneNames(view), ["pending"])));
+  }
+
+  // Intercept writes in the page so neither browser needs clipboard access.
+  await page.goto(url("queue", "| tags"));
+  await filteredTo(page, kiloOrder);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { value: { async writeText(text) {
+      if (window.refuseCopy) throw new Error("refused");
+      window.copied = text;
+    } } });
+  });
+  const tick = (title) => row(title).getByRole("checkbox");
+  const picks = page.locator(".pick-controls");
+  const copy = (format) => picks.getByRole("button", { name: "Copy as " + format }).click();
+  const copied = () => page.evaluate(() => window.copied);
+  const idle = read(kilo, orderRel);
+  const opacity = (title) => tick(title).evaluate((el) => getComputedStyle(el).opacity);
+  await row("West").hover();
+  check("pick: only the hovered checkbox shows", (await opacity("West")) === "1" && (await opacity("South")) === "0");
+  await tick("West").click();
+  check("pick: now every checkbox shows", (await opacity("South")) === "1" && (await picks.innerText()).includes("1 selected"));
+  await tick("East").click({ modifiers: ["Shift"] });
+  check("pick: a backward range includes both ends", (await page.locator(".queue-pick:checked").count()) === 3);
+  await shot(page, "queue-picking");
+  await copy("markdown");
+  const markdown = pending.map((slug) => `- [${slug[0].toUpperCase() + slug.slice(1)}](docs/future/${slug}/index.md)`).join("\n");
+  check("pick: Markdown follows Queue order and ends picking", (await copied()) === markdown && (await picks.count()) === 0, await copied());
+  await tick("Jot").click();
+  await tick("North").click();
+  await page.evaluate(() => window.refuseCopy = true);
+  await copy("plain text");
+  check("pick: clipboard refusal leaves the picks for retry", (await picks.innerText()).includes("copy failed") && (await page.locator(".queue-pick:checked").count()) === 2);
+  await page.evaluate(() => window.refuseCopy = false);
+  await copy("plain text");
+  check("pick: plain text lists directories across lanes", (await copied()) === "docs/future/north/\ndocs/future/jot/" && (await picks.count()) === 0, await copied());
+  await tick("South").focus();
+  check("pick: keyboard focus shows the checkbox", (await opacity("South")) === "1");
+  await page.keyboard.press("Space");
+  await picks.waitFor();
+  await page.keyboard.press("Escape");
+  check("pick: Escape cancels", (await picks.count()) === 0);
+  await tick("East").click();
+  await tick("South").click();
+  await box.fill("state:pending -Down | tags");
+  await filteredTo(page, ["east", "west"]);
+  check("pick: filtering releases a hidden pick", (await picks.innerText()).includes("1 selected"));
+  await tick("West").click({ modifiers: ["Shift"] });
+  await copy("plain text");
+  check("pick: a range skips hidden rows", (await copied()) === "docs/future/east/\ndocs/future/west/", await copied());
+  await tick("West").click();
+  await picks.getByRole("button", { name: "cancel" }).click();
+  check("pick: cancel leaves the clipboard and order alone", (await picks.count()) === 0 && (await copied()) === "docs/future/east/\ndocs/future/west/" && read(kilo, orderRel) === idle);
+  const borders = await row("East").locator("td").evaluateAll((cells) => cells.map((cell) => getComputedStyle(cell).borderBottomColor));
+  check("queue: only the lane heading has a rule", borders.every((c) => c === "rgba(0, 0, 0, 0)") && (await page.locator(".lane-title").first().evaluate((el) => getComputedStyle(el, "::after").height)) === "1px", borders);
+
   // the design's own filters. north and east say what each lists, in order.
   fs.writeFileSync(file, `${filters}defaults:\n  roadmap: Compact\n  queue: Overview\n`);
   const review = "Which way up? And how far? one: built, waiting for acceptance";
@@ -2175,7 +2261,7 @@ async function layouts(page) {
   await box.pressSequentially(" ");
   await box.press("ArrowDown");
   const offered = await page.locator(".view-filter [role=option]").allTextContents();
-  check("layout: after the | it offers the fields not listed", same(offered, ["subsystem", "milestone", "progress", "curation"]), offered);
+  check("layout: after the | it offers unlisted fields and lane options", same(offered, ["subsystem", "milestone", "progress", "curation", "hide:empty", "hide:inbox"]), offered);
   await box.press("Escape");
   await box.pressSequentially("mil");
   await box.press("ArrowDown");
@@ -2377,6 +2463,24 @@ async function layouts(page) {
   await over(page, page.locator(".lane h2", { hasText: "horizon" }));
   await release(page);
   check("layout: a card with its requests open still moves", await until(() => read(kilo, itemRel("north")).includes("state: horizon")), read(kilo, itemRel("north")));
+
+  // Drop onto a lane the saved display would normally hide. The header
+  // takes a lane-only move, and clearing the filter finds the item there.
+  for (const [view, title] of [["roadmap", "East"], ["queue", "West"]]) {
+    const slug = title.toLowerCase();
+    const before = order();
+    await page.goto(url(view, compact));
+    await filteredTo(page, view === "roadmap" ? pending : ["south", "west"]);
+    const destination = headings(view).filter({ hasText: "inbox" });
+    await drag(page, view === "roadmap" ? card(title) : row(title), destination);
+    check(`${view}: a drop on hidden Inbox preserves rank`, await until(() => read(kilo, itemRel(slug)).includes("state: inbox")) && order() === before);
+    await page.getByRole("button", { name: "clear" }).click();
+    await filteredTo(page, kiloOrder);
+    const inbox = page.locator(view === "roadmap" ? ".lane" : "tbody", {
+      has: page.locator("h2, th", { hasText: "inbox" }),
+    });
+    check(`${view}: clear shows the moved item in Inbox`, (await inbox.getByRole("link", { name: title, exact: true }).count()) === 1);
+  }
 }
 
 // cliSaved is what a view's --saved lists, or the bare command without a name.

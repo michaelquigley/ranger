@@ -25,6 +25,8 @@ type Expression struct {
 	test test
 	// Fields names what to show beside each title, in order.
 	Fields []string
+	// Hide holds lane options, which never affect Match.
+	Hide []string
 }
 
 func (e Expression) Match(subject Subject) bool {
@@ -83,31 +85,34 @@ func Parse(text string, vocabulary model.Vocabulary) (Expression, *Error) {
 		}
 	}
 	if at >= 0 {
-		if out.Fields, err = display(after, vocabulary); err != nil {
+		if err = out.display(after, vocabulary); err != nil {
 			return Expression{}, err
 		}
 	}
 	return out, nil
 }
 
-// display reads the names after the |, in the order they are written.
-func display(tokens []token, vocabulary model.Vocabulary) ([]string, *Error) {
-	names := Fields(vocabulary)
-	fields := []string{}
+// display keeps the options out of the columns, wherever they are listed.
+func (e *Expression) display(tokens []token, vocabulary model.Vocabulary) *Error {
+	names := append(Fields(vocabulary), LaneOptions()...)
+	e.Fields = []string{}
 	for _, next := range tokens {
 		switch {
 		case next.kind == end:
-			return fields, nil
+			return nil
 		case next.kind == pipe:
-			return nil, &Error{next.column, "a filter has one |. put quotes around text that holds one"}
+			return &Error{next.column, "a filter has one |. put quotes around text that holds one"}
 		case !slices.Contains(names, next.written):
-			return nil, &Error{next.column, fmt.Sprintf("%s is not a field to show. after | write any of %s", next.written, strings.Join(names, ", "))}
-		case slices.Contains(fields, next.written):
-			return nil, &Error{next.column, next.written + " is already listed"}
+			return &Error{next.column, fmt.Sprintf("%s is not a field or lane option. after | write any of %s", next.written, strings.Join(names, ", "))}
+		case slices.Contains(e.Fields, next.written) || next.name == "hide" && slices.Contains(e.Hide, next.value):
+			return &Error{next.column, next.written + " is already listed"}
+		case next.name == "hide":
+			e.Hide = append(e.Hide, next.value)
+		default:
+			e.Fields = append(e.Fields, next.written)
 		}
-		fields = append(fields, next.written)
 	}
-	return fields, nil
+	return nil
 }
 
 type kind int

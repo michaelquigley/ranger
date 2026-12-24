@@ -3,8 +3,8 @@ import type { V2Lane, V2Project } from "./api";
 // the text side of a v2 filter: finding the word being typed, completing
 // it, and adding a term by a click. the server reads the expression and
 // decides what it selects, so nothing here says what a term means. an
-// expression is a selection and, from an unquoted | on, a list of the fields
-// to show. pure, so vitest pins it.
+// expression is a selection and, from an unquoted | on, a list of fields
+// and lane options. pure, so vitest pins it.
 
 export type Word = { start: number; end: number; text: string };
 
@@ -133,10 +133,11 @@ export type Shown = {
   answered: boolean;
   selected?: ReadonlySet<string>;
   fields: string[];
+  hide: string[];
 };
 
 export function shownBy(project: V2Project, expression: string): Shown {
-  if (!expression.trim()) return { project, filtering: false, answered: true, fields: project.fields };
+  if (!expression.trim()) return { project, filtering: false, answered: true, fields: project.fields, hide: [] };
   const answer = project.filter?.expression === expression ? project.filter : undefined;
   const matches = answer?.matches;
   return {
@@ -146,11 +147,12 @@ export function shownBy(project: V2Project, expression: string): Shown {
     answered: answer !== undefined,
     selected: matches && new Set(matches),
     fields: answer?.fields ?? project.fields,
+    hide: answer?.hide ?? [],
   };
 }
 
-// visible is what a lane shows, in the lane's own order.
-export function visible(shown: Shown, lane: V2Lane): string[] {
+// matchingItems keeps lane order even when the view hides the entire lane.
+export function matchingItems(shown: Shown, lane: V2Lane): string[] {
   if (!shown.filtering) return lane.items;
   return lane.items.filter((slug) => shown.selected?.has(slug));
 }
@@ -162,10 +164,13 @@ export function tally(shown: Shown, items: number, total: number): string {
   return shown.selected ? `${items} of ${total}` : `– of ${total}`;
 }
 
-// tableLanes is the queue's lanes, one with no rows left out. an Inbox that
-// holds captures always stays, so a filter never hides that they are waiting.
-export function tableLanes(shown: Shown): V2Lane[] {
-  return shown.project.queue.filter(
-    (lane) => visible(shown, lane).length > 0 || (lane.state === "inbox" && lane.items.length > 0),
-  );
+// While dragging, use the whole view instead so any lane can take a drop.
+export function lanesFor(shown: Shown, view: "roadmap" | "queue"): V2Lane[] {
+  const omitEmpty = view === "queue" || shown.hide.includes("empty");
+  return shown.project[view].filter((lane) => {
+    if (lane.state === "inbox") {
+      return !shown.hide.includes("inbox") && (view === "roadmap" || lane.items.length > 0);
+    }
+    return !omitEmpty || matchingItems(shown, lane).length > 0;
+  });
 }

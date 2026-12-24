@@ -593,8 +593,10 @@ export interface components {
             };
             /** @description the filter terms worth offering for this project, each ready to put in an expression: each field's values, suggested or in use, then the conditions. */
             terms: string[];
-            /** @description the names worth offering after a filter's |: tags, the project's slots, progress and curation. */
+            /** @description the fields to offer after a filter's |: tags, the project's slots, progress and curation. */
             fieldNames: string[];
+            /** @description lane options to offer alongside fieldNames after the pipe. */
+            laneOptions?: string[];
             /** @description what a view shows beside each title when its filter has no |, in order. */
             fields: string[];
             filter?: components["schemas"]["v2Filter"];
@@ -602,7 +604,7 @@ export interface components {
             needs: components["schemas"]["v2Need"][];
             flags: components["schemas"]["v2Flag"][];
         };
-        /** @description the answer to one filter expression, over the same read as the rest of the project. it carries matches and fields, or an error and neither. */
+        /** @description the answer to one filter expression, over the same read as the rest of the project. it carries matches, fields and any lane options, or an error. */
         v2Filter: {
             /** @description the expression as it was asked. */
             expression: string;
@@ -610,6 +612,8 @@ export interface components {
             matches?: string[];
             /** @description what to show beside each title, in order. empty when it asks for titles alone. */
             fields?: string[];
+            /** @description lane options after the pipe, without the hide: prefix. empty hides empty lanes except Inbox, inbox hides Inbox. neither changes matches. */
+            hide?: string[];
             error?: components["schemas"]["v2FilterError"];
         };
         /** @enum {string} */

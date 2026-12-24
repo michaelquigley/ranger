@@ -232,7 +232,7 @@ export function V2Shell({ project }: { project: string }) {
           apply={applyFilters}
           onRenamed={followRename}
           terms={data?.terms ?? []}
-          fieldNames={data?.fieldNames ?? []}
+          displayNames={[...(data?.fieldNames ?? []), ...(data?.laneOptions ?? [])]}
           count={shown ? tally(shown, shown.selected?.size ?? 0, Object.keys(shown.project.items).length) : ""}
           error={now?.answered ? now.project.filter?.error : undefined}
         />

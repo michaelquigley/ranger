@@ -131,6 +131,8 @@ func TestV2CLIReadsByTheVocabulary(t *testing.T) {
 	for _, view := range []string{"roadmap", "queue"} {
 		expect(found, "", view, "--filter", `milestone:v9 source:"a hallway"`)
 		expect(found, "", view, "--saved", "UI")
+		expect(found, "", view, "--filter", "| tags progress hide:empty")
+		expect("order: .ranger/order.yaml: not written, lanes run by date\nno visible items\n", "", view, "--filter", "state:inbox | hide:inbox")
 	}
 
 	for _, tt := range []struct{ filter, want string }{
@@ -140,7 +142,7 @@ func TestV2CLIReadsByTheVocabulary(t *testing.T) {
 	} {
 		expect(strings.Replace(found, "probe [story]\n    0 open of 1", tt.want, 1), "", "queue", "--filter", tt.filter)
 	}
-	if _, err := runCLI("queue", "--filter", "tag:story | area"); err == nil || !strings.Contains(err.Error(), "--filter column 13: area is not a field to show") {
+	if _, err := runCLI("queue", "--filter", "tag:story | area"); err == nil || !strings.Contains(err.Error(), "--filter column 13: area is not a field or lane option") {
 		t.Errorf("an unknown field = %v", err)
 	}
 

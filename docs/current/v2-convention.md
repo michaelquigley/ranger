@@ -134,7 +134,7 @@ Any other word with a colon is reported as an unknown field, with its place in t
 
 ### Fields to show
 
-After the selection, one `|` starts a list of the fields to show beside each title, separated by spaces and in the order they should appear.
+After the selection, one `|` starts the display list. Write the fields to show beside each title in order, separated by spaces. Lane options can go anywhere in that list.
 
 ```
 tag:story | tags subsystem
@@ -142,7 +142,19 @@ tag:story | tags subsystem
 
 The names are `tags`, each slot the project declares, `progress` and `curation`. `progress` is where the plan stands and how much of the prompt's checklist is done. `curation` is what the item asks of you. The list says only what to show. `| milestone` shows every item, and one without a milestone can be just a title. Use `has:milestone | milestone` to leave the others out.
 
-A filter with no `|` shows `tags progress curation`. A `|` with nothing after it shows titles alone. The title and the flags always show, and so does the browser's mark for uncommitted changes. A name that is not one of these, a name listed twice and a second `|` are each reported with their place in the line. Quote a `|` to search for it.
+A filter with no `|` shows `tags progress curation`. A `|` with nothing after it shows titles alone. The title and the flags always show, and so does the browser's mark for uncommitted changes. An unknown name, a repeated field or option and a second `|` are each reported with their place in the line. Quote a `|` to search for it.
+
+### Lane visibility
+
+```
+state:building OR state:evaluating | tags progress hide:empty hide:inbox
+```
+
+- `hide:empty` leaves out lanes with no visible items, except Inbox. Roadmap keeps Inbox even when empty. Queue already omits empty lanes and keeps the Inbox heading when a filter hides its captures.
+- `hide:inbox` hides Inbox even when captures match.
+- Use both to show just the populated lanes outside Inbox. With only options after the pipe, items show their titles and any flags or Git marks.
+
+These options travel with saved filters. The count above the view still includes all matches. For example, `| tags hide:inbox` hides the lane, while `-state:inbox | tags` removes the captures from the selection. Dragging brings back every lane as a drop target. The CLI already skips empty lanes and honors `hide:inbox` in both views.
 
 ### Saved filters
 
@@ -206,6 +218,8 @@ An item page opens on its overview: the requests, the prompt with its tasks, the
 Type a [filter](#filters) above the roadmap or the queue to narrow it. Each view keeps its own while the project is open. Clicking a tag or a slot's value on a card or row adds it to the filter, and an alt-click excludes it. Neither changes the [fields shown](#fields-to-show). Filtering does not change where a drop lands: beside a visible item means beside that item, and hidden items keep their places.
 
 **save** beside the filter keeps it under a name, and a name already taken is replaced. The names then stand above the filter. Choosing one starts the view fresh on it, with its selection in brackets and its fields after them. Type between the two to narrow it, and the brackets fold to the name, as in `[ Direction ] subsystem:ui | tags`. Click the name to see the selection again. A filter that is a list of fields alone has no brackets. Editing inside the brackets, or editing the fields, makes the whole filter ordinary text, and Backspace at the start of the line takes the brackets away and keeps the rest. The brackets are only how the browser shows it. The filter is `(tag:epic OR tag:strategic) subsystem:ui | tags`, and saving it writes that, so a later change to Direction leaves the new filter as it was. The menu beside each name renames it, removes it, or makes it what the roadmap or the queue opens on. **clear** and **Everything** show the whole project, default or not.
+
+To copy items from Queue, hover over a row or give it keyboard focus. Check the box by its title to reveal all the boxes. Shift-click to extend a pick across visible rows. **Copy as markdown** lists titles linked to `docs/future/<slug>/index.md`. **Copy as plain text** lists `docs/future/<slug>/` directories. Both use Queue order and paths relative to the project root. A successful copy, **cancel** or Escape clears the picks.
 
 Browser capture takes a title and an optional body and puts the item in the Inbox. Set its other fields from the pencil on the item page. The form shows the title, the fields the item has a value for, and the Markdown body. **+ add field** offers tags and the project's other slots. Suggestions open under a field as you enter it, and you can type any other value. In a list, Enter adds a value and × removes one. A value typed but not yet added is still saved. The × at the end of a row removes the field. A value missing from the project's suggestions carries a quiet “item only” label. Saving writes only the fields you changed, and only to the item. If a changed field's declaration was removed or switched between `one` and `many` meanwhile, the save is refused and your draft stays open. A field ranger cannot read, such as `subsystem: ui` where a list is declared, shows as written with the reason, and the form leaves it alone. Fix it with **edit raw markdown**, which opens the whole `index.md`. When the frontmatter cannot be read at all, the pencil opens the raw file directly with the reason. If the file changes on disk while you edit, the save is refused and your draft stays open. In a v1 project, quote a multiword capture title that begins with a command word, for example `ranger "queue follow-up"`. A quoted reserved word on its own still invokes the command.
 

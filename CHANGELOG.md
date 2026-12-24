@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+FEATURE: in v2 Queue, pick items with the checkboxes that appear on hover or focus. Shift-click picks a range. Copy the picks in Queue order as titled Markdown links or as plain directory paths, one per line.
+
+FEATURE: save lane visibility with a v2 filter. After `|`, add `hide:empty` to leave out lanes with no visible items except Inbox, or `hide:inbox` to hide Inbox itself. Use both together, as in `| tags hide:empty hide:inbox`. The count still includes every match. Dragging brings back all drop targets.
+
+CHANGE: v2 Queue marks each lane with a larger heading and a horizontal rule. The lines between items are gone.
+
 FEATURE: a v2 project declares its own item fields. `slots:` in `.ranger/metadata.yaml` names each one, says whether it takes `one` value or `many`, and suggests values. A shared vocabulary in `~/.config/ranger/metadata.yaml` covers every project on the machine, and a project replaces parts of it by name or opts out with `inherit: false`. The declared names work in the editor, `ranger show`, filters, completion and saved filters. `ranger metadata` prints the result. A file that cannot be read is named, and the other one still counts.
 
 CHANGE: **v2 items no longer have built-in `kind`, `subsystems`, `milestone` and `source` fields, and `kind:` is no longer a filter.** Write the kind as a tag, and declare the others as slots, with `subsystem` as the singular name for the list. Old keys stay in the file as unknown material until they are converted by hand, and so do the old `subsystems:` and `milestones:` suggestion lists. Queue rows show tags where the kind was. V1 is unchanged.

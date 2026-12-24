@@ -116,6 +116,7 @@ func wireV2Filter(snap *v2.Snapshot, expression string) api.V2Filter {
 	}
 	out.Matches = append([]string{}, snap.Matching(parsed)...)
 	out.Fields = append([]string{}, parsed.Fields...)
+	out.Hide = parsed.Hide
 	return out
 }
 

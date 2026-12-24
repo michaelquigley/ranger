@@ -1138,8 +1138,13 @@ components:
         fieldNames:
           type: array
           description: >
-            the names worth offering after a filter's |: tags, the project's
+            the fields to offer after a filter's |: tags, the project's
             slots, progress and curation.
+          items:
+            type: string
+        laneOptions:
+          type: array
+          description: lane options to offer alongside fieldNames after the pipe.
           items:
             type: string
         fields:
@@ -1165,7 +1170,7 @@ components:
       required: [expression]
       description: >
         the answer to one filter expression, over the same read as the rest of
-        the project. it carries matches and fields, or an error and neither.
+        the project. it carries matches, fields and any lane options, or an error.
       properties:
         expression:
           type: string
@@ -1180,6 +1185,13 @@ components:
           description: >
             what to show beside each title, in order. empty when it asks for
             titles alone.
+          items:
+            type: string
+        hide:
+          type: array
+          description: >
+            lane options after the pipe, without the hide: prefix. empty hides
+            empty lanes except Inbox, inbox hides Inbox. neither changes matches.
           items:
             type: string
         error:

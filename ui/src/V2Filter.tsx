@@ -16,8 +16,8 @@ type FilterProps = {
   onRenamed: (from: string, to: string) => void;
   // terms are the completion choices the server named for this project.
   terms: string[];
-  // fieldNames are the same for what follows the |.
-  fieldNames: string[];
+  // displayNames are the same for what follows the |.
+  displayNames: string[];
   count: string;
   error?: V2FilterError;
 };
@@ -36,7 +36,7 @@ const optionId = (i: number) => `view-filter-term-${i}`;
 // selection until something is typed after it, then fold down to the name, and
 // a click unfolds them. editing inside them, or editing the fields, makes the
 // whole line ordinary text again, a copy the name has no part in.
-export function ViewFilter({ view, working, goTo, saved, filterApi, apply, onRenamed, terms, fieldNames, count, error }: FilterProps) {
+export function ViewFilter({ view, working, goTo, saved, filterApi, apply, onRenamed, terms, displayNames, count, error }: FilterProps) {
   const { foundation } = working;
   const text = lineOf(working);
   // selection is what the brackets hold. a saved list of fields has none.
@@ -54,7 +54,7 @@ export function ViewFilter({ view, working, goTo, saved, filterApi, apply, onRen
   const [saving, setSaving] = useState<string | null>(null);
 
   const word = wordAt(text, caret);
-  const possible = choices(text, caret, terms, fieldNames);
+  const possible = choices(text, caret, terms, displayNames);
   const offered = list === "closed" ? [] : list === "asked" && !word.text ? possible : completions(possible, word.text);
   const open = offered.length > 0;
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { V2Project } from "./api";
-import { choices, complete, completions, divide, shownBy, tableLanes, tally, termFor, visible, withTerm, wordAt, wordsIn } from "./expression";
+import { choices, complete, completions, divide, shownBy, lanesFor, tally, termFor, matchingItems, withTerm, wordAt, wordsIn } from "./expression";
 
 describe("wordsIn", () => {
   it("splits at spaces and parentheses outside quotes", () => {
@@ -112,23 +112,23 @@ describe("what a filter shows", () => {
     { state: "pending" as const, items: ["c", "a", "b"] },
     { state: "inbox" as const, items: ["d", "e"] },
   ];
-  const project = (filter?: V2Project["filter"], queue = lanes) => ({ queue, filter, fields: ["tags"] }) as unknown as V2Project;
+  const project = (filter?: V2Project["filter"], queue = lanes) => ({ queue, roadmap: queue, filter, fields: ["tags"] }) as unknown as V2Project;
 
   it("shows everything for a blank expression, whatever the project carries", () => {
     const shown = shownBy(project({ expression: "x", matches: ["a"] }), "  ");
     expect(shown.answered).toBe(true);
-    expect(visible(shown, lanes[1])).toEqual(["c", "a", "b"]);
+    expect(matchingItems(shown, lanes[1])).toEqual(["c", "a", "b"]);
     expect(tally(shown, 3, 3)).toBe("3");
-    expect(tableLanes(shown).map((l) => l.state)).toEqual(["pending", "inbox"]);
+    expect(lanesFor(shown, "queue").map((l) => l.state)).toEqual(["pending", "inbox"]);
   });
 
   it("keeps the lane's order and an Inbox that has captures", () => {
     const shown = shownBy(project({ expression: "x", matches: ["b", "c"] }), "x");
-    expect(visible(shown, lanes[1])).toEqual(["c", "b"]);
-    expect(tableLanes(shown).map((l) => l.state)).toEqual(["pending", "inbox"]);
+    expect(matchingItems(shown, lanes[1])).toEqual(["c", "b"]);
+    expect(lanesFor(shown, "queue").map((l) => l.state)).toEqual(["pending", "inbox"]);
     expect(tally(shown, 0, 2)).toBe("0 of 2");
     expect(tally(shown, 0, 0)).toBe("0");
-    expect(tableLanes(shownBy(project({ expression: "x", matches: ["b"] }, lanes.slice(0, 2)), "x")).map((l) => l.state)).toEqual(["pending"]);
+    expect(lanesFor(shownBy(project({ expression: "x", matches: ["b"] }, lanes.slice(0, 2)), "x"), "queue").map((l) => l.state)).toEqual(["pending"]);
   });
 
   it("takes its fields from the answer its items come from", () => {
@@ -139,11 +139,25 @@ describe("what a filter shows", () => {
     expect(shownBy(project({ expression: "| milestone", matches: [], fields: ["milestone"] }), "").fields).toEqual(["tags"]);
   });
 
+  it("hides lanes without changing matches, keeping Inbox unless explicitly hidden", () => {
+    const view = (hide: string[]) => shownBy(project({ expression: "x", matches: ["d"], hide }), "x");
+    const lanes = (hide: string[]) => lanesFor(view(hide), "roadmap").map((lane) => lane.state);
+    expect(lanes([])).toEqual(["building", "pending", "inbox"]);
+    expect(lanes(["empty"])).toEqual(["inbox"]);
+    expect(lanes(["inbox"])).toEqual(["building", "pending"]);
+    expect(lanes(["empty", "inbox"])).toEqual([]);
+    expect(lanesFor(view(["inbox"]), "queue")).toEqual([]);
+    expect(view(["inbox"]).selected?.size).toBe(1);
+    const empty = shownBy(project({ expression: "x", matches: [], hide: ["empty"] }), "x");
+    expect(lanesFor(empty, "roadmap").map((l) => l.state)).toEqual(["inbox"]);
+    expect(lanesFor(empty, "queue").map((l) => l.state)).toEqual(["inbox"]);
+  });
+
   it("shows no items for another expression's answer, or an unreadable one", () => {
     for (const filter of [undefined, { expression: "y", matches: ["a"] }, { expression: "x", error: { column: 1, message: "no" } }]) {
       const shown = shownBy(project(filter), "x");
       expect(shown.answered).toBe(filter?.expression === "x");
-      expect(visible(shown, lanes[1])).toEqual([]);
+      expect(matchingItems(shown, lanes[1])).toEqual([]);
       expect(tally(shown, 0, 3)).toBe("– of 3");
     }
   });

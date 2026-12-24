@@ -52,8 +52,7 @@ func fieldsOf(vocabulary model.Vocabulary) []field {
 // shows no fields at all.
 func Standard() []string { return []string{"tags", "progress", "curation"} }
 
-// Fields lists every name a filter can show after its |: the tags, the
-// project's slots as they are declared, then what Ranger works out.
+// Fields lists the fields a filter can show after its |, in completion order.
 func Fields(vocabulary model.Vocabulary) []string {
 	fields := []string{"tags"}
 	for _, slot := range vocabulary.Slots {
@@ -61,6 +60,9 @@ func Fields(vocabulary model.Vocabulary) []string {
 	}
 	return append(fields, "progress", "curation")
 }
+
+// LaneOptions can go anywhere among the fields without adding a column.
+func LaneOptions() []string { return []string{"hide:empty", "hide:inbox"} }
 
 // Reserved reports whether a filter already gives name a meaning, so a project cannot declare a slot with it.
 func Reserved(name string) bool {

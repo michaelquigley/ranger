@@ -102,6 +102,7 @@ func TestV2ProjectAnswersAFilter(t *testing.T) {
 			t.Errorf("filter %q left the project short: %+v", filter.Value, project.Queue)
 		}
 		if !slices.Equal(project.FieldNames, []string{"tags", "area", "progress", "curation"}) || !slices.Equal(project.Fields, standard) ||
+			!slices.Equal(project.LaneOptions, []string{"hide:empty", "hide:inbox"}) ||
 			!slices.Equal(project.Items["alpha"].Slots["area"], []string{"attic"}) || project.Items["bravo"].Slots == nil {
 			t.Errorf("filter %q: fields = %q, %q, %+v", filter.Value, project.FieldNames, project.Fields, project.Items)
 		}
@@ -131,6 +132,10 @@ func TestV2ProjectAnswersAFilter(t *testing.T) {
 			got.Fields == nil || !slices.Equal(got.Fields, tt.fields) {
 			t.Errorf("filter %q = %+v, want %q", tt.expression, got, tt.want)
 		}
+	}
+	got := ask(api.NewOptString("| hide:inbox area hide:empty")).Filter.Value
+	if !slices.Equal(got.Hide, []string{"inbox", "empty"}) || !slices.Equal(got.Fields, []string{"area"}) || len(got.Matches) != 2 {
+		t.Errorf("lane options changed matches or fields: %+v", got)
 	}
 	for expression, column := range map[string]int{"alpha kindly:epic": 7, "alpha | kindly": 9} {
 		got := ask(api.NewOptString(expression)).Filter.Value
