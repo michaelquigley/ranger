@@ -3,4 +3,4 @@ slots:
   subsystem:
     many: [cli, ui]
   milestone:
-    one: [v0.1.x]
+    one: [v0.1.x, v0.2.x]
