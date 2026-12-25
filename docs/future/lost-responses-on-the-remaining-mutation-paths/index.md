@@ -4,7 +4,7 @@ tags: [defect]
 state: pending
 since: 2026-12-23
 created: 2026-12-21
-milestone: v0.1.x
+milestone: v0.2.x
 ---
 
 When the browser's fetch rejects during a write, Ranger cannot tell whether the change was made. V2 drags and punchlist clicks now report the uncertainty, refresh and leave the decision to try again to the operator. Other writes still need the same treatment.

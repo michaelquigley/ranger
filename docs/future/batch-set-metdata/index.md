@@ -6,7 +6,7 @@ created: 2026-12-23
 tags:
   - story
   - spike
-milestone: v0.1.x
+milestone: v0.2.x
 ---
 
 it would be desirable to have a way to batch set (and clear) metadata.
